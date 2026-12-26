@@ -490,16 +490,14 @@ test('fixture: Administration → Companies switches own assembly on with one cl
     .click();
   await expect(page).toHaveURL(/\/administration\/companies/);
   const setting = page.getByRole('region', {
-    name: 'What does your company do?',
+    name: 'What do you use?',
   });
-  const box = setting.getByRole('radio', {
-    name: /^We make or assemble ourselves/,
+  const box = setting.getByRole('checkbox', {
+    name: /^Manufacturing/,
   });
   await expect(box).not.toBeChecked();
-  await setting.getByText('We make or assemble ourselves').click();
-  await expect(setting).toContainText(
-    'Saved: you make or assemble yourselves.',
-  );
+  await box.click();
+  await expect(setting).toContainText('Saved.');
   await expect(box).toBeChecked();
   expect(writes).toEqual(['/v1/manufacturing/settings']);
   await visit(page, `/manufacturing/assembly-orders?${query}`);

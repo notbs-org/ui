@@ -9,25 +9,12 @@ export const assemblyEn = {
   assemblyStateCancelled: 'Cancelled',
   assemblyCancelledNote:
     'Cancelled with the order or its line: the reserved components were released; nothing more is assembled.',
-  assemblySettingTitle: 'What does your company do?',
-  assemblySettingOwn: 'We make or assemble ourselves',
-  assemblySettingOwnHint:
-    'Order lines with a released bill of materials get an assembly order.',
-  assemblySettingTrade: 'We only trade',
-  assemblySettingTradeHint:
-    'Every article is bought. “Manufacturing” leaves the menu.',
-  assemblySettingUndecided:
-    'Nothing chosen yet. Until then “Manufacturing” stays in the menu, and you can assemble once a bill of materials is released.',
   assemblySettingNoBom:
     'No bill of materials is released yet. Release one so its articles can be assembled.',
   assemblySettingBomsLeft:
     '“Manufacturing” stays in the menu because bills of materials are still released.',
-  assemblySettingOn: 'Saved: you make or assemble yourselves.',
-  assemblySettingOff: 'Saved: you only trade.',
   assemblySettingChanged:
     'Someone changed the setting meanwhile. It now shows the current state.',
-  assemblySettingDenied: 'You may not change this setting.',
-  assemblySettingFailed: 'The setting could not be saved. Try again.',
   assemblyShow: 'Show',
   assemblyViewAll: 'All',
   assemblyArticle: 'Article',
@@ -130,26 +117,12 @@ export const assemblyDe: Record<keyof typeof assemblyEn, string> = {
   assemblyStateCancelled: 'Storniert',
   assemblyCancelledNote:
     'Mit dem Auftrag oder der Position storniert: die reservierten Komponenten sind freigegeben; es wird nichts mehr montiert.',
-  assemblySettingTitle: 'Was macht ihr?',
-  assemblySettingOwn: 'Wir fertigen oder montieren selbst',
-  assemblySettingOwnHint:
-    'Auftragspositionen mit freigegebener Stückliste bekommen einen Montageauftrag.',
-  assemblySettingTrade: 'Wir handeln nur',
-  assemblySettingTradeHint:
-    'Jeder Artikel wird gekauft. „Fertigung“ verschwindet aus dem Menü.',
-  assemblySettingUndecided:
-    'Noch nichts gewählt. Bis dahin bleibt „Fertigung“ im Menü, und mit der ersten freigegebenen Stückliste könnt ihr montieren.',
   assemblySettingNoBom:
     'Noch keine Stückliste ist freigegeben. Gib eine frei, damit ihre Artikel montiert werden können.',
   assemblySettingBomsLeft:
     '„Fertigung“ bleibt im Menü, weil noch Stücklisten freigegeben sind.',
-  assemblySettingOn: 'Gespeichert: Ihr fertigt oder montiert selbst.',
-  assemblySettingOff: 'Gespeichert: Ihr handelt nur.',
   assemblySettingChanged:
     'Die Einstellung wurde inzwischen geändert. Sie zeigt jetzt den aktuellen Stand.',
-  assemblySettingDenied: 'Du darfst diese Einstellung nicht ändern.',
-  assemblySettingFailed:
-    'Die Einstellung konnte nicht gespeichert werden. Versuche es erneut.',
   assemblyShow: 'Anzeigen',
   assemblyViewAll: 'Alle',
   assemblyArticle: 'Artikel',

@@ -3,23 +3,29 @@ import { ownerRead, type OwnerCall } from './owner-client';
 
 // Why a line is billed without VAT (sales-v1.yaml, TaxCase). Sales decides
 // what fits a customer; a person decides what goes on the invoice.
-export const taxFreeCases = [
+export const taxFreeCases: readonly TaxFreeCase[] = [
   'eu_delivery',
   'reverse_charge',
   'export',
-] as const;
-export type TaxFreeCase = (typeof taxFreeCases)[number];
+];
+export type TaxFreeCase =
+  | 'eu_delivery'
+  | 'reverse_charge'
+  | 'export'
+  /** The company bills every line without VAT; nobody chooses it. */
+  | 'small_business';
 export type TaxCase = 'domestic' | TaxFreeCase;
 export const taxCaseLabels = {
   eu_delivery: 'taxCaseEuDelivery',
   reverse_charge: 'taxCaseReverseCharge',
   export: 'taxCaseExport',
+  small_business: 'taxCaseSmallBusiness',
 } as const satisfies Record<TaxFreeCase, Message>;
 
 /** Absent means domestic. */
 export function taxCase(value: unknown): TaxCase | null {
   if (value === undefined || value === 'domestic') return 'domestic';
-  return taxFreeCases.includes(value as TaxFreeCase)
+  return typeof value === 'string' && Object.hasOwn(taxCaseLabels, value)
     ? (value as TaxFreeCase)
     : null;
 }

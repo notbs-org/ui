@@ -33,6 +33,9 @@ export const companyProfileEn = {
   companyProfileGross: 'Our sales prices include VAT',
   companyProfileGrossHint:
     'Existing sales prices are then read as prices incl. VAT; purchase prices stay net and saved quotations and orders stay as they are.',
+  companyProfileSmall: 'Small business under section 19 UStG',
+  companyProfileSmallHint:
+    'Quotations, orders and invoices then carry no VAT and name the reason. Your tax advisor says whether it applies to you and confirms the wording.',
   companyProfileLook: 'Look',
   companyProfileFooter: 'Footer note',
   companyProfileFooterHint:
@@ -121,6 +124,9 @@ export const companyProfileDe: typeof companyProfileEn = {
   companyProfileGross: 'Unsere Verkaufspreise enthalten die USt.',
   companyProfileGrossHint:
     'Vorhandene Verkaufspreise gelten dann als Preise inkl. USt.; Einkaufspreise bleiben netto, gespeicherte Angebote und Aufträge bleiben, wie sie sind.',
+  companyProfileSmall: 'Kleinunternehmer nach § 19 UStG',
+  companyProfileSmallHint:
+    'Angebote, Aufträge und Rechnungen kommen dann ohne USt. und nennen den Grund. Ob das für euch gilt und ob der Wortlaut passt, sagt eure Steuerkanzlei.',
   companyProfileLook: 'Gestaltung',
   companyProfileFooter: 'Fußnote',
   companyProfileFooterHint:

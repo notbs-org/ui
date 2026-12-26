@@ -35,7 +35,7 @@ import {
   type ExportSettings,
 } from './open-items-api';
 import { Preferences } from './preferences';
-import { taxCaseLabels, taxFreeCases } from './tax-case';
+import { isTaxFree, taxCase, taxCaseLabels } from './tax-case';
 import { Feedback } from './ui';
 import { Values } from './values';
 
@@ -567,7 +567,7 @@ export class TaxAdvisorExportDialog {
       ...(this.cases()[side] ?? []).map(({ key }) => {
         // Cash discounts and progress invoices have accounts of their own.
         const [, kind, taxed] = /^(discount_|progress_)?(.*)$/.exec(key) ?? [];
-        const free = taxFreeCases.find((known) => known === taxed);
+        const free = taxCase(taxed);
         return {
           key,
           label: t(
@@ -580,7 +580,7 @@ export class TaxAdvisorExportDialog {
                   : 'taxExportExpense',
           ).replace(
             '{case}',
-            free
+            free && isTaxFree(free)
               ? t(taxCaseLabels[free])
               : t('taxExportRate').replace(
                   '{percent}',

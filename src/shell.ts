@@ -151,6 +151,7 @@ export class Shell {
     features: new Set([
       ...(this.assembly.active() ? ['assembly'] : []),
       ...(this.assembly.tradesOnly() ? [] : ['manufacturing']),
+      ...(this.functions.warehouse() ? ['warehouse'] : []),
       ...(this.functions.bankStatement() ? ['bank-statement'] : []),
       ...(this.functions.workingTime() ? ['working-time'] : []),
     ]),

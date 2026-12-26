@@ -15,7 +15,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { ActionIcon } from './action-icon';
-import { AssemblySettingCard } from './assembly-setting';
 import { CompanyFunctionsCard } from './company-functions';
 import { McpSettingCard } from './mcp-setting';
 import { AdminDatabases, AdminNats } from './admin-data';
@@ -163,7 +162,6 @@ export class AdministrationApiAccessPage {
 @Component({
   imports: [
     AdministrationOrganizations,
-    AssemblySettingCard,
     CompanyFunctionsCard,
     McpSettingCard,
     PageHeading,
@@ -174,7 +172,6 @@ export class AdministrationApiAccessPage {
       [description]="t()('adminCompaniesIntro')"
       [crumbs]="crumbs"
     />
-    <nabs-assembly-setting class="block empty:hidden" />
     <nabs-company-functions class="block empty:hidden" />
     <nabs-mcp-setting class="block empty:hidden" />
     <nabs-administration-organizations />

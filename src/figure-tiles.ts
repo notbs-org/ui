@@ -34,6 +34,8 @@ export interface FigureTile {
   readonly label: string;
   readonly value: string;
   readonly notes: readonly string[];
+  /** Over its plan; a note says by how much. */
+  readonly over?: boolean;
   /** Left out where the records do not say how the figure developed. */
   readonly history?: FigureHistory;
 }
@@ -124,7 +126,11 @@ export interface FigureTile {
           <svg lucideChevronDown class="chevron" aria-hidden="true"></svg>
         }
       </span>
-      <span class="text-base font-semibold tabular-nums">{{ tile.value }}</span>
+      <span
+        class="text-base font-semibold tabular-nums"
+        [class.text-destructive]="tile.over"
+        >{{ tile.value }}</span
+      >
       @for (note of tile.notes; track note) {
         <span class="text-xs text-muted-foreground">{{ note }}</span>
       }

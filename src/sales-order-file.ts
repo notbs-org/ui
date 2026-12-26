@@ -15,6 +15,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ActionIcon } from './action-icon';
 import { ArticleApi, isArticleId, salesOrderRead } from './article-api';
+import { calculationsRoute } from './calculation-list-api';
 import {
   documentGrants,
   readDocument,
@@ -22,10 +23,15 @@ import {
 } from './documents-api';
 import { documentFailure, DocumentsContext } from './documents-context';
 import { mailRecordLabel } from './mail-work-links';
+import { FigureTiles } from './figure-tiles';
 import type { Message } from './messages';
 import { openPdfBlob, readOwnerPdf } from './owner-pdf';
-import { OrderCostsTable } from './order-costs';
-import { orderCostGrants } from './order-costs-api';
+import { costTiles, OrderCostsTable } from './order-costs';
+import {
+  orderCostGrants,
+  readOrderCosts,
+  type OrderCosts,
+} from './order-costs-api';
 import { Preferences } from './preferences';
 import type { ProcessStage } from './process-strip';
 import {
@@ -82,6 +88,7 @@ const failure = (kind: string) =>
     RecordLink,
     ActionIcon,
     Feedback,
+    FigureTiles,
     HlmButton,
     HlmTableImports,
     LucideArrowRight,
@@ -136,6 +143,21 @@ const failure = (kind: string) =>
         </a>
         @if (pdfProblem(); as message) {
           <nabs-feedback notice tone="error" [message]="t()(message)" />
+        }
+        @if (showsCosts() && costs() !== 'failed') {
+          <div notice class="mb-(--section-gap)">
+            @if (costs() === 'busy') {
+              <div
+                class="h-24 animate-pulse rounded-lg bg-muted"
+                aria-busy="true"
+              ></div>
+            } @else {
+              <nabs-figure-tiles
+                [label]="t()('orderCosts')"
+                [tiles]="costTiles()"
+              />
+            }
+          </div>
         }
         @if (stageNotice(); as message) {
           <div notice class="flex flex-wrap items-center gap-2">
@@ -208,10 +230,10 @@ const failure = (kind: string) =>
         </div>
       }
     </ng-template>
-    <ng-template #costs>
+    <ng-template #costTable>
       @if (order(); as saved) {
         @if (typeof saved === 'object') {
-          <nabs-order-costs [orderId]="saved.id" />
+          <nabs-order-costs [costs]="costs()" (retry)="retryCosts()" />
         }
       }
     </ng-template>
@@ -236,7 +258,7 @@ export class SalesOrderFile {
     requireSync: true,
   });
   private readonly linesTemplate = viewChild<TemplateRef<unknown>>('lines');
-  private readonly costsTemplate = viewChild<TemplateRef<unknown>>('costs');
+  private readonly costsTemplate = viewChild<TemplateRef<unknown>>('costTable');
 
   private readonly access = computed(
     (): { error: Message } | { id: string; context: unknown } => {
@@ -266,6 +288,21 @@ export class SalesOrderFile {
   protected readonly pdfProblem = signal<Message | null>(null);
 
   constructor() {
+    effect((onCleanup) => {
+      this.costsAttempt();
+      const id = this.saved()?.id;
+      this.costs.set('busy');
+      if (!id || !this.showsCosts()) return;
+      const controller = new AbortController();
+      onCleanup(() => controller.abort());
+      void readOrderCosts(id, {
+        headers: this.api.requestHeaders(),
+        signal: controller.signal,
+      }).then((read) => {
+        if (!controller.signal.aborted)
+          this.costs.set(read.kind === 'ok' ? read.value : 'failed');
+      });
+    });
     inject(AssistantPanel).about(() => {
       const order = this.order();
       return typeof order === 'object' && order.orderNumber
@@ -311,6 +348,27 @@ export class SalesOrderFile {
           );
       });
     });
+  }
+
+  /** Costs start with the confirmed order, for who may see calculations. */
+  protected readonly showsCosts = computed(() => {
+    const held = this.api.grant()?.permissions ?? [];
+    return (
+      this.saved()?.status === 'confirmed' &&
+      orderCostGrants.every((grant) => held.includes(grant))
+    );
+  });
+  protected readonly costs = signal<OrderCosts | 'busy' | 'failed'>('busy');
+  private readonly costsAttempt = signal(0);
+  protected readonly costTiles = computed(() => {
+    const costs = this.costs();
+    return typeof costs === 'object'
+      ? costTiles(costs, this.format(), this.t())
+      : [];
+  });
+
+  protected retryCosts() {
+    this.costsAttempt.update((count) => count + 1);
   }
 
   /** The status is the order's health; until Sales answers it is unknown,
@@ -469,7 +527,11 @@ export class SalesOrderFile {
     const t = this.t();
     const locale = this.locale();
     const route = salesRecordRoute(this.scopeQuery(), file);
-    return file.links.map((link) => ({
+    const costs = this.costs();
+    // The calculation belongs to the quotation the order comes from.
+    const calculation =
+      typeof costs === 'object' && costs.planned && costs.quotation;
+    const links: FileLink[] = file.links.map((link) => ({
       key: `${link.record.kind}:${link.record.id}`,
       label:
         link.record.number ??
@@ -487,6 +549,18 @@ export class SalesOrderFile {
         .join(' · '),
       ...(route(link.record) ?? {}),
     }));
+    return calculation
+      ? [
+          {
+            key: 'calculation',
+            label: t('calculation'),
+            detail: calculation.number ?? undefined,
+            route: [calculationsRoute, calculation.id],
+            queryParams: this.scopeQuery(),
+          },
+          ...links,
+        ]
+      : links;
   });
   protected readonly facts = computed((): FileFact[] => {
     const t = this.t();
@@ -498,7 +572,7 @@ export class SalesOrderFile {
       ? order.lines.reduce((sum, line) => sum + Number(line.pieces), 0)
       : null;
     return [
-      ...(order
+      ...(order && !order.internal
         ? [
             {
               label: t('customer'),
@@ -518,7 +592,7 @@ export class SalesOrderFile {
             },
           ]
         : []),
-      ...(order
+      ...(order && !order.internal
         ? [
             {
               label: format.priceLabel(
@@ -578,7 +652,6 @@ export class SalesOrderFile {
     const costs = this.costsTemplate();
     const order = this.saved();
     if (!order) return [];
-    const held = this.api.grant()?.permissions ?? [];
     return [
       ...(template
         ? [
@@ -590,10 +663,7 @@ export class SalesOrderFile {
             },
           ]
         : []),
-      // Costs start with the confirmed order, for who may see calculations.
-      ...(costs &&
-      order.status === 'confirmed' &&
-      orderCostGrants.every((grant) => held.includes(grant))
+      ...(costs && this.showsCosts()
         ? [{ id: 'costs', label: this.t()('orderCosts'), template: costs }]
         : []),
     ];

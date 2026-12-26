@@ -462,6 +462,7 @@ const registration: ShellRegistration = {
       id: 'inventory',
       section: 'operations',
       label: 'warehouseWorkspace',
+      feature: 'warehouse',
       icon: LucideWarehouse,
       route: warehouseRoute,
       groups: [

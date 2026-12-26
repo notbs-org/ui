@@ -73,6 +73,7 @@ import {
   searchAdmin,
   searchStatusPath,
 } from './model-policy.mjs';
+import { internalOrder } from './internal-order.mjs';
 import {
   articles,
   customer,
@@ -2032,6 +2033,26 @@ export function createSimulation(origin = 'http://127.0.0.1:4200') {
           next_after: null,
         });
       });
+    if (method === 'POST' && path === '/v1/sales/internal-orders')
+      return scoped(
+        ['sales.order.draft.create', 'sales.order.confirm'],
+        async () => {
+          const body = await json(request);
+          if (!body?.command_id || !body.title?.trim())
+            return send(response, 422, { code: 'sales-line-invalid' });
+          const entry =
+            extraOrders.find(({ order }) => order.id === body.command_id) ??
+            internalOrder(
+              body,
+              `SO-${String(900 + extraOrders.length).padStart(8, '0')}`,
+            );
+          if (!extraOrders.includes(entry)) extraOrders.push(entry);
+          return send(response, 201, {
+            ...contractedOrder(entry.order),
+            order_number: entry.order_number,
+          });
+        },
+      );
     // Orders by business number carry their number in the body (core#855).
     const orderByNumber =
       /^\/v1\/sales\/orders\/by-number\/(SO-\d{8,19})$/.exec(path);

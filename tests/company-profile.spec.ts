@@ -408,6 +408,29 @@ test('The company switches its sales prices to incl. VAT and back', async ({
   expect(sent).toEqual([true, undefined]);
 });
 
+test('A small business bills without VAT, and its prices include none', async ({
+  page,
+}) => {
+  let sent: Record<string, unknown> = {};
+  await page.route('**/v1/company-profile', (route) => {
+    if (route.request().method() === 'GET')
+      return route.fulfill({ json: { ...saved, prices_include_vat: true } });
+    sent = route.request().postDataJSON();
+    return route.fulfill({
+      json: { ...saved, revision: 2, small_business: true },
+    });
+  });
+  await signIn(page, [read, write]);
+  await openCompany(page);
+  const small = page.getByRole('checkbox', { name: /^Small business/ });
+  await expect(small).toHaveAccessibleDescription(/tax advisor/);
+  await small.click();
+  await page.getByRole('button', { name: 'Save letterhead' }).click();
+  await expect.poll(() => sent['small_business']).toBe(true);
+  expect(sent).not.toHaveProperty('prices_include_vat');
+  await expect(small).toBeChecked();
+});
+
 test('Another company can be edited after switching while a letterhead is being saved', async ({
   page,
 }) => {

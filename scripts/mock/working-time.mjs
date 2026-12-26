@@ -11,6 +11,7 @@ const day = (offset = 0) =>
 export function workingTime(records = [], person = null) {
   const functions = {
     revision: 1,
+    warehouse: true,
     working_time: true,
     bank_statement: true,
     works_alone: false,
@@ -92,6 +93,7 @@ export function workingTime(records = [], person = null) {
           if (body?.expected_revision !== functions.revision)
             return { status: 409 };
           functions.revision += 1;
+          functions.warehouse = body.warehouse !== false;
           functions.working_time = body.working_time === true;
           functions.bank_statement = body.bank_statement === true;
           functions.works_alone = body.works_alone === true;

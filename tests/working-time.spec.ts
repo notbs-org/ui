@@ -142,6 +142,7 @@ test('fixture: an administrator switches it on; without it nothing shows', async
     working_time: true,
     bank_statement: true,
     works_alone: false,
+    warehouse: true,
   });
 });
 

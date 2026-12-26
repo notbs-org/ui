@@ -341,8 +341,10 @@ export class CompanySetup {
     const permissions = this.api.grant()?.permissions ?? [];
     return this.api.freshCredential() &&
       permissions.includes(companyProfileWrite)
-      ? steps.filter((step) =>
-          step.permissions.every((needed) => permissions.includes(needed)),
+      ? steps.filter(
+          (step) =>
+            step.permissions.every((needed) => permissions.includes(needed)) &&
+            (step.id !== 'warehouse' || this.functions.warehouse()),
         )
       : [];
   });

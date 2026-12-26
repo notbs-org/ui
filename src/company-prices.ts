@@ -11,6 +11,9 @@ export class CompanyPrices {
   private readonly reloads = signal(0);
   private readonly read = signal(false);
   readonly includeVat = this.read.asReadonly();
+  private readonly small = signal(false);
+  /** The company bills without VAT (section 19 UStG). */
+  readonly smallBusiness = this.small.asReadonly();
   private readonly canRead = computed(
     () => this.api.grant()?.permissions.includes(companyProfileRead) ?? false,
   );
@@ -21,6 +24,7 @@ export class CompanyPrices {
       this.reloads();
       const canRead = this.canRead();
       this.read.set(false);
+      this.small.set(false);
       if (!canRead || !this.api.credentialStillCurrent()) return;
       const controller = new AbortController();
       onCleanup(() => controller.abort());
@@ -28,8 +32,9 @@ export class CompanyPrices {
         this.api.requestHeaders(),
         controller.signal,
       ).then((found) => {
-        if (!controller.signal.aborted && found.kind === 'ok')
-          this.read.set(found.value.prices_include_vat ?? false);
+        if (controller.signal.aborted || found.kind !== 'ok') return;
+        this.read.set(found.value.prices_include_vat ?? false);
+        this.small.set(found.value.small_business ?? false);
       });
     });
   }

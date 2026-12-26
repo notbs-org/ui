@@ -31,6 +31,7 @@ import type { PreviewState } from './invoice-preview';
 import { readPartner } from './partner-api';
 import { Preferences } from './preferences';
 import type { IssueTerms } from './sales-invoice-api';
+import { CompanyPrices } from './company-prices';
 import { taxCaseLabels, taxFreeCases, type TaxFreeCase } from './tax-case';
 import { Values } from './values';
 
@@ -227,7 +228,7 @@ export function previewedLines(
       />
     </div>
     <ng-content />
-    @if (terms().lines().length) {
+    @if (terms().lines().length && !prices.smallBusiness()) {
       <div hlmCollapsible class="grid gap-2">
         <button
           hlmCollapsibleTrigger
@@ -286,6 +287,7 @@ export function previewedLines(
 export class InvoiceTermsFields {
   protected readonly t = inject(Preferences).t;
   protected readonly format = inject(Values).format;
+  protected readonly prices = inject(CompanyPrices);
   readonly terms = input.required<InvoiceTerms>();
   /** Begins the element IDs. */
   readonly prefix = input.required<string>();

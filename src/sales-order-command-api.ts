@@ -32,6 +32,8 @@ export type OrderAmendment = {
     city: string;
     country: string;
   };
+  /** The hours to bill of a service sold by the hour that is not done yet. */
+  hours?: { id: string; quantity: { value: string; unit: 'H' } }[];
   // Without a discount the line has none.
   prices?: {
     id: string;

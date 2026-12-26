@@ -26,8 +26,20 @@ export function amendOrder(order, body) {
   const billed = billedLines(order);
   const { customer_reference: reference, delivery_address: place } = body;
   const prices = body.prices ?? [];
+  const hours = body.hours ?? [];
+  const open = new Set(
+    (order.fulfillment?.services ?? [])
+      .filter(({ status }) => status === 'open')
+      .map(({ line_id }) => line_id),
+  );
   if (
     order.status === 'cancelled' ||
+    (order.internal && prices.length) ||
+    hours.some(
+      ({ id }) =>
+        !open.has(id) ||
+        order.lines.find((line) => line.id === id)?.quantity.unit !== 'H',
+    ) ||
     prices.some(
       (price) =>
         billed.has(price.id) || !order.lines.some(({ id }) => id === price.id),
@@ -46,8 +58,24 @@ export function amendOrder(order, body) {
       profile: { ...customer.profile, delivery_address: address },
     };
   }
-  if (prices.length) {
+  for (const { id, quantity } of hours)
+    order.fulfillment.services.find(({ line_id }) => line_id === id).ordered =
+      quantity;
+  if (prices.length || hours.length) {
     order.lines = order.lines.map((line) => {
+      const own = hours.find(({ id }) => id === line.id);
+      if (own)
+        return {
+          ...line,
+          quantity: own.quantity,
+          net: eur(
+            cents(
+              ((Number(own.quantity.value) * Number(line.unit_price.amount)) /
+                Number(line.unit_price.per.value)) *
+                (1 - Number(line.discount_percent ?? 0) / 100),
+            ),
+          ),
+        };
       const price = prices.find(({ id }) => id === line.id);
       if (!price) return line;
       const { discount_percent: _discount, ...kept } = line;

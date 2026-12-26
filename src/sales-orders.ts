@@ -1,3 +1,4 @@
+import { InternalOrderNew } from './internal-order-new';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { tagQuery } from './tag-values';
@@ -119,6 +120,7 @@ class SalesDirectoryHistory {
     RouterLink,
     Feedback,
     FilterBar,
+    InternalOrderNew,
     ListPanel,
     PageHeading,
     PageStepper,
@@ -141,6 +143,9 @@ class SalesDirectoryHistory {
           <nabs-action-icon action="create" />
           {{ t()('orderNew') }}
         </a>
+        @if (api.canConfirmSales()) {
+          <nabs-internal-order-new />
+        }
       }
     </nabs-page-heading>
     @if (!canReadOrders()) {
@@ -495,7 +500,9 @@ export class SalesOrders {
           summary: 'title',
           label: t('customer'),
           value: ({ order }) =>
-            `${order.customer.code} · ${order.customer.name}`,
+            order.internal
+              ? `${t('orderInternal')} · ${order.lines[0]?.name ?? ''}`
+              : `${order.customer.code} · ${order.customer.name}`,
         },
         {
           key: 'product',

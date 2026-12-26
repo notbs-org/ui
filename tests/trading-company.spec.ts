@@ -58,29 +58,68 @@ for (const { name, settings, shown } of [
       .getByRole('link', { name: 'Administration', exact: true })
       .click();
     await menu.getByRole('link', { name: 'Companies', exact: true }).click();
-    const own = page.getByRole('radio', { name: /^We make or assemble/ });
-    const trade = page.getByRole('radio', { name: /^We only trade/ });
-    await expect(own).toBeVisible();
+    // Until somebody decides, Manufacturing is on like its menu entry.
+    const own = page.getByRole('checkbox', { name: /^Manufacturing/ });
+    await expect(own).toBeChecked({ checked: !settings.revision });
     await expect(entry).toHaveCount(shown ? 1 : 0);
-    if (settings.revision) await expect(trade).toBeChecked();
-    else {
-      // Nobody decided: nothing is preselected.
-      await expect(own).not.toBeChecked();
-      await expect(trade).not.toBeChecked();
-      // One click says it; an answer that fails puts the choice back.
+    if (settings.released_boms) {
+      await expect(page.getByRole('main')).toContainText('still released');
+      return;
+    }
+    if (!settings.revision) {
+      // An answer that fails puts the choice back.
       refuse = true;
-      await page.getByText('We only trade').click();
-      await expect(page.getByRole('main')).toContainText('could not be saved');
-      await expect(trade).not.toBeChecked();
+      await own.click();
+      await expect(page.getByRole('main')).toContainText('Not saved');
+      await expect(own).toBeChecked();
       refuse = false;
-      await page.getByText('We only trade').click();
-      await expect(trade).toBeChecked();
+      await own.click();
+      await expect(own).not.toBeChecked();
       await expect(entry).toHaveCount(0);
     }
-    if (settings.released_boms) return;
-    await page.getByText('We make or assemble ourselves').click();
+    await own.click();
     await expect(own).toBeChecked();
     await expect(entry).toHaveCount(1);
-    await page.getByText('We only trade').click();
+    await own.click();
     await expect(entry).toHaveCount(0);
   });
+
+test('fixture: a company without a warehouse has none in the menu', async ({
+  page,
+  baseURL,
+}) => {
+  let functions = {
+    revision: 1,
+    warehouse: true,
+    working_time: false,
+    bank_statement: false,
+    works_alone: false,
+  };
+  await openFixtureWorkspace(
+    page,
+    baseURL,
+    ['registry.functions.manage', 'inventory.warehouse.read'],
+    (route, url) => {
+      if (url.pathname !== '/v1/registry/functions') return undefined;
+      if (route.request().method() === 'PUT') {
+        const { expected_revision, ...wanted } = route
+          .request()
+          .postDataJSON() as typeof functions & { expected_revision: number };
+        expect(expected_revision).toBe(functions.revision);
+        functions = { ...wanted, revision: functions.revision + 1 };
+      }
+      return route.fulfill({ json: functions });
+    },
+  );
+  const menu = page.getByRole('navigation', { name: 'Modules' });
+  const entry = menu.getByRole('link', { name: 'Warehouses', exact: true });
+  await menu.getByRole('link', { name: 'Administration', exact: true }).click();
+  await menu.getByRole('link', { name: 'Companies', exact: true }).click();
+  const warehouse = page.getByRole('checkbox', { name: /^Warehouse/ });
+  await expect(warehouse).toBeChecked();
+  await expect(entry).toHaveCount(1);
+  await warehouse.click();
+  await expect(page.getByRole('main')).toContainText('Saved.');
+  await expect(warehouse).not.toBeChecked();
+  await expect(entry).toHaveCount(0);
+});

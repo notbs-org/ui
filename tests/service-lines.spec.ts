@@ -88,6 +88,7 @@ async function serve(
     { order_number: 'SO-00000112', order: structuredClone(servicesOnly) },
   ];
   const done: string[] = [];
+  const billed: object[] = [];
   const unexpected = await openFixtureWorkspace(
     page,
     baseURL,
@@ -113,6 +114,19 @@ async function serve(
           entry.order.fulfillment.status = 'shipped';
         return route.fulfill({ json: entry.order });
       }
+      const amend = /^\/v1\/sales\/orders\/([^/]+)\/details$/.exec(
+        url.pathname,
+      );
+      if (method === 'POST' && amend) {
+        const { hours } = route.request().postDataJSON() as {
+          hours: { id: string; quantity: { value: string; unit: string } }[];
+        };
+        billed.push(hours);
+        const entry = entries.find(({ order }) => order.id === amend[1]);
+        if (!entry) return route.fulfill({ status: 404, json: {} });
+        entry.order.revision += 1;
+        return route.fulfill({ json: entry.order });
+      }
       if (method !== 'GET') return undefined;
       if (url.pathname.startsWith('/v1/sales/order-directory')) {
         const id = url.searchParams.get('order_id');
@@ -130,7 +144,7 @@ async function serve(
       return undefined;
     },
   );
-  return { done, unexpected };
+  return { done, billed, unexpected };
 }
 
 test('fixture: an order with goods and hours ships the goods and marks the service done', async ({
@@ -239,4 +253,125 @@ test('fixture: an order whose services are all done still opens, and so does the
   ).toBeVisible();
   await expect(services).toContainText('Done');
   expect(unexpected).toEqual([]);
+});
+
+test('fixture: the hours worked go on the invoice when the service is done', async ({
+  page,
+  baseURL,
+}) => {
+  const { done, billed, unexpected } = await serve(page, baseURL, [
+    'sales.order.service-done',
+    'sales.order.change',
+  ]);
+  const main = page.getByRole('main');
+  await visit(page, detail(servicesOnly.id));
+  await main
+    .getByRole('button', { name: 'Mark done: Synthetic commissioning' })
+    .click();
+  const form = page.getByRole('form', { name: 'Mark done' });
+  const hours = form.getByRole('textbox', { name: 'Hours to bill' });
+  await expect(hours).toHaveValue('2.5');
+  await expect(form).toContainText('Ordered: 2.5 h');
+  await hours.fill('0');
+  await form.getByRole('button', { name: 'Mark done' }).click();
+  await expect(form).toContainText('Enter the hours');
+  expect(done).toEqual([]);
+  await hours.fill('4.25');
+  await form.getByRole('button', { name: 'Mark done' }).click();
+  await expect(main.getByRole('region', { name: 'Services' })).toContainText(
+    'Done',
+  );
+  expect(billed).toEqual([
+    [{ id: service.id, quantity: { value: '4.25', unit: 'H' } }],
+  ]);
+  expect(done).toHaveLength(1);
+  expect(unexpected).toEqual([]);
+});
+
+test('fixture: an internal order asks for its name only and has no customer or invoice', async ({
+  page,
+  baseURL,
+}) => {
+  const id = '00000000-0000-4000-8000-000000000113';
+  const flat = { value: '1', unit: 'LS' };
+  const line = '00000000-0000-4000-8000-000000000313';
+  const internal = {
+    ...order(
+      id,
+      [
+        {
+          id: line,
+          name: 'Synthetic gripper study',
+          quantity: flat,
+          unit_price: { ...money('0'), per: flat },
+          net: money('0.00'),
+        },
+      ],
+      false,
+    ),
+    internal: true,
+    order_number: 'SO-00000113',
+    subtotal: money('0.00'),
+    total: money('0.00'),
+    fulfillment: {
+      status: 'not_shipped',
+      lines: [],
+      services: [{ line_id: line, ordered: flat, status: 'open' }],
+      shipments: [],
+    },
+  };
+  let title: unknown;
+  await openFixtureWorkspace(
+    page,
+    baseURL,
+    [
+      'sales.order.read',
+      'sales.order.draft.create',
+      'master-data.partner.read',
+      'master-data.article.read',
+      'sales.order.confirm',
+      'sales.invoice.read',
+      'sales.invoice.issue',
+    ],
+    (route, url) => {
+      if (url.pathname === '/v1/sales/internal-orders') {
+        ({ title } = route.request().postDataJSON() as { title: string });
+        return route.fulfill({ status: 201, json: internal });
+      }
+      if (url.pathname.startsWith('/v1/sales/order-directory'))
+        return route.fulfill({
+          json: {
+            items: title
+              ? [
+                  {
+                    kind: 'legacy',
+                    late: false,
+                    order_number: 'SO-00000113',
+                    order: internal,
+                  },
+                ]
+              : [],
+            next_after: null,
+          },
+        });
+      return undefined;
+    },
+  );
+  await visit(
+    page,
+    `/sales/orders?tenant=${scope.tenant_id}&organization=${scope.organization_id}`,
+  );
+  await page.getByRole('button', { name: 'Internal order' }).click();
+  const form = page.getByRole('dialog', { name: 'New internal order' });
+  await form.getByLabel('What is it about?').fill('Synthetic gripper study');
+  await form.getByRole('button', { name: 'Create order' }).click();
+  const main = page.getByRole('main');
+  await expect(
+    main.getByRole('heading', { name: 'SO-00000113' }),
+  ).toBeVisible();
+  expect(title).toBe('Synthetic gripper study');
+  await expect(main).toContainText('Own project, no invoice');
+  await expect(main).not.toContainText(customer.name);
+  await expect(main).not.toContainText('EUR');
+  await expect(main.getByRole('button', { name: /invoice/i })).toHaveCount(0);
 });

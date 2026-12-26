@@ -157,7 +157,7 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
     <nabs-page-heading
       [title]="orderReference() || t()('salesOrderDetail')"
       [crumbs]="crumbs()"
-      [subtitle]="order()?.customer.name"
+      [subtitle]="subtitle()"
     >
       @if (order(); as saved) {
         <a
@@ -173,11 +173,13 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
         <nabs-working-time-button kind="sales_order" [record]="saved.id" />
       }
     </nabs-page-heading>
-    <nabs-process-strip
-      [label]="t()('salesNavigation')"
-      [stages]="stages()"
-      current="order"
-    />
+    @if (!order()?.internal) {
+      <nabs-process-strip
+        [label]="t()('salesNavigation')"
+        [stages]="stages()"
+        current="order"
+      />
+    }
     @if (message(); as status) {
       <nabs-feedback [message]="t()(status)" />
       @if (status === 'recordScopeSelect' && scopeLabel(); as label) {
@@ -251,7 +253,7 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
             }
           </nabs-order-risk>
         }
-        @if (saved.status !== 'cancelled') {
+        @if (saved.status !== 'cancelled' && !saved.internal) {
           <nabs-delivery-abroad [customerId]="saved.customer.id" />
         }
         <section
@@ -280,21 +282,28 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
           <dl
             class="m-0 grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dt]:text-muted-foreground"
           >
-            <dt>{{ t()('customer') }}</dt>
-            <dd>
-              @let customerLink = partnerLink(saved.customer.id);
-              @if (customerLink) {
-                <a [routerLink]="customerLink" [queryParams]="partnerScope()">{{
-                  saved.customer.name
-                }}</a>
-              } @else {
-                {{ saved.customer.name }}
-              }
-              ·
-              <bdi class="font-mono text-muted-foreground">{{
-                saved.customer.code
-              }}</bdi>
-            </dd>
+            @if (saved.internal) {
+              <dt>{{ t()('orderInternal') }}</dt>
+              <dd>{{ t()('orderInternalHint') }}</dd>
+            } @else {
+              <dt>{{ t()('customer') }}</dt>
+              <dd>
+                @let customerLink = partnerLink(saved.customer.id);
+                @if (customerLink) {
+                  <a
+                    [routerLink]="customerLink"
+                    [queryParams]="partnerScope()"
+                    >{{ saved.customer.name }}</a
+                  >
+                } @else {
+                  {{ saved.customer.name }}
+                }
+                ·
+                <bdi class="font-mono text-muted-foreground">{{
+                  saved.customer.code
+                }}</bdi>
+              </dd>
+            }
             @if (saved.customerReference; as reference) {
               <dt>{{ t()('customerReference') }}</dt>
               <dd>{{ reference }}</dd>
@@ -353,14 +362,16 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
               </dt>
               <dd>− {{ format().money(discount.amount, saved.currency) }}</dd>
             }
-            <dt>
-              {{
-                format().priceLabel('salesOrderTotal', saved.pricesIncludeVat)
-              }}
-            </dt>
-            <dd class="font-semibold">
-              {{ format().money(saved.total, saved.currency) }}
-            </dd>
+            @if (!saved.internal) {
+              <dt>
+                {{
+                  format().priceLabel('salesOrderTotal', saved.pricesIncludeVat)
+                }}
+              </dt>
+              <dd class="font-semibold">
+                {{ format().money(saved.total, saved.currency) }}
+              </dd>
+            }
             <dt>{{ t()('tags') }}</dt>
             <dd>
               <nabs-record-tags
@@ -405,8 +416,8 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
               buy ? parts : null,
               reserve ? reservation : null,
               propose && dateHelps() ? date : null,
-              editor?.canChange() ? change : null,
-              saved.status !== 'draft' ? pdf : null,
+              editor?.canChange() && !saved.internal ? change : null,
+              saved.status !== 'draft' && !saved.internal ? pdf : null,
               mailer?.canSend() ? mail : null,
               propose && !dateHelps() ? date : null,
               prebillable() ? prebill : null,
@@ -671,7 +682,8 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
           @if (
             saved.status === 'confirmed' &&
             saved.orderNumber &&
-            saved.customer.id
+            saved.customer.id &&
+            !saved.internal
           ) {
             <!-- The order confirmation goes to the customer's contact; the
                  mails about the order show in the Mail section below. -->
@@ -790,7 +802,7 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
             </dl>
           </section>
         }
-        @if (!saved.line) {
+        @if (!saved.line && !saved.internal) {
           <section
             id="sales-order-line-items"
             class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]"
@@ -961,17 +973,19 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
             [delivery]="lineDelivery(saved, lineId)"
           />
         }
-        <nabs-mail-conversation
-          id="sales-order-mail"
-          sectionId="sales-order-mail"
-          [reference]="{ kind: 'sales-order', id: saved.id }"
-          [also]="
-            saved.quotationId
-              ? [{ kind: 'sales-quotation', id: saved.quotationId }]
-              : []
-          "
-          [partnerId]="saved.customer.id"
-        />
+        @if (!saved.internal) {
+          <nabs-mail-conversation
+            id="sales-order-mail"
+            sectionId="sales-order-mail"
+            [reference]="{ kind: 'sales-order', id: saved.id }"
+            [also]="
+              saved.quotationId
+                ? [{ kind: 'sales-quotation', id: saved.quotationId }]
+                : []
+            "
+            [partnerId]="saved.customer.id"
+          />
+        }
         @if (canReadDocuments()) {
           <nabs-business-documents
             id="sales-order-documents"
@@ -1424,7 +1438,15 @@ export class SalesOrderDetail {
   });
   protected readonly orderEditor = viewChild(SalesOrderActions);
   protected readonly orderDetails = viewChild(SalesOrderDetails);
+  /** Who ordered, or what an internal order is about. */
+  protected readonly subtitle = computed(() => {
+    const order = this.order();
+    return order?.internal
+      ? (order.lines[0]?.name ?? undefined)
+      : order?.customer.name;
+  });
   protected readonly canEditDetails = computed(() => {
+    if (this.order()?.internal) return false;
     const order = this.order();
     return (
       order?.revision !== undefined &&
@@ -1456,6 +1478,7 @@ export class SalesOrderDetail {
   private readonly mayInvoice = computed(
     () =>
       this.order()?.status === 'confirmed' &&
+      !this.order()?.internal &&
       this.order()?.revision !== undefined &&
       !!this.scopeQuery() &&
       canIssueInvoices(this.api.grant()?.permissions ?? []),

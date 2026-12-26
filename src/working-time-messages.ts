@@ -1,5 +1,11 @@
 export const workingTimeEn = {
-  functionsTitle: 'What else do you use?',
+  functionsTitle: 'What do you use?',
+  functionWarehouse: 'Warehouse',
+  functionWarehouseHint:
+    'Stock, shelves and Kanban. Without it the warehouse leaves the menu; you still buy for an order.',
+  functionManufacturing: 'Manufacturing',
+  functionManufacturingHint:
+    'You make or assemble yourselves, with bills of materials and assembly orders.',
   functionWorkingTime: 'Record working time',
   functionWorkingTimeHint:
     '"I am working on this" on orders, assembly orders and service cases, so you know what an order cost. Not a time clock.',
@@ -90,7 +96,13 @@ export const workingTimeEn = {
   assistantProposalOpenWorkingTime: 'Open my times',
 };
 export const workingTimeDe: Record<keyof typeof workingTimeEn, string> = {
-  functionsTitle: 'Was nutzt ihr noch?',
+  functionsTitle: 'Was nutzt ihr?',
+  functionWarehouse: 'Lager',
+  functionWarehouseHint:
+    'Bestand, Lagerplätze und Kanban. Abgewählt verschwindet das Lager aus dem Menü; für einen Auftrag einkaufen könnt ihr weiterhin.',
+  functionManufacturing: 'Fertigung',
+  functionManufacturingHint:
+    'Ihr fertigt oder montiert selbst, mit Stücklisten und Montageaufträgen.',
   functionWorkingTime: 'Arbeitszeit erfassen',
   functionWorkingTimeHint:
     '„Ich arbeite daran“ an Aufträgen, Montageaufträgen und Servicefällen, damit ihr wisst, was ein Auftrag gekostet hat. Keine Stechuhr.',

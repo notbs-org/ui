@@ -1,20 +1,19 @@
-import {
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import {
+  LucideCalculator,
+  LucideClock,
+  LucidePackage,
+  LucideTrendingUp,
+} from '@lucide/angular';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
+import type { FigureTile } from './figure-tiles';
 import type { Message } from './messages';
 import {
   overPlan,
-  readOrderCosts,
   type BoughtPart,
   type CostFigures,
   type CostGap,
@@ -44,6 +43,131 @@ const partStates = {
   service: { label: 'orderCostsService', tone: 'neutral', icon: 'done' },
 } as const;
 
+type Texts = ReturnType<Preferences['t']>;
+type Format = ReturnType<Values['format']>;
+
+function marginText(format: Format, amount: string, percent: string | null) {
+  return percent === null
+    ? format.money(amount)
+    : `${format.money(amount)} (${format.percent(percent)})`;
+}
+
+/** Each kind of cost and their sum: planned, so far and the difference. */
+function costRows(costs: OrderCosts, format: Format, t: Texts) {
+  const { planned, soFar, complete } = costs;
+  const { money, quantity } = format;
+  const hours = (figures: CostFigures | null) =>
+    figures?.hours && Number(figures.hours.value)
+      ? quantity(figures.hours.value, figures.hours.unit)
+      : null;
+  return (
+    [
+      ['orderCostsMaterial', 'material'],
+      ['orderCostsLabour', 'labour'],
+      ['orderCostsOther', 'other'],
+      ['orderCostsSum', 'cost'],
+    ] as const
+  ).map(([label, field]) => {
+    const difference = overPlan(planned?.[field] ?? null, soFar[field]);
+    const text =
+      difference?.sign === 0
+        ? 'orderCostsAsPlanned'
+        : difference?.sign === 1
+          ? 'orderCostsMore'
+          : complete
+            ? 'orderCostsLess'
+            : 'orderCostsLeft';
+    const plan = planned?.[field];
+    const spent = soFar[field];
+    return {
+      label,
+      sum: field === 'cost',
+      planned: plan ? money(plan) : '–',
+      soFar: spent ? money(spent) : null,
+      plannedHours: field === 'labour' ? hours(planned) : null,
+      soFarHours: field === 'labour' ? hours(soFar) : null,
+      over: difference?.sign === 1,
+      difference: difference
+        ? t(text).replace('{amount}', money(difference.amount))
+        : '–',
+    };
+  });
+}
+
+const tileIcons = {
+  orderCostsMaterial: LucidePackage,
+  orderCostsLabour: LucideClock,
+  orderCostsSum: LucideCalculator,
+} as const;
+
+/** Planned against so far at a glance, on top of the order file. */
+export function costTiles(
+  costs: OrderCosts,
+  format: Format,
+  t: Texts,
+): FigureTile[] {
+  const plan = (text: string) => t('orderCostsOfPlan').replace('{plan}', text);
+  const { planned, soFar, complete, net } = costs;
+  const margin = soFar.margin ?? planned?.margin;
+  return [
+    ...costRows(costs, format, t)
+      // The costs tab names the other costs.
+      .flatMap((row) =>
+        row.label === 'orderCostsOther'
+          ? []
+          : [
+              {
+                id: row.label,
+                icon: tileIcons[row.label],
+                label: t(row.label),
+                value: row.soFar ?? row.soFarHours ?? t('orderCostsUnknown'),
+                over: row.over,
+                notes: [
+                  ...(planned && row.planned !== '–'
+                    ? [
+                        plan(row.planned),
+                        ...(row.difference === '–' ? [] : [row.difference]),
+                      ]
+                    : []),
+                  ...(row.plannedHours
+                    ? [
+                        `${row.soFarHours ?? format.quantity('0', 'H')} / ${row.plannedHours}`,
+                      ]
+                    : row.soFar && row.soFarHours
+                      ? [row.soFarHours]
+                      : []),
+                ],
+              },
+            ],
+      ),
+    // The company's own project earns nothing.
+    ...(margin && Number(net)
+      ? [
+          {
+            id: 'margin',
+            icon: LucideTrendingUp,
+            label: t('orderCostsMargin'),
+            value: marginText(
+              format,
+              margin,
+              (soFar.margin ? soFar : planned)?.marginPercent ?? null,
+            ),
+            over: margin.startsWith('-'),
+            notes: soFar.margin
+              ? planned?.margin
+                ? [
+                    plan(
+                      marginText(format, planned.margin, planned.marginPercent),
+                    ),
+                  ]
+                : []
+              : [t(complete ? 'orderCostsPlanned' : 'orderCostsMarginPlanned')],
+          },
+        ]
+      : []),
+  ];
+}
+
 /** What an order was to cost and what it has cost so far, for who may see
  * calculations. Sales computes it; nothing is typed here. */
 @Component({
@@ -68,7 +192,7 @@ const partStates = {
       ></div>
     } @else if (known === 'failed') {
       <nabs-feedback tone="error" [message]="t()('orderCostsFailed')" />
-      <button hlmBtn variant="outline" type="button" (click)="retry()">
+      <button hlmBtn variant="outline" type="button" (click)="retry.emit()">
         <nabs-action-icon action="retry" />
         {{ t()('salesOrderFileRetry') }}
       </button>
@@ -164,49 +288,51 @@ const partStates = {
             </tbody>
           </table>
         </div>
-        <dl class="m-0 flex flex-wrap gap-x-8 gap-y-2 [&_dd]:m-0">
-          <div>
-            <dt class="text-xs text-muted-foreground">
-              {{ t()('orderCostsRevenue') }}
-            </dt>
-            <dd class="font-semibold tabular-nums">
-              {{ format().money(known.net) }}
-            </dd>
-          </div>
-          @if (known.planned?.margin; as margin) {
+        @if (sold()) {
+          <dl class="m-0 flex flex-wrap gap-x-8 gap-y-2 [&_dd]:m-0">
             <div>
               <dt class="text-xs text-muted-foreground">
-                {{ t()('orderCostsMargin') }} · {{ t()('orderCostsPlanned') }}
+                {{ t()('orderCostsRevenue') }}
               </dt>
               <dd class="font-semibold tabular-nums">
-                {{ marginText(margin, known.planned!.marginPercent) }}
+                {{ format().money(known.net) }}
               </dd>
             </div>
-          }
-          <div>
-            <dt class="text-xs text-muted-foreground">
-              {{ t()('orderCostsMargin') }}
-            </dt>
-            @if (known.soFar.margin; as margin) {
-              <dd
-                class="font-semibold tabular-nums"
-                [class.text-destructive]="margin.startsWith('-')"
-              >
-                {{ marginText(margin, known.soFar.marginPercent) }}
-              </dd>
-            } @else {
-              <dd class="text-muted-foreground">
-                {{
-                  t()(
-                    known.complete
-                      ? 'orderCostsUnknown'
-                      : 'orderCostsMarginLater'
-                  )
-                }}
-              </dd>
+            @if (known.planned?.margin; as margin) {
+              <div>
+                <dt class="text-xs text-muted-foreground">
+                  {{ t()('orderCostsMargin') }} · {{ t()('orderCostsPlanned') }}
+                </dt>
+                <dd class="font-semibold tabular-nums">
+                  {{ marginText(margin, known.planned!.marginPercent) }}
+                </dd>
+              </div>
             }
-          </div>
-        </dl>
+            <div>
+              <dt class="text-xs text-muted-foreground">
+                {{ t()('orderCostsMargin') }}
+              </dt>
+              @if (known.soFar.margin; as margin) {
+                <dd
+                  class="font-semibold tabular-nums"
+                  [class.text-destructive]="margin.startsWith('-')"
+                >
+                  {{ marginText(margin, known.soFar.marginPercent) }}
+                </dd>
+              } @else {
+                <dd class="text-muted-foreground">
+                  {{
+                    t()(
+                      known.complete
+                        ? 'orderCostsUnknown'
+                        : 'orderCostsMarginLater'
+                    )
+                  }}
+                </dd>
+              }
+            </div>
+          </dl>
+        }
         @if (known.missing.length) {
           <div role="note" class="grid gap-1 text-sm">
             <p class="m-0 font-medium">{{ t()('orderCostsGaps') }}</p>
@@ -294,7 +420,8 @@ const partStates = {
   `,
 })
 export class OrderCostsTable {
-  readonly orderId = input.required<string>();
+  readonly costs = input.required<OrderCosts | 'busy' | 'failed'>();
+  readonly retry = output();
   private readonly api = inject(ArticleApi);
   protected readonly t = inject(Preferences).t;
   protected readonly format = inject(Values).format;
@@ -304,79 +431,22 @@ export class OrderCostsTable {
   protected readonly scopeQuery = computed(() =>
     recordScopeQuery(this.api.grant()),
   );
-  private readonly attempt = signal(0);
-  protected readonly costs = signal<OrderCosts | 'busy' | 'failed'>('busy');
 
-  constructor() {
-    effect((onCleanup) => {
-      this.attempt();
-      const id = this.orderId();
-      this.api.scopedContext();
-      const controller = new AbortController();
-      onCleanup(() => controller.abort());
-      this.costs.set('busy');
-      void readOrderCosts(id, {
-        headers: this.api.requestHeaders(),
-        signal: controller.signal,
-      }).then((read) => {
-        if (!controller.signal.aborted)
-          this.costs.set(read.kind === 'ok' ? read.value : 'failed');
-      });
-    });
-  }
-
-  protected retry() {
-    this.attempt.update((count) => count + 1);
-  }
+  /** The company's own project earns nothing. */
+  protected readonly sold = computed(() => {
+    const costs = this.costs();
+    return typeof costs === 'object' && Number(costs.net) !== 0;
+  });
 
   protected marginText(amount: string, percent: string | null) {
-    const { money, percent: share } = this.format();
-    return percent === null
-      ? money(amount)
-      : `${money(amount)} (${share(percent)})`;
+    return marginText(this.format(), amount, percent);
   }
 
   protected readonly rows = computed(() => {
     const costs = this.costs();
-    if (typeof costs !== 'object') return [];
-    const { planned, soFar, complete } = costs;
-    const { money, quantity } = this.format();
-    const hours = (figures: CostFigures | null) =>
-      figures?.hours && Number(figures.hours.value)
-        ? quantity(figures.hours.value, figures.hours.unit)
-        : null;
-    return (
-      [
-        ['orderCostsMaterial', 'material'],
-        ['orderCostsLabour', 'labour'],
-        ['orderCostsOther', 'other'],
-        ['orderCostsSum', 'cost'],
-      ] as const
-    ).map(([label, field]) => {
-      const difference = overPlan(planned?.[field] ?? null, soFar[field]);
-      const text =
-        difference?.sign === 0
-          ? 'orderCostsAsPlanned'
-          : difference?.sign === 1
-            ? 'orderCostsMore'
-            : complete
-              ? 'orderCostsLess'
-              : 'orderCostsLeft';
-      const plan = planned?.[field];
-      const spent = soFar[field];
-      return {
-        label,
-        sum: field === 'cost',
-        planned: plan ? money(plan) : '–',
-        soFar: spent ? money(spent) : null,
-        plannedHours: field === 'labour' ? hours(planned) : null,
-        soFarHours: field === 'labour' ? hours(soFar) : null,
-        over: difference?.sign === 1,
-        difference: difference
-          ? this.t()(text).replace('{amount}', money(difference.amount))
-          : '–',
-      };
-    });
+    return typeof costs === 'object'
+      ? costRows(costs, this.format(), this.t())
+      : [];
   });
 
   protected readonly partKey = (part: BoughtPart) =>

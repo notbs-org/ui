@@ -198,6 +198,17 @@ test('fixture: the order file compares the costs so far with the calculation', a
   await serve(page, baseURL, ['sales.order.read', 'sales.calculation.read']);
   await visit(page, `/sales/orders/${orderId}/file?${query}`);
   const main = page.getByRole('main');
+  await expect(main.getByRole('link', { name: 'Calculation' })).toHaveAttribute(
+    'href',
+    /\/sales\/calculations\/00000000-0000-4000-8000-000000000501\?/,
+  );
+  // Planned and so far at a glance, before any tab is opened.
+  const figures = main.getByRole('list', { name: 'Costs' });
+  await expect(figures).toContainText(
+    /Material.*EUR\s460\.00.*of EUR\s400\.00 planned.*EUR\s60\.00 more/,
+  );
+  await expect(figures).toContainText('1.5 h / 4 h');
+  await expect(figures).toContainText(/Total costs.*EUR\s585\.00/);
   await main.getByRole('tab', { name: 'Costs' }).click();
   const table = main.getByRole('table', { name: 'Costs', exact: true });
   await expect(table.getByRole('row', { name: /^Material/ })).toContainText(
@@ -229,6 +240,7 @@ test('fixture: without the right to calculations the order file has no costs', a
     main.getByRole('tab', { name: /Order lines|Lines/ }),
   ).toBeVisible();
   await expect(main.getByRole('tab', { name: 'Costs' })).toHaveCount(0);
+  await expect(main.getByRole('list', { name: 'Costs' })).toHaveCount(0);
   expect(reads.map((url) => url.pathname)).not.toContain(
     `/v1/sales/orders/${orderId}/costs`,
   );

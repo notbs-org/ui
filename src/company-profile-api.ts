@@ -39,6 +39,8 @@ export interface CompanyDetails {
   accent_color?: string;
   /** The company's sales prices include VAT; absent means net. */
   prices_include_vat?: boolean;
+  /** Bills without VAT under section 19 UStG. */
+  small_business?: boolean;
 }
 
 export interface CompanyLogo {
@@ -117,6 +119,8 @@ function decodeProfile(value: unknown): CompanyProfile | null {
     !optional(value['accent_color']) ||
     (value['prices_include_vat'] !== undefined &&
       typeof value['prices_include_vat'] !== 'boolean') ||
+    (value['small_business'] !== undefined &&
+      typeof value['small_business'] !== 'boolean') ||
     (bank !== undefined &&
       (!record(bank) ||
         typeof bank['bank_name'] !== 'string' ||
@@ -181,6 +185,7 @@ function decodeProfile(value: unknown): CompanyProfile | null {
     ...(value['prices_include_vat'] === true
       ? { prices_include_vat: true }
       : {}),
+    ...(value['small_business'] === true ? { small_business: true } : {}),
     logo: decodedLogo,
     updated_at,
     updated_by,

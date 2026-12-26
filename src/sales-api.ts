@@ -399,6 +399,8 @@ function decodeOrder(value: unknown, listed?: string | null) {
     decoded.length === 1 && decoded[0]?.unit === 'EA' ? decoded[0] : null;
   return {
     id,
+    /** The company's own project: hours and purchases, never billed. */
+    internal: value['internal'] === true,
     tags: decodeTags(value['tags']),
     status: status as 'draft' | 'confirmed' | 'cancelled',
     currency,
@@ -712,6 +714,21 @@ export function createSalesOrder(
       const order = decodeSalesRow(body, null);
       return order?.id === id && order.status === 'draft' ? order : null;
     },
+  );
+}
+
+/** An order of the company for itself; it comes back confirmed. */
+export function createInternalOrder(
+  commandId: string,
+  title: string,
+  headers: Record<string, string>,
+  signal: AbortSignal,
+) {
+  return ownerWrite(
+    '/v1/sales/internal-orders',
+    { command_id: commandId, title },
+    { headers, signal, timeout: 15_000 },
+    (body) => decodeSalesRow(body, null),
   );
 }
 

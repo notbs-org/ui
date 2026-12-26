@@ -534,6 +534,17 @@ const groupClass = 'grid min-w-0 gap-3 @md:grid-cols-2';
               <small id="company-gross-hint" class="text-muted-foreground">{{
                 t()('companyProfileGrossHint')
               }}</small>
+              <label hlmLabel for="company-small" class="mt-3">
+                <hlm-checkbox
+                  inputId="company-small"
+                  formControlName="small_business"
+                  aria-describedby="company-small-hint"
+                />
+                {{ t()('companyProfileSmall') }}
+              </label>
+              <small id="company-small-hint" class="text-muted-foreground">{{
+                t()('companyProfileSmallHint')
+              }}</small>
             </fieldset>
           </section>
 
@@ -785,6 +796,7 @@ export class CompanyProfilePage {
     footer_text: text(),
     accent_color: new FormControl(defaultAccent, { nonNullable: true }),
     prices_include_vat: new FormControl(false, { nonNullable: true }),
+    small_business: new FormControl(false, { nonNullable: true }),
   });
   private readonly values = toSignal(
     this.form.valueChanges.pipe(startWith(this.form.getRawValue())),
@@ -1096,7 +1108,12 @@ export class CompanyProfilePage {
     return {
       legal_name,
       address,
-      ...(value.prices_include_vat ? { prices_include_vat: true } : {}),
+      // Without VAT no price can include it.
+      ...(value.small_business
+        ? { small_business: true }
+        : value.prices_include_vat
+          ? { prices_include_vat: true }
+          : {}),
       ...(contact.length ? { contact_lines: contact } : {}),
       ...(vat ? { vat_id: vat } : {}),
       ...(tax_number ? { tax_number } : {}),
@@ -1133,6 +1150,7 @@ export class CompanyProfilePage {
       footer_text: profile?.footer_text ?? '',
       accent_color: profile?.accent_color ?? defaultAccent,
       prices_include_vat: profile?.prices_include_vat ?? false,
+      small_business: profile?.small_business ?? false,
     });
     const controller = this.controller;
     if (!profile?.logo || !controller) return;
