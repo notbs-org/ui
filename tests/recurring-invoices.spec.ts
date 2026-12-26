@@ -63,6 +63,7 @@ const recurring = {
   prices_include_vat: false,
   total: money('200.00'),
   billed_periods: 0,
+  due_periods: 2,
   next_period: { from: '2026-11-01', to: '2026-11-30' },
   offer,
   created: { at: '2026-11-01T08:00:00Z', by: actor, by_name: 'Sam Clerk' },
@@ -400,6 +401,7 @@ test('fixture: due periods are billed one after the other', async ({
   const main = page.getByRole('main');
   const table = main.getByRole('table', { name: 'Recurring invoices' });
   await expect(table).toContainText(/Nov 1, 2026 to Nov 30, 2026/);
+  await expect(table).toContainText('2 periods due');
   await accessible(page);
   await table.getByRole('link', { name: 'Maintenance line 2' }).click();
   await expect(main).toContainText('Invoice for Nov 1, 2026 to Nov 30, 2026');
@@ -462,7 +464,13 @@ test('fixture: a recurring invoice ends, also on a phone', async ({
   baseURL,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  let state: Json = { ...recurring, state: 'active', billed_periods: 2 };
+  let state: Json = {
+    ...recurring,
+    state: 'active',
+    billed_periods: 2,
+    billed_until: '2026-12-31',
+    due_periods: 0,
+  };
   const sent = await serve(
     page,
     baseURL,
@@ -486,6 +494,9 @@ test('fixture: a recurring invoice ends, also on a phone', async ({
     (await new AxeBuilder({ page }).include('hlm-dialog-content').analyze())
       .violations,
   ).toEqual([]);
+  await expect(dialog).toContainText(
+    'So far, everything up to and including Dec 31, 2026 is billed.',
+  );
   await dialog.getByLabel('Last day').fill('2026-12-31');
   await dialog.getByRole('button', { name: 'End', exact: true }).click();
   await expect(dialog).toHaveCount(0);

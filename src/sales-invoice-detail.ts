@@ -780,10 +780,18 @@ const earliest = () => {
                     }
                   </ul>
                 }
-                <div class="flex flex-wrap gap-2">
+                <nabs-record-mail
+                  [record]="{ kind: 'sales-invoice', id: saved.id }"
+                  letter="invoice-credit"
+                  [creditId]="credit.id"
+                  [number]="credit.number"
+                  [partnerId]="saved.customer.id"
+                  [attachmentPath]="creditPdfPath(saved.id, credit.id)"
+                  [eInvoice]="true"
+                  audience="customer"
+                >
                   <button
                     hlmBtn
-                    size="sm"
                     variant="outline"
                     type="button"
                     [disabled]="xmlBusy()"
@@ -797,7 +805,6 @@ const earliest = () => {
                   </button>
                   <button
                     hlmBtn
-                    size="sm"
                     variant="outline"
                     type="button"
                     [disabled]="xmlBusy()"
@@ -809,7 +816,7 @@ const earliest = () => {
                     <nabs-action-icon action="eInvoice" />
                     {{ t()('invoiceXml') }}
                   </button>
-                </div>
+                </nabs-record-mail>
               </article>
             }
             <p class="m-0 text-sm text-muted-foreground">
@@ -1576,6 +1583,7 @@ export class SalesInvoiceDetail {
       : text;
   });
   protected readonly cancellationPdfPath = cancellationPdfPath;
+  protected readonly creditPdfPath = creditPdfPath;
   protected readonly cancelling = linkedSignal({
     source: this.access,
     computation: () => false,

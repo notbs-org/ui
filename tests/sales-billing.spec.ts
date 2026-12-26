@@ -515,7 +515,15 @@ test('fixture: the final invoice takes off what was billed in advance, or says w
           ...previewed,
           ...final,
           final_invoice: true,
-          ...(left ? { progress_left: money('10.00') } : {}),
+          ...(left
+            ? { progress_left: money('10.00') }
+            : {
+                earlier_final: {
+                  invoice_id: invoiceId,
+                  invoice_number: 'INV-00000041',
+                  issued_at: '2026-12-01T09:00:00Z',
+                },
+              }),
         };
       return path === `${orderPath}/invoices`
         ? { status: 201, json: { ...invoice, ...final } }
@@ -535,6 +543,9 @@ test('fixture: the final invoice takes off what was billed in advance, or says w
   await form.getByLabel('Payment terms in days').fill('20');
   await expect(form).toContainText(
     /less progress invoice INV-00000040 of Nov 20, 2026\s*− EUR\s71\.40/,
+  );
+  await expect(form).toContainText(
+    'This order already has the final invoice INV-00000041',
   );
   await issue.click();
   const lines = main.getByRole('region', { name: 'Invoice lines' });

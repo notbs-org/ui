@@ -206,6 +206,15 @@ export function createRecurringInvoiceScenario(
     const period = periodOf(record, record.billed);
     return record.ends_on && period.from > record.ends_on ? null : period;
   };
+  const duePeriods = (record) => {
+    let count = 0;
+    for (;;) {
+      const { from } = periodOf(record, record.billed + count);
+      if (from > today() || (record.ends_on && from > record.ends_on))
+        return count;
+      count += 1;
+    }
+  };
   const view = (record, partners, detail = true) => {
     const { offer, billed, ...terms } = record;
     const period = next(record);
@@ -218,6 +227,8 @@ export function createRecurringInvoiceScenario(
       prices_include_vat: false,
       total: sums.total,
       billed_periods: billed,
+      ...(billed ? { billed_until: periodOf(record, billed - 1).to } : {}),
+      due_periods: duePeriods(record),
       ...(period ? { next_period: period } : {}),
       ...(detail ? { offer } : {}),
     };

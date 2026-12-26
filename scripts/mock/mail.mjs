@@ -435,7 +435,9 @@ export function createMailScenario(today, documentVersion = () => null) {
           ((item.print === 'xml' && item.kind !== 'sales-invoice') ||
             (item.print === 'delivery-note') !==
               (item.kind === 'sales-order' && !!item.shipment_id) ||
-            (!!item.shipment_id && item.print !== 'delivery-note')),
+            (!!item.shipment_id && item.print !== 'delivery-note') ||
+            ['credit', 'credit-xml'].includes(item.print) !==
+              (item.kind === 'sales-invoice' && !!item.credit_id)),
       );
       if (misprinted) return { status: 400, json: { error: 'invalid_print' } };
       const sent = {
@@ -453,7 +455,7 @@ export function createMailScenario(today, documentVersion = () => null) {
           const stored = item.document_id
             ? documentVersion(item.document_id, item.version)
             : null;
-          const xml = item.print === 'xml';
+          const xml = /(?:^|-)xml$/.test(item.print ?? '');
           return {
             file_name:
               stored?.file_name ??

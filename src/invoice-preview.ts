@@ -112,6 +112,25 @@ export const previewBlocks = (state: PreviewState) =>
     @let known = state();
     @switch (known.kind) {
       @case ('ok') {
+        @if (known.value.earlierFinal; as earlier) {
+          <div hlmAlert role="note" class="mb-2">
+            <svg lucideTriangleAlert aria-hidden="true"></svg>
+            <p hlmAlertTitle class="m-0">
+              {{ t()('invoiceEarlierFinal') }}
+              <nabs-record-link kind="invoice" [ref]="earlier.id">{{
+                earlier.number
+              }}</nabs-record-link>
+            </p>
+            <p hlmAlertDescription class="m-0">
+              {{
+                t()('invoiceEarlierFinalHelp').replace(
+                  '{date}',
+                  format().instantDay(earlier.issuedAt)
+                )
+              }}
+            </p>
+          </div>
+        }
         @for (hint of hints(); track hint.key) {
           <div hlmAlert role="note" class="mb-2">
             <svg lucideGlobe aria-hidden="true"></svg>

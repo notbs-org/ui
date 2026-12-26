@@ -57,7 +57,9 @@ export const serviceInvoiceEn = {
   recurringAmountPer: 'Amount per invoice',
   recurringLast: 'Last invoice',
   recurringBilled: 'Invoices issued so far',
+  recurringBilledUntil: 'up to and including {date}',
   recurringDue: 'Due',
+  recurringDueMany: '{count} periods due',
   recurringActive: 'Active',
   recurringEnded: 'Ended',
   recurringCreate: 'Create recurring invoice',
@@ -80,6 +82,8 @@ export const serviceInvoiceEn = {
   recurringStopTitle: 'End recurring invoice',
   recurringStopHelp:
     'Periods that begin after this day are no longer billed. Issued invoices stay.',
+  recurringStopBilled:
+    'So far, everything up to and including {date} is billed.',
   recurringStopLast: 'Last day',
   recurringStopped: '“{title}” ends on {date}.',
   recurringConflict:
@@ -155,7 +159,9 @@ export const serviceInvoiceDe: Record<keyof typeof serviceInvoiceEn, string> = {
   recurringAmountPer: 'Betrag je Rechnung',
   recurringLast: 'Letzte Rechnung',
   recurringBilled: 'Bisher ausgestellt',
+  recurringBilledUntil: 'bis einschließlich {date}',
   recurringDue: 'Fällig',
+  recurringDueMany: '{count} Zeiträume fällig',
   recurringActive: 'Aktiv',
   recurringEnded: 'Beendet',
   recurringCreate: 'Wiederkehrende Rechnung anlegen',
@@ -179,6 +185,7 @@ export const serviceInvoiceDe: Record<keyof typeof serviceInvoiceEn, string> = {
   recurringStopTitle: 'Wiederkehrende Rechnung beenden',
   recurringStopHelp:
     'Zeiträume, die nach diesem Tag beginnen, werden nicht mehr berechnet. Ausgestellte Rechnungen bleiben.',
+  recurringStopBilled: 'Bisher ist alles bis einschließlich {date} berechnet.',
   recurringStopLast: 'Letzter Tag',
   recurringStopped: '„{title}“ endet am {date}.',
   recurringConflict:

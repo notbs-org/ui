@@ -922,7 +922,34 @@ test('fixture: the invoice mail carries the e-invoice XML unless it is switched 
       },
     }),
   );
-  await page.route(`**/v1/sales/invoices/${overdue.id}/xml`, (route) =>
+  const creditId = '00000000-0000-4000-8000-000000000607';
+  await page.route(`**/v1/sales/invoices/${overdue.id}/payments`, (route) =>
+    route.fulfill({
+      json: {
+        item: {
+          invoice_id: overdue.id,
+          invoice_number: overdue.invoice_number,
+          customer: customer.name,
+          due_date: overdue.due_date,
+          total: overdue.total,
+          remaining: overdue.total,
+          status: 'overdue',
+          credits: [
+            {
+              id: creditId,
+              credit_number: 'CAN-00000007',
+              issued_at: '2026-12-10T09:00:00Z',
+              reason: 'One module damaged',
+              total: { amount: '1.00', currency: 'EUR' },
+            },
+          ],
+        },
+        payments: [],
+      },
+    }),
+  );
+  const xmlFiles = `**/v1/sales/invoices/${overdue.id}/{xml,credits/${creditId}/xml}`;
+  await page.route(xmlFiles, (route) =>
     route.fulfill({
       contentType: 'application/xml',
       body: '<?xml version="1.0"?><rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"/>',
@@ -965,24 +992,43 @@ test('fixture: the invoice mail carries the e-invoice XML unless it is switched 
     name: 'Attach the e-invoice (XML)',
   });
 
-  await main.getByRole('button', { name: 'Send to customer' }).click();
+  const send = main.getByRole('button', { name: 'Send to customer' }).first();
+  await send.click();
   await expect(xml).toBeChecked();
   await expect(dialog).toContainText('INV-00000041.xml');
   await dialog.getByRole('button', { name: 'Send mail' }).click();
   await expect(dialog).toHaveCount(0);
 
-  await main.getByRole('button', { name: 'Send to customer' }).click();
+  await send.click();
   await xml.click();
   await expect(xml).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Send mail' }).click();
   await expect(dialog).toHaveCount(0);
 
+  // A credit note over a part goes out the same way.
+  const credits = main.getByRole('region', { name: 'Credit notes' });
+  await credits.getByRole('button', { name: 'Send to customer' }).click();
+  const corrected = page.getByRole('dialog', {
+    name: 'Send credit note CAN-00000007',
+  });
+  await expect(corrected).toContainText('CAN-00000007.xml');
+  await expect(corrected.getByLabel('Subject')).toHaveValue(
+    'Rechnungskorrektur CAN-00000007',
+  );
+  await corrected.getByRole('button', { name: 'Send mail' }).click();
+  await expect(corrected).toHaveCount(0);
+
   const mails = posted.filter(
     ({ path }) => path === '/v1/documents/mail/outbound',
   );
+  const credit = { ...record, credit_id: creditId };
   expect(mails.map(({ body }) => body['attachments'])).toEqual([
     [record, { ...record, print: 'xml' }],
     [record],
+    [
+      { ...credit, print: 'credit' },
+      { ...credit, print: 'credit-xml' },
+    ],
   ]);
 });
 

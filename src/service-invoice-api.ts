@@ -58,6 +58,10 @@ export type RecurringInvoice = RecurringTerms & {
   pricesIncludeVat: boolean;
   total: string;
   billedPeriods: number;
+  /** The last billed day; null before the first invoice. */
+  billedUntil: string | null;
+  /** Periods that have started and are not billed. */
+  duePeriods: number;
   /** Null once it has ended. */
   nextPeriod: ServicePeriod | null;
   lastInvoice: { id: string; number: string } | null;
@@ -141,6 +145,7 @@ function decodeRecurring(value: unknown): RecurringInvoice | null {
     !recurringIntervals.includes(interval as RecurringInterval) ||
     !date(value['starts_on']) ||
     typeof value['billed_periods'] !== 'number' ||
+    typeof value['due_periods'] !== 'number' ||
     total === null ||
     (value['offer'] !== undefined && !offer) ||
     !object(created) ||
@@ -164,6 +169,8 @@ function decodeRecurring(value: unknown): RecurringInvoice | null {
     pricesIncludeVat: value['prices_include_vat'] === true,
     total,
     billedPeriods: value['billed_periods'],
+    billedUntil: date(value['billed_until']) ? value['billed_until'] : null,
+    duePeriods: value['due_periods'],
     nextPeriod: servicePeriod(value['next_period']),
     lastInvoice:
       object(last) && isDirectoryId(last['id']) && text(last['invoice_number'])
