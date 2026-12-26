@@ -6,6 +6,7 @@ import { partnersRoute } from './partner-api';
 import { purchaseDirectoryRoute } from './purchase-directory-api';
 import { recordScopeQuery } from './record-links';
 import { salesOrdersRoute } from './sales-api';
+import { invoiceGrants, salesInvoicesRoute } from './sales-invoice-api';
 import { salesOrderFileSegment } from './sales-order-flow';
 
 /** Opens an article by its number (article-by-sku.ts). */
@@ -27,6 +28,11 @@ const targets = {
   'purchase-order': {
     permission: purchaseOrderRead,
     route: (number: string) => [purchaseDirectoryRoute, number],
+  },
+  /** By ID. */
+  invoice: {
+    permission: invoiceGrants.read,
+    route: (id: string) => [salesInvoicesRoute, id],
   },
   /** By ID. */
   'sales-order': {

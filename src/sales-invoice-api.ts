@@ -328,6 +328,9 @@ export type InvoicePreview = InvoiceTotals & {
   deductions: Deduction[];
   /** Billed in advance, net, and nothing here to take it off: refused. */
   progressLeft: string | null;
+  /** The order already has this final invoice; this one bills what came
+   * after it. */
+  earlierFinal: { id: string; number: string; issuedAt: string } | null;
 };
 
 function decodeHint(value: unknown): VatHint[] {
@@ -373,6 +376,7 @@ export function decodePreview(value: unknown): InvoicePreview | null {
   if (!totals || !object(value)) return null;
   const deductions = decodeDeductions(value['deductions']);
   if (!deductions) return null;
+  const earlier = value['earlier_final'];
   const missing = value['e_invoice_missing'];
   const seller = value['seller_missing'];
   const hints = value['hints'];
@@ -392,6 +396,17 @@ export function decodePreview(value: unknown): InvoicePreview | null {
     cashDiscount: decodeDiscount(value['cash_discount']),
     deductions,
     progressLeft: money(value['progress_left']),
+    earlierFinal:
+      object(earlier) &&
+      isDirectoryId(earlier['invoice_id']) &&
+      text(earlier['invoice_number'], 40) &&
+      instant(earlier['issued_at'])
+        ? {
+            id: earlier['invoice_id'].toLowerCase(),
+            number: earlier['invoice_number'],
+            issuedAt: earlier['issued_at'],
+          }
+        : null,
   };
 }
 

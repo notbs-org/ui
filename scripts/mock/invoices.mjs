@@ -785,6 +785,11 @@ export function createInvoiceScenario(customer, actor, actorName) {
         sum(openProgress(invoice.order_id), (own) => own.left) -
           sum(invoice.deductions ?? [], (own) => cents(own.net.amount));
       if (preview) {
+        const earlier =
+          invoice.final_invoice &&
+          invoices.findLast(
+            (own) => own.final_invoice && own.order_id === invoice.order_id,
+          );
         const {
           id: _id,
           invoice_number: _number,
@@ -803,6 +808,15 @@ export function createInvoiceScenario(customer, actor, actorName) {
           seller_missing: [],
           e_invoice_missing: [],
           hints: [],
+          ...(earlier
+            ? {
+                earlier_final: {
+                  invoice_id: earlier.id,
+                  invoice_number: earlier.invoice_number,
+                  issued_at: earlier.issued_at,
+                },
+              }
+            : {}),
           ...(left ? { progress_left: eur(text(left)) } : {}),
         });
       }

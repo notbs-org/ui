@@ -102,7 +102,12 @@ import { status, Values } from './values';
                 <ng-template [nabsCellOf]="rows()" nabsCell="status" let-item>
                   @let state = stateOf(item);
                   <nabs-status-label [tone]="state.tone" [icon]="state.icon">{{
-                    t()(state.label)
+                    item.duePeriods > 1
+                      ? t()('recurringDueMany').replace(
+                          '{count}',
+                          item.duePeriods.toString()
+                        )
+                      : t()(state.label)
                   }}</nabs-status-label>
                 </ng-template>
               </nabs-record-list>

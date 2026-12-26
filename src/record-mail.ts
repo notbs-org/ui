@@ -282,6 +282,8 @@ export class RecordMail {
   readonly label = input<string | null>(null);
   /** The letter's wording; the record's kind otherwise. */
   readonly letter = input<MailLetter | null>(null);
+  /** Send this credit note over a part of the invoice instead of it. */
+  readonly creditId = input<string | null>(null);
   /** The mailbox purpose Documents sends from (documents-v1 1.9). */
   readonly purpose = input<MailPurpose | null>(null);
   /** More records the mail belongs to, such as the customer. */
@@ -330,6 +332,7 @@ export class RecordMail {
         'order-purchase-order': 'mailTitlePurchaseOrder',
         'delivery-note': 'mailTitleDeliveryNote',
         'invoice-cancellation': 'mailTitleCancellation',
+        'invoice-credit': 'mailTitleCredit',
       } as const satisfies Record<MailLetter, Message>
     )[letter];
     return this.t()(key).replace('{number}', this.number());
@@ -399,7 +402,10 @@ export class RecordMail {
 
   protected id(part: string) {
     const note = this.deliveryNote();
-    const own = note?.shipmentId ?? (this.cancels() ? 'cancellation' : null);
+    const own =
+      note?.shipmentId ??
+      this.creditId() ??
+      (this.cancels() ? 'cancellation' : null);
     return `record-mail-${this.record().id}${own ? '-' + own : ''}-${part}`;
   }
 
@@ -411,10 +417,11 @@ export class RecordMail {
       signal,
     );
     if (signal.aborted || result.kind !== 'ok') return;
-    // A delivery note's or cancellation's mails are the ones that carried it.
+    // A delivery note's, cancellation's or credit note's mails are the ones
+    // that carried it.
     const own =
       this.deliveryNote()?.fileName ??
-      (this.cancels() ? this.attachmentName() : null);
+      (this.cancels() || this.creditId() ? this.attachmentName() : null);
     this.history.set(
       result.value
         .filter(
@@ -482,12 +489,13 @@ export class RecordMail {
     const record = this.record();
     let xml: 'off' | 'ready' | 'missing' = 'off';
     if (this.eInvoice() && record.kind === 'sales-invoice') {
+      const credit = this.creditId();
       const probe = await readInvoiceXml(
         record.id,
         this.number(),
         this.api.requestHeaders(),
         signal,
-        this.cancels() ? 'cancellation' : null,
+        credit ? `credits/${credit}` : this.cancels() ? 'cancellation' : null,
       );
       if (signal.aborted) return;
       xml = probe.kind === 'ready' ? 'ready' : 'missing';
@@ -519,6 +527,22 @@ export class RecordMail {
     this.dialog()?.open();
   }
 
+  /** The PDF or the e-invoice of what the letter carries. */
+  private printed(record: MailRecord, xml: boolean): MailPrint {
+    if (record.kind !== 'sales-invoice') return record;
+    const own = { kind: record.kind, id: record.id };
+    const credit = this.creditId();
+    if (credit)
+      return {
+        ...own,
+        print: xml ? 'credit-xml' : 'credit',
+        credit_id: credit,
+      };
+    if (this.cancels())
+      return { ...own, print: xml ? 'cancellation-xml' : 'cancellation' };
+    return xml ? { ...own, print: 'xml' } : record;
+  }
+
   protected async send() {
     const draft = this.draft();
     const subject = this.subject.value.trim();
@@ -543,23 +567,11 @@ export class RecordMail {
             },
           ]
         : [
-            record.kind === 'sales-invoice' && this.cancels()
-              ? {
-                  kind: 'sales-invoice',
-                  id: record.id,
-                  print: 'cancellation',
-                }
-              : record,
+            this.printed(record, false),
             ...(record.kind === 'sales-invoice' &&
             draft.xml === 'ready' &&
             this.withXml()
-              ? [
-                  {
-                    kind: 'sales-invoice',
-                    id: record.id,
-                    print: this.cancels() ? 'cancellation-xml' : 'xml',
-                  } as const,
-                ]
+              ? [this.printed(record, true)]
               : []),
           ];
     const files = draft.files;

@@ -246,7 +246,12 @@ const today = () => new Date().toLocaleDateString('sv');
               <dd>{{ reference }}</dd>
             }
             <dt>{{ t()('recurringBilled') }}</dt>
-            <dd>{{ saved.billedPeriods }}</dd>
+            <dd>
+              {{ saved.billedPeriods }}
+              @if (saved.billedUntil; as day) {
+                ({{ billedUntil(day) }})
+              }
+            </dd>
             @if (saved.lastInvoice; as last) {
               <dt>{{ t()('recurringLast') }}</dt>
               <dd>
@@ -322,7 +327,14 @@ const today = () => new Date().toLocaleDateString('sv');
       >
         <hlm-dialog-header>
           <h2 hlmDialogTitle class="pe-6">{{ t()('recurringStopTitle') }}</h2>
-          <p hlmDialogDescription>{{ t()('recurringStopHelp') }}</p>
+          <p hlmDialogDescription>
+            {{ t()('recurringStopHelp') }}
+            @if (record()?.billedUntil; as day) {
+              {{
+                t()('recurringStopBilled').replace('{date}', format().date(day))
+              }}
+            }
+          </p>
         </hlm-dialog-header>
         <form
           id="recurring-stop-form"
@@ -605,6 +617,13 @@ export class RecurringInvoiceDetail {
         ? null
         : result.refusal;
     this.message.set({ key: failures[result.kind], refusal });
+  }
+
+  protected billedUntil(day: string) {
+    return this.t()('recurringBilledUntil').replace(
+      '{date}',
+      this.format().date(day),
+    );
   }
 
   protected askEnd() {

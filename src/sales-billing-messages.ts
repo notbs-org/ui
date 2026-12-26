@@ -91,6 +91,9 @@ export const salesBillingEn = {
   invoiceWork: 'Goods and services incl. VAT',
   invoiceWorkNet: 'Goods and services net',
   invoiceDeduction: 'less progress invoice {number} of {date}',
+  invoiceEarlierFinal: 'This order already has the final invoice',
+  invoiceEarlierFinalHelp:
+    'It was issued on {date}. This one only bills what came after it. To replace it, cancel it first.',
   invoiceProgressLeft:
     'More was billed in advance than this invoice can take off',
   invoiceProgressLeftHelp:
@@ -196,6 +199,9 @@ export const salesBillingDe: Record<keyof typeof salesBillingEn, string> = {
   invoiceWork: 'Leistung inkl. USt.',
   invoiceWorkNet: 'Leistung netto',
   invoiceDeduction: 'abzüglich Abschlagsrechnung {number} vom {date}',
+  invoiceEarlierFinal: 'Dieser Auftrag hat schon die Schlussrechnung',
+  invoiceEarlierFinalHelp:
+    'Sie ist vom {date}. Diese hier berechnet nur, was danach dazukam. Soll sie die erste ersetzen, storniere die erste vorher.',
   invoiceProgressLeft:
     'Es wurden mehr Abschläge berechnet, als diese Rechnung abziehen kann',
   invoiceProgressLeftHelp:
