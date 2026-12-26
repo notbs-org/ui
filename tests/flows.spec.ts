@@ -285,6 +285,7 @@ test('A new company goes straight to a new quotation and may work alone', async 
     working_time: true,
     bank_statement: false,
     works_alone: false,
+    warehouse: true,
   };
   await page.route('**/v1/registry/functions', (route) => {
     if (route.request().method() === 'PUT') {
@@ -334,6 +335,7 @@ test('A new company goes straight to a new quotation and may work alone', async 
     working_time: true,
     bank_statement: false,
     works_alone: true,
+    warehouse: true,
   });
   // Taken back when somebody joins after all.
   await expect(setup).toContainText('You work alone.');
