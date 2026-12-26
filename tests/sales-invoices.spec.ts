@@ -677,6 +677,7 @@ test('fixture: a shipped order issues an invoice for a chosen delivery note', as
       body: {
         command_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
         expected_revision: 2,
+        expected_total: { amount: '535.00', currency: 'EUR' },
         shipment_ids: [shipments[1][0]],
         vat_rates: [{ line_id: lines[1][0], percent: '7' }],
       },
@@ -800,6 +801,7 @@ test('fixture: a service done is invoiced without a delivery note', async ({
       body: {
         command_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
         expected_revision: 2,
+        expected_total: { amount: '833.00', currency: 'EUR' },
       },
     },
   ]);
@@ -879,6 +881,7 @@ test('fixture: an invoice bills every unbilled delivery note without a choice', 
       body: {
         command_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
         expected_revision: 2,
+        expected_total: { amount: '833.00', currency: 'EUR' },
       },
     },
   ]);

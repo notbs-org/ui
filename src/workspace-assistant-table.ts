@@ -28,7 +28,7 @@ import { Preferences } from './preferences';
 import { purchaseDirectoryRoute } from './purchase-directory-api';
 import { articleBySkuRoute } from './record-link';
 import { RecordList, RecordCell } from './record-list';
-import { salesOrdersRoute } from './sales-api';
+import { isDirectoryId, salesOrdersRoute } from './sales-api';
 import { saveBlob, salesInvoicesRoute } from './sales-invoice-api';
 import { salesQuotationsRoute } from './sales-quotation-api';
 import { recurringInvoicesRoute } from './service-invoice-api';
@@ -352,7 +352,7 @@ export function decodeAnswerTable(
               </span>
             } @else {
               @let shown = text(row[column.index], column.index);
-              @if (route(row[column.index], column.index); as target) {
+              @if (route(row, column.index); as target) {
                 <a
                   [routerLink]="target"
                   [queryParams]="linkQuery()"
@@ -505,13 +505,22 @@ export class AssistantTable {
   }
 
   /** The page of the record a number names; every list names it by number. */
-  protected route(cell: Cell | undefined, index: number): string[] | null {
+  protected route(row: Cell[], index: number): string[] | null {
+    const cell = row[index];
     if (cell?.kind !== 'text') return null;
     const list = /^(SO|SQ|PO)-[0-9]{8,19}$/u.exec(cell.text)?.[1];
     if (list)
       return [numberRoutes[list as keyof typeof numberRoutes], cell.text];
     const key = this.table().columns[index].key;
-    if (key === 'recurring_invoice') return [recurringInvoicesRoute];
+    if (key === 'recurring_invoice') {
+      const own = this.table().columns.findIndex(
+        (column) => column.key === 'recurring_invoice_id',
+      );
+      const id = row[own];
+      return id?.kind === 'text' && isDirectoryId(id.text)
+        ? [recurringInvoicesRoute, id.text]
+        : [recurringInvoicesRoute];
+    }
     return key === 'sku' && validSku(cell.text)
       ? [articleBySkuRoute, cell.text]
       : null;

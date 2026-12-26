@@ -168,6 +168,8 @@ export const salesInvoiceEn = {
     'Sales did not issue the invoice: a chosen delivery note is already billed or the order changed. Read the order again and check the delivery notes.',
   invoiceIssueRefused:
     'Sales did not accept the invoice. Check the delivery notes and VAT rates.',
+  invoiceTotalChanged:
+    'The total changed in the meantime, so no invoice was issued. Check the new total and issue it again.',
   invoiceIssueUnknown:
     'Sales did not confirm the result. Issue the same invoice again; it is not issued twice.',
   attentionOverdueInvoices: 'Overdue invoices',
@@ -344,6 +346,8 @@ export const salesInvoiceDe: Record<keyof typeof salesInvoiceEn, string> = {
     'Die Rechnung wurde nicht ausgestellt: Ein gewählter Lieferschein ist bereits berechnet oder der Auftrag hat sich geändert. Lies den Auftrag neu und prüfe die Lieferscheine.',
   invoiceIssueRefused:
     'Die Rechnung wurde nicht angenommen. Prüfe Lieferscheine und Steuersätze.',
+  invoiceTotalChanged:
+    'Der Betrag hat sich inzwischen geändert. Deshalb wurde keine Rechnung ausgestellt. Prüfe den neuen Betrag und stelle sie erneut aus.',
   invoiceIssueUnknown:
     'Das Ergebnis ist nicht bestätigt. Stelle dieselbe Rechnung erneut aus; sie wird nicht doppelt ausgestellt.',
   attentionOverdueInvoices: 'Überfällige Rechnungen',

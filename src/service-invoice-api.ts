@@ -357,13 +357,18 @@ export const issueRecurringInvoice = (
   id: string,
   commandId: string,
   periodFrom: string,
+  /** The recurring invoice as the person saw it. */
+  revision: number,
   terms: IssueTerms,
   headers: Headers,
   signal: AbortSignal,
 ) =>
   ownerWrite(
     `${recurringPath}/${encodeURIComponent(id)}/invoices`,
-    periodBody(commandId, periodFrom, terms),
+    {
+      ...periodBody(commandId, periodFrom, terms),
+      expected_revision: revision,
+    },
     { headers, signal, timeout: 20000 },
     decodeInvoice,
   );
