@@ -269,11 +269,12 @@ test('fixture: an invoice without an order bills a service and refuses goods', a
     },
     service_period: { from: '2026-12-01', to: '2026-12-12' },
     payment_days: 14,
+    expected_total: { amount: expect.any(String), currency: 'EUR' },
   });
   // The preview asked for the very same invoice.
   expect(
     sent.filter(({ path }) => path.endsWith(':preview')).at(-1)?.body,
-  ).toEqual(issued[0].body);
+  ).toEqual({ ...issued[0].body, expected_total: undefined });
 });
 
 test('fixture: a recurring invoice is created and changed', async ({
@@ -389,6 +390,9 @@ test('fixture: due periods are billed one after the other', async ({
         faster = false;
         return problem(409, 'sales-recurring-invoice-period-billed');
       }
+      // Repriced since the preview.
+      if (billed.length === 3)
+        return problem(409, 'sales-invoice-total-changed');
       next();
       return { status: 201, json: bill(invoice, false) };
     },
@@ -415,20 +419,38 @@ test('fixture: due periods are billed one after the other', async ({
   expect(billed[0]).toEqual({
     command_id: expect.any(String),
     period_from: '2026-11-01',
+    expected_total: { amount: expect.any(String), currency: 'EUR' },
+    expected_revision: recurring['revision'],
     vat_rates: [{ line_id: uuid(311), percent: '7' }],
   });
   const asked = sent.filter(({ path }) => path.endsWith(':preview'));
-  expect(asked.at(-1)?.body).toEqual(billed[0]);
+  const {
+    expected_total: seen,
+    expected_revision: revision,
+    ...same
+  } = billed[0];
+  expect([seen, revision]).toEqual([
+    expect.objectContaining({ currency: 'EUR' }),
+    recurring['revision'],
+  ]);
+  expect(asked.at(-1)?.body).toEqual(same);
 
   await visit(page, `/sales/recurring-invoices/${recurringId}`);
   await expect(main).toContainText('Invoice for Dec 1, 2026 to Dec 31, 2026');
   await expect(main.getByRole('link', { name: 'INV-00000051' })).toBeVisible();
   await issue.click();
   await expect(main).toContainText('This period was already billed.');
+  const before = sent.filter(({ path }) => path.endsWith(':preview')).length;
+  await issue.click();
+  await expect(main).toContainText('The total changed in the meantime');
+  await expect
+    .poll(() => sent.filter(({ path }) => path.endsWith(':preview')).length)
+    .toBe(before + 1);
   await issue.click();
   await expect(page).toHaveURL(/\/sales\/invoices\//);
   expect(billed.map((body) => body['period_from'])).toEqual([
     '2026-11-01',
+    '2026-12-01',
     '2026-12-01',
     '2026-12-01',
   ]);

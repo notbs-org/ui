@@ -23,6 +23,8 @@ import {
   InvoicePreviewView,
   livePreview,
   previewBlocks,
+  previewedTotal,
+  totalChanged,
   type PreviewState,
 } from './invoice-preview';
 import {
@@ -574,7 +576,8 @@ export class RecurringInvoiceDetail {
       command.id,
       command.commandId,
       command.from,
-      terms,
+      command.revision,
+      { ...terms, ...previewedTotal(this.preview()) },
       this.api.requestHeaders(),
       signal,
     );
@@ -586,6 +589,7 @@ export class RecurringInvoiceDetail {
       });
       return;
     }
+    if (result.refusal?.code === totalChanged) this.preview.reload();
     // Somebody else was faster: show what is due now, and say why.
     if (
       [

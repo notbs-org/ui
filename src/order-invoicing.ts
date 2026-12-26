@@ -32,6 +32,8 @@ import {
   InvoicePreviewView,
   livePreview,
   previewBlocks,
+  previewedTotal,
+  totalChanged,
 } from './invoice-preview';
 import { InvoiceTerms, InvoiceTermsFields } from './invoice-terms';
 import type { Message } from './messages';
@@ -551,9 +553,9 @@ export class OrderInvoicing {
   protected async issue() {
     const order = this.order();
     if (this.busy() || order.revision === undefined) return;
-    const input = this.choice();
+    const chosen = this.choice();
     if (this.blocked()) return;
-    if (!input) {
+    if (!chosen) {
       this.message.set(
         this.terms.typedDiscount() === undefined
           ? 'cashDiscountInvalid'
@@ -563,6 +565,7 @@ export class OrderInvoicing {
       );
       return;
     }
+    const input = { ...chosen, ...previewedTotal(this.preview()) };
     // The same reviewed choice reuses its command, so a lost answer replays.
     const key = JSON.stringify([order.id, input]);
     if (this.command?.key !== key)
@@ -583,6 +586,7 @@ export class OrderInvoicing {
       if (result.kind !== 'unknown') this.command = null;
       this.message.set(failures[result.kind]);
       this.refusal.set(result.refusal ?? null);
+      if (result.refusal?.code === totalChanged) this.preview.reload();
       return;
     }
     this.command = null;

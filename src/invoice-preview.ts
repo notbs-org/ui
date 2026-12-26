@@ -45,9 +45,11 @@ export type PreviewState =
 export function livePreview(
   ask: () =>
     ((signal: AbortSignal) => Promise<OwnerWrite<InvoicePreview>>) | null,
-): Signal<PreviewState> {
+): Signal<PreviewState> & { reload: () => void } {
   const state = signal<PreviewState>({ kind: 'none' });
+  const reloads = signal(0);
   effect((onCleanup) => {
+    reloads();
     const read = ask();
     if (!read) {
       state.set({ kind: 'none' });
@@ -69,8 +71,15 @@ export function livePreview(
       controller.abort();
     });
   });
-  return state.asReadonly();
+  return Object.assign(state.asReadonly(), {
+    reload: () => reloads.update((count) => count + 1),
+  });
 }
+
+/** What the person saw, as the condition for issuing. */
+export const previewedTotal = (state: PreviewState) =>
+  state.kind === 'ok' ? { expectedTotal: state.value.total } : {};
+export const totalChanged = 'sales-invoice-total-changed';
 
 /** Without VAT to a business abroad, but its VAT ID is missing. */
 const vatIdMissing = (state: PreviewState) =>
@@ -79,8 +88,9 @@ const vatIdMissing = (state: PreviewState) =>
 const incomplete = (state: PreviewState) =>
   vatIdMissing(state) ||
   (state.kind === 'ok' && state.value.sellerMissing.length > 0);
-/** Sales would refuse this invoice. */
+/** Sales would refuse this invoice, or its total is not known yet. */
 export const previewBlocks = (state: PreviewState) =>
+  state.kind === 'loading' ||
   incomplete(state) ||
   (state.kind === 'ok' && state.value.progressLeft !== null);
 

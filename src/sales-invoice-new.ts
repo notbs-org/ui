@@ -18,6 +18,8 @@ import {
   InvoicePreviewView,
   livePreview,
   previewBlocks,
+  previewedTotal,
+  totalChanged,
   type PreviewState,
 } from './invoice-preview';
 import {
@@ -301,7 +303,7 @@ export class SalesInvoiceNew {
     this.message.set('busy');
     const result = await issueDirectInvoice(
       this.command,
-      input,
+      { ...input, ...previewedTotal(this.preview()) },
       this.api.requestHeaders(),
       signal,
     );
@@ -310,6 +312,7 @@ export class SalesInvoiceNew {
     if (result.kind !== 'ok') {
       this.message.set(failures[result.kind]);
       this.refusal.set(result.refusal ?? null);
+      if (result.refusal?.code === totalChanged) this.preview.reload();
       return;
     }
     this.issued = true;

@@ -456,6 +456,7 @@ test('fixture: a part of an order is billed before the delivery', async ({
       body: {
         command_id: expect.any(String),
         expected_revision: 2,
+        expected_total: { amount: '71.40', currency: 'EUR' },
         cash_discount: null,
         progress: { percent: '30' },
       },

@@ -1143,6 +1143,8 @@ export type IssueTerms = {
   paymentDays?: number;
   /** Left out it is the customer's; null grants none. */
   cashDiscount?: CashDiscount | null;
+  /** What the preview said the customer pays; Sales issues no other total. */
+  expectedTotal?: string;
 };
 export type IssueInput = IssueTerms & {
   revision: number;
@@ -1170,6 +1172,9 @@ export const issueTerms = (input: IssueTerms) => ({
   ...(input.cashDiscount === undefined
     ? {}
     : { cash_discount: input.cashDiscount }),
+  ...(input.expectedTotal === undefined
+    ? {}
+    : { expected_total: { amount: input.expectedTotal, currency: 'EUR' } }),
 });
 
 const issueBody = (commandId: string, input: IssueInput) => ({
