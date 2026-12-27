@@ -306,11 +306,16 @@ test('fixture: a reader follows an empty page cursor; unsafe or corrupt download
   const downloads: string[] = [];
   page.on('download', (file) => downloads.push(file.suggestedFilename()));
   const button = page.getByRole('button', { name: /^Download · Version 1/ });
-  const failed = page
-    .getByText('The file could not be downloaded.', { exact: false })
-    .first();
+  const failed = page.getByText('The file could not be downloaded.', {
+    exact: false,
+  });
+  // The page shows the file itself: its own read fails first, then the
+  // download that is asked for.
+  await expect(failed).toHaveCount(1);
+  expect(requests).not.toContain(`POST ${redeemPath}`);
+  downloadAttempt = 0;
   await button.press('Enter');
-  await expect(failed).toBeVisible();
+  await expect(failed).toHaveCount(2);
   expect(requests).not.toContain(`POST ${redeemPath}`);
   await button.press('Enter');
   await expect
@@ -319,7 +324,7 @@ test('fixture: a reader follows an empty page cursor; unsafe or corrupt download
         requests.filter((request) => request === `POST ${redeemPath}`).length,
     )
     .toBe(1);
-  await expect(failed).toBeVisible();
+  await expect(failed).toHaveCount(2);
   expect(downloads).toEqual([]);
   await expectDatasheetDownload(page, 1, 'A');
   expect(page.context().pages()).toHaveLength(1);
