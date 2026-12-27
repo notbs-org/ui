@@ -1461,6 +1461,45 @@ test('fixture: a prepared quotation is saved only after Confirm and links the ne
   expect(calls).toEqual([`POST ${confirmation}`, `POST ${confirmation}`]);
 });
 
+test('fixture: a bill of materials with 100 lines shows every line before it is applied', async ({
+  page,
+}) => {
+  const lines = Array.from({ length: 100 }, (_, index) => ({
+    sku: `PLT-${index + 1}`,
+    name: 'Plate with a long name for the sentence',
+    quantity: { value: String(index + 1), unit: 'EA' },
+  }));
+  // A sentence that spells out every line, as an earlier version wrote it.
+  const summary = `Create the draft bill of materials of FIX-DRIVE Drive: ${lines
+    .map((line) => `${line.quantity.value} pcs ${line.sku} ${line.name}`)
+    .join('; ')}.`;
+  expect(summary.length).toBeGreaterThan(5000);
+  await intercept(page, (route) =>
+    route.fulfill({
+      json: proposalAnswer({
+        answer: 'The draft waits for you.',
+        proposal: {
+          ...quotationProposal(),
+          command: 'bill_of_materials',
+          summary,
+          permission: 'manufacturing.bom.write',
+          details: { article: { sku: 'FIX-DRIVE', name: 'Drive' }, lines },
+        },
+      }),
+    }),
+  );
+  const { panel, prompt } = await open(page);
+  await ask(prompt, 'Can you draft this bill of materials?');
+  const proposal = panel.getByRole('region', {
+    name: 'Prepared: draft bill of materials',
+  });
+  const rows = proposal.getByRole('listitem');
+  await expect(rows).toHaveCount(100);
+  await expect(rows.last()).toContainText('PLT-100');
+  await expect(rows.last()).toContainText('Quantity: 100');
+  await expect(proposal.getByRole('button', { name: 'Apply' })).toBeEnabled();
+});
+
 test('fixture: several new articles are shown as one list to apply once', async ({
   page,
 }) => {

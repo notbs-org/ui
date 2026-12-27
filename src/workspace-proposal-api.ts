@@ -692,7 +692,7 @@ export function decodeProposal(value: unknown): Proposal | null {
     !isArticleId(id) ||
     !commands.includes(command as ProposalCommand) ||
     !statuses.includes(status as ProposalStatus) ||
-    !text(summary, 2000) ||
+    !text(summary, 20_000) ||
     !record(details) ||
     typeof permission !== 'string' ||
     !/^[a-z][a-z-]*(\.[a-z-]+){1,3}$/.test(permission) ||
