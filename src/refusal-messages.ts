@@ -1,6 +1,11 @@
 // Why Sales, Procurement or Inventory refused a command, by the stable code
 // of its problem type (core#855). Plain words: what to change, no service.
 export const refusalEn = {
+  refusalInventoryVersion:
+    'This version does not fit. The bill of materials takes the planned version or a later one with the same main number.',
+  refusalInventoryElsewhere:
+    'This assembly is built into another product. Take it out there first.',
+  refusalInventoryInside: 'A product cannot be built into itself.',
   refusalSalesQuotationIdInUse:
     'This quotation ID is already taken. Create the quotation again.',
   refusalSalesLinePriceMissing:
@@ -108,6 +113,12 @@ export const refusalEn = {
 };
 
 export const refusalDe: typeof refusalEn = {
+  refusalInventoryVersion:
+    'Diese Version passt nicht. Die Stückliste nimmt die geplante Version oder eine spätere mit derselben Hauptnummer.',
+  refusalInventoryElsewhere:
+    'Diese Baugruppe ist in einem anderen Produkt eingebaut. Baue sie dort zuerst aus.',
+  refusalInventoryInside:
+    'Ein Produkt kann nicht in sich selbst eingebaut werden.',
   refusalSalesQuotationIdInUse:
     'Diese Angebots-ID ist schon vergeben. Lege das Angebot neu an.',
   refusalSalesLinePriceMissing:

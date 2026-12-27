@@ -653,6 +653,7 @@ export class DeliveredUnitService {
         quantity: { value: quantity, unit: serial ? 'EA' : part.quantity.unit },
         unitId: null,
         serial: serial || null,
+        lot: null,
         components: [],
         details: [],
       });
@@ -715,6 +716,7 @@ export function unitKindLabel(kind: EntryKind): Message {
       inspection: 'unitKindInspection',
       commissioning: 'unitKindCommissioning',
       details: 'unitDetails',
+      assembly: 'unitKindAssembly',
     } as const
   )[kind];
 }

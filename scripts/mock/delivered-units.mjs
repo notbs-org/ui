@@ -26,6 +26,7 @@ export const unitTimelinePath = new RegExp(
 export const serviceMail = id(7240);
 export const serviceMailUnit = id(75301);
 const historyPath = new RegExp(`^${listPath}/(${uuid})/changes$`);
+const recordPath = new RegExp(`^${listPath}/(${uuid})/parts-to-record$`);
 export const deliveredUnitRead = 'inventory.instance.read';
 export const deliveredUnitChange = 'inventory.instance.change';
 const kinds = [
@@ -36,6 +37,7 @@ const kinds = [
   'inspection',
   'commissioning',
   'details',
+  'assembly',
 ];
 
 export const deliveredUnitPermission = (method, path) =>
@@ -43,7 +45,9 @@ export const deliveredUnitPermission = (method, path) =>
   (path === listPath ||
     path === casesPath ||
     path === settingsPath ||
-    [historyPath, unitPath, casePath].some((known) => known.test(path)))
+    [historyPath, unitPath, casePath, recordPath].some((known) =>
+      known.test(path),
+    ))
     ? deliveredUnitRead
     : (method === 'POST' && (path === casesPath || historyPath.test(path))) ||
         (method === 'PUT' &&
@@ -59,6 +63,7 @@ const same = (a, b) =>
   a.version_id === b.version_id &&
   (a.instance_id ?? null) === (b.instance_id ?? null) &&
   (a.serial_number ?? null) === (b.serial_number ?? null) &&
+  (a.lot ?? null) === (b.lot ?? null) &&
   a.quantity.unit === b.quantity.unit;
 const amount = (value) => Math.round(Number(value) * 1e6);
 const text = (value) => String(value / 1e6);
@@ -148,6 +153,13 @@ export function createDeliveredUnitScenario(shipments, release, actor) {
         part('NM-SENSOR', 4),
         part('NM-VALVE', 2),
         part('NM-TERMINAL', 12),
+      ],
+    ],
+    [
+      'DM-4480',
+      [
+        part('NM-MOTOR-48', 1, { serial_number: 'SM48-21410' }),
+        part('NM-GEARBOX', 1, { lot: 'G-88' }),
       ],
     ],
   ]);
@@ -293,7 +305,106 @@ export function createDeliveredUnitScenario(shipments, release, actor) {
     const now = shipments();
     return now.length ? now : [earlier];
   };
-  const units = () =>
+  // One station is still being built; a drive module for it waits in stock.
+  const buildingId = id(75313);
+  const own = (number, serial_number, sku, assembly, built_at) => {
+    const version = release(article(sku).id);
+    return {
+      instance_id: id(number),
+      serial_number,
+      sku,
+      ...version,
+      version: 'v1.0',
+      sales_order_id: salesOrder.id,
+      assembly_order_id: id(assembly),
+      ...(built_at ? { built_at } : {}),
+      open_cases: 0,
+    };
+  };
+  const inHouse = () => {
+    const station = own(75313, 'PS-2026-0013', 'NM-PACKER', 75502);
+    const module = own(
+      75314,
+      'DM-4480',
+      'NM-DRIVE',
+      75503,
+      '2026-12-18T13:20:00Z',
+    );
+    const inside = current(station.serial_number).some(
+      (item) => item.instance_id === module.instance_id,
+    );
+    return [
+      { ...station, state: 'building' },
+      {
+        ...module,
+        state: inside ? 'installed' : 'in_house',
+        ...(inside
+          ? {
+              installed_in: station.serial_number,
+              installed_in_id: station.instance_id,
+              installed_in_sku: station.sku,
+            }
+          : {}),
+      },
+    ];
+  };
+  /** The planned parts of the station with their numbers and lots. */
+  const toRecord = (unitId) => {
+    if (unitId !== buildingId) return [];
+    const parts = current('PS-2026-0013');
+    const pieces = (sku) =>
+      parts
+        .filter((item) => item.article_id === article(sku).id)
+        .reduce((sum, item) => sum + Number(item.quantity.value), 0);
+    const planned = (sku, quantity, extra) => ({
+      ...release(article(sku).id),
+      version: 'v1.0',
+      sku,
+      name: article(sku).name,
+      quantity: ea(quantity),
+      recorded: ea(pieces(sku)),
+      serial_numbered: false,
+      lot_tracked: false,
+      units: [],
+      lots: [],
+      ...extra,
+    });
+    return [
+      planned('NM-DRIVE', 1, {
+        serial_numbered: true,
+        units: inHouse()
+          .filter((item) => item.state === 'in_house')
+          .map(({ instance_id, serial_number, version_id, version }) => ({
+            instance_id,
+            serial_number,
+            version_id,
+            version,
+          })),
+      }),
+      planned('NM-MOTOR-48', 2, { serial_numbered: true }),
+      planned('NM-SENSOR', 4, {
+        lot_tracked: true,
+        lots: ['L-2026-117', 'L-2026-098'],
+      }),
+    ];
+  };
+  const inside = (parts) =>
+    parts
+      .filter((item) => item.instance_id)
+      .flatMap((item) =>
+        inHouse()
+          .filter((unit) => unit.instance_id === item.instance_id)
+          .map(({ instance_id, serial_number, sku, version }) => ({
+            instance_id,
+            serial_number,
+            sku,
+            version,
+            components: current(serial_number),
+            details: kept(serial_number),
+          })),
+      );
+  const units = () => [...delivery(), ...inHouse()];
+  const delivery = () =>
     shipped().flatMap((shipment) =>
       shipment.lines.flatMap((line) => {
         const picks = (line.versions ?? []).flatMap(
@@ -387,7 +498,9 @@ export function createDeliveredUnitScenario(shipments, release, actor) {
       const offset = Number(query.get('offset') ?? 0);
       const items = units()
         .filter((unit) => !owner || unit.customer_id === owner)
-        .filter((unit) => !state || unit.state === state)
+        .filter((unit) =>
+          state ? unit.state === state : text || unit.shipped_at,
+        )
         .filter(
           (unit) =>
             unit.serial_number.startsWith(text) ||
@@ -399,7 +512,9 @@ export function createDeliveredUnitScenario(shipments, release, actor) {
             ? unit
             : { ...unit, found_by: foundBy(unit.serial_number, text) },
         )
-        .sort((a, b) => b.shipped_at.localeCompare(a.shipped_at));
+        .sort((a, b) =>
+          (b.shipped_at ?? '~').localeCompare(a.shipped_at ?? '~'),
+        );
       return {
         status: 200,
         json: { items: items.slice(offset, offset + 50), total: items.length },
@@ -419,7 +534,7 @@ export function createDeliveredUnitScenario(shipments, release, actor) {
           versionId,
         ),
       )
-      .sort((a, b) => b.shipped_at.localeCompare(a.shipped_at));
+      .sort((a, b) => (b.shipped_at ?? '~').localeCompare(a.shipped_at ?? '~'));
     return {
       status: 200,
       json: { items: items.slice(0, 50), total: items.length },
@@ -575,13 +690,19 @@ export function createDeliveredUnitScenario(shipments, release, actor) {
         ? {
             status: 200,
             json: {
+              ...(found.shipped_at
+                ? {
+                    assembly_order_id: id(75501),
+                    built_at: '2026-12-02T15:10:00Z',
+                  }
+                : {}),
               ...found,
-              assembly_order_id: id(75501),
-              built_at: '2026-12-02T15:10:00Z',
             },
           }
         : { status: 404, json: { code: 'not_found' } };
     }
+    const wanted = recordPath.exec(path)?.[1];
+    if (wanted) return { status: 200, json: { items: toRecord(wanted) } };
     const match = historyPath.exec(path);
     const unit = units().find((item) => item.instance_id === match?.[1]);
     if (!unit) return { status: 404, json: { code: 'not_found' } };
@@ -596,6 +717,7 @@ export function createDeliveredUnitScenario(shipments, release, actor) {
         delivered_components: delivered.get(serial) ?? [],
         current_components: current(serial),
         details: kept(serial),
+        units: inside(current(serial)),
         items: entries.filter((item) => item.revision > after).slice(0, 25),
         next_after_revision: null,
       },

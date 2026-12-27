@@ -103,6 +103,7 @@ test('fixture: a serial number opens what was delivered, what is installed now a
           json: {
             revision: 1,
             delivered_components: [sensor('4')],
+            units: [],
             current_components: [sensor('2'), limitSwitch('2'), drive],
             items: [
               {
@@ -256,6 +257,7 @@ test('fixture: a part replacement goes to Inventory; a stale revision reloads th
           json: {
             revision,
             delivered_components: [drive],
+            units: [],
             current_components: [drive],
             items: [],
             next_after_revision: null,
@@ -718,4 +720,64 @@ test('fixture: numbers and details are written on the parts, and the search find
   await expect(
     page.getByRole('option', { name: /^No\. PS-2026-0012.*V-881/ }),
   ).toBeVisible();
+});
+
+test('fixture: a machine being built takes the module from stock with its motor and the lot of its parts', async ({
+  page,
+  baseURL,
+}) => {
+  const read = createDeliveredUnitScenario(
+    () => [],
+    (article: string) => ({ article_id: article, version_id: article }),
+    { actor_id: id(9400), display_name: 'Jo' },
+  );
+  const posts: Record<string, unknown>[] = [];
+  await openFixtureWorkspace(
+    page,
+    baseURL,
+    [
+      'inventory.instance.read',
+      'inventory.instance.change',
+      'master-data.article.read',
+    ],
+    (route, url) => {
+      const method = route.request().method();
+      if (!deliveredUnitPermission(method, url.pathname)) return undefined;
+      const body = method === 'POST' ? route.request().postDataJSON() : null;
+      if (body) posts.push(body);
+      return route.fulfill(
+        read(url.pathname, url.searchParams, method, body) as {
+          status: number;
+          json: object;
+        },
+      );
+    },
+  );
+  await page.evaluate((url) => {
+    history.pushState({}, '', url);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, `/delivered-units/PS-2026-0013?tenant=${scope.tenant_id}&organization=${scope.organization_id}`);
+  const main = page.getByRole('main');
+  await expect(main).toContainText('Being built');
+  // Nothing of service yet: it has not left the house.
+  await expect(page.getByRole('region', { name: 'Warranty' })).toHaveCount(0);
+
+  const todo = page.getByRole('region', { name: 'Still to record' });
+  await todo.getByRole('button', { name: 'DM-4480' }).click();
+  await todo.getByRole('button', { name: 'L-2026-117' }).click();
+  await todo.getByRole('button', { name: 'Record parts' }).click();
+  const now = page.getByRole('region', { name: 'Installed now', exact: true });
+  await expect(now).toContainText('DM-4480');
+  // The motor recorded in the module's own file comes along.
+  await expect(now).toContainText('SM48-21410');
+  await expect(now).toContainText('L-2026-117');
+  expect(posts[0]).toMatchObject({
+    kind: 'assembly',
+    installed: [
+      { instance_id: id(75314), quantity: { value: '1' } },
+      { lot: 'L-2026-117', quantity: { value: '4' } },
+    ],
+  });
+  // What was left empty stays to record.
+  await expect(todo.getByLabel(/Serial number/)).toHaveCount(2);
 });

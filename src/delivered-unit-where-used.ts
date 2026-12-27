@@ -204,8 +204,9 @@ export class DeliveredUnitWhereUsed {
         key: 'shipped',
         label: this.t()('unitDeliveredOn'),
         summary: 'figure',
-        value: (row) => this.format().instant(row.shippedAt),
-        sort: (row) => row.shippedAt,
+        value: (row) =>
+          row.shippedAt ? this.format().instant(row.shippedAt) : '–',
+        sort: (row) => row.shippedAt ?? '',
       },
     ],
   );

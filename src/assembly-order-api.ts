@@ -74,6 +74,8 @@ export type AssemblyOrder = {
   createdAt: string;
 };
 export type AssemblyStockComponent = {
+  /** The part's own line in the order, which an assembly order can build. */
+  lineId: string;
   sku: string;
   revision: string | null;
   perUnit: number;
@@ -88,7 +90,12 @@ export type AssemblyStock = {
   id: string;
   open: number;
   components: AssemblyStockComponent[];
+  /** The products whose file was started, the oldest first. */
+  units: AssemblyUnit[];
+  /** Each piece has a serial number, so its file can be started. */
+  serialNumbered: boolean;
 };
+export type AssemblyUnit = { id: string; serial: string; finished: boolean };
 
 const object = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -250,7 +257,8 @@ function decodeStockComponent(value: unknown): AssemblyStockComponent | null {
   const outstanding = pieces(value['outstanding']);
   const consumed = pieces(value['consumed']);
   const late = pieces(value['late']);
-  return typeof sku === 'string' &&
+  return id(value['line_id']) &&
+    typeof sku === 'string' &&
     skuPattern.test(sku) &&
     revision(value['product_revision']) &&
     perUnit !== null &&
@@ -260,6 +268,7 @@ function decodeStockComponent(value: unknown): AssemblyStockComponent | null {
     consumed !== null &&
     late !== null
     ? {
+        lineId: value['line_id'].toLowerCase(),
         sku,
         revision:
           (value['product_revision'] as string | null | undefined) ?? null,
@@ -273,23 +282,39 @@ function decodeStockComponent(value: unknown): AssemblyStockComponent | null {
     : null;
 }
 
+function decodeAssemblyUnit(value: unknown): AssemblyUnit | null {
+  if (!object(value)) return null;
+  const { instance_id, serial_number, finished } = value;
+  return id(instance_id) &&
+    typeof serial_number === 'string' &&
+    typeof finished === 'boolean'
+    ? { id: instance_id.toLowerCase(), serial: serial_number, finished }
+    : null;
+}
+
 function decodeStock(value: unknown, orderId: string): AssemblyStock | null {
   if (
     !object(value) ||
     typeof value['assembly_order_id'] !== 'string' ||
     value['assembly_order_id'].toLowerCase() !== orderId ||
-    !Array.isArray(value['components'])
+    !Array.isArray(value['components']) ||
+    !Array.isArray(value['units'])
   )
     return null;
+  const units = value['units'].slice(0, 200).map(decodeAssemblyUnit);
   const open = pieces(value['open']);
   const components = value['components']
     .slice(0, 200)
     .map(decodeStockComponent);
-  return open !== null && !components.some((item) => !item)
+  return open !== null &&
+    !components.some((item) => !item) &&
+    units.every((unit) => unit !== null)
     ? {
         id: orderId,
         open,
         components: components as AssemblyStockComponent[],
+        units,
+        serialNumbered: value['serial_numbered'] === true,
       }
     : null;
 }
@@ -373,6 +398,24 @@ export function fitLateParts(
     `/v1/inventory/assembly-orders/${orderId}/late-parts`,
     undefined,
     { headers, signal, method: 'POST' },
+    (value) => decodeStock(value, orderId),
+  );
+}
+
+/** Starts the file of one product while it is being built. */
+export function startAssemblyUnit(
+  orderId: string,
+  command: { unitId: string; serial?: string },
+  headers: Headers,
+  signal: AbortSignal,
+) {
+  return ownerWrite(
+    `/v1/inventory/assembly-orders/${orderId}/units`,
+    {
+      instance_id: command.unitId,
+      ...(command.serial ? { serial_number: command.serial } : {}),
+    },
+    { headers, signal },
     (value) => decodeStock(value, orderId),
   );
 }

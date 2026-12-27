@@ -1,4 +1,15 @@
 export const assemblyEn = {
+  assemblyUnits: 'Product files',
+  assemblyUnitsHelp:
+    'The file grows with the assembly: serial numbers and lots of the parts are recorded there.',
+  assemblyUnitStart: 'Start product file',
+  assemblyUnitFinished: 'finished',
+  assemblyUnitBuilding: 'being built',
+  assemblyBuildAhead: 'Build beforehand',
+  assemblyBuildAheadColumn: 'Own assembly',
+  assemblyBuildAheadDone: '{number} builds {count} × {sku} for this order.',
+  assemblyGoesInto: 'Goes into',
+  assemblyStepInstall: 'Build into {number}',
   assemblyOrders: 'Assembly orders',
   assemblyOrder: 'Assembly order',
   assemblySection: 'Assembly',
@@ -103,6 +114,17 @@ export const assemblyEn = {
 };
 
 export const assemblyDe: Record<keyof typeof assemblyEn, string> = {
+  assemblyUnits: 'Produktakten',
+  assemblyUnitsHelp:
+    'Die Akte wächst mit der Montage: Dort werden Seriennummern und Chargen der Teile erfasst.',
+  assemblyUnitStart: 'Produktakte beginnen',
+  assemblyUnitFinished: 'fertig',
+  assemblyUnitBuilding: 'im Bau',
+  assemblyBuildAhead: 'Vormontieren',
+  assemblyBuildAheadColumn: 'Eigene Montage',
+  assemblyBuildAheadDone: '{number} baut {count} × {sku} für diesen Auftrag.',
+  assemblyGoesInto: 'Wird eingebaut in',
+  assemblyStepInstall: 'Einbauen in {number}',
   assemblyOrders: 'Montageaufträge',
   assemblyOrder: 'Montageauftrag',
   assemblySection: 'Montage',

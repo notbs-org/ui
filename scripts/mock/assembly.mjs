@@ -40,6 +40,7 @@ const completionPath = new RegExp(
 );
 const latePartsPath =
   /^\/v1\/inventory\/assembly-orders\/([0-9a-f-]{36})\/late-parts$/;
+const unitsPath = /^\/v1\/inventory\/assembly-orders\/([0-9a-f-]{36})\/units$/;
 const stockPath = /^\/v1\/inventory\/assembly-orders\/([0-9a-f-]{36})$/;
 const shipmentsPath = `/v1/inventory/sales-orders/${assemblyOrderId}/shipments`;
 const availabilityPath = `/v1/procurement/sales-orders/${assemblyOrderId}/availability`;
@@ -62,7 +63,7 @@ export function assemblyPermission(method, path, query) {
       ? ['manufacturing.assembly-order.create']
       : ['manufacturing.assembly-order.read'];
   if (orderPath.test(path)) return ['manufacturing.assembly-order.read'];
-  if (completionPath.test(path) || latePartsPath.test(path))
+  if ([completionPath, latePartsPath, unitsPath].some((p) => p.test(path)))
     return ['manufacturing.assembly-order.complete'];
   if (stockPath.test(path)) return ['inventory.reservation.read'];
   if (path === shipmentsPath)
@@ -234,7 +235,20 @@ export function createAssemblyScenario(
         };
       }),
       completions: assembly.completions,
+      units: assembly.units ?? [],
+      serial_numbered: true,
     };
+  };
+  const startUnit = (assembly, body) => {
+    const units = (assembly.units ??= []);
+    if (units.some((unit) => unit.instance_id === body?.instance_id))
+      return { status: 200, json: stock(assembly) };
+    units.push({
+      instance_id: body.instance_id,
+      serial_number: `${machine.sku}-${String((serial += 1)).padStart(6, '0')}`,
+      finished: false,
+    });
+    return { status: 201, json: stock(assembly) };
   };
   const building = () =>
     assemblies.reduce((sum, a) => sum + a.quantity - a.completed, 0);
@@ -392,12 +406,21 @@ export function createAssemblyScenario(
           missing,
         },
       };
+    // A started file is finished first.
+    const started = (assembly.units ?? [])
+      .filter((unit) => !unit.finished)
+      .slice(0, serials.length ? 0 : count);
+    for (const unit of started) unit.finished = true;
     const numbers = serials.length
       ? serials
-      : Array.from(
-          { length: count },
-          () => `${machine.sku}-${String((serial += 1)).padStart(6, '0')}`,
-        );
+      : started
+          .map((unit) => unit.serial_number)
+          .concat(
+            Array.from(
+              { length: count - started.length },
+              () => `${machine.sku}-${String((serial += 1)).padStart(6, '0')}`,
+            ),
+          );
     for (const part of components) {
       const used = Math.min(part.per * count, assembly.reserved.get(part.sku));
       take(assembly, part.sku, used);
@@ -594,6 +617,11 @@ export function createAssemblyScenario(
     if (fitted && method === 'POST') {
       const found = assemblies.find((a) => a.id === fitted[1]);
       return found ? fitLate(found) : { status: 404, json: {} };
+    }
+    const file = unitsPath.exec(path);
+    if (file && method === 'POST') {
+      const found = assemblies.find((a) => a.id === file[1]);
+      return found ? startUnit(found, body) : { status: 404, json: {} };
     }
     const held = stockPath.exec(path);
     if (held && method === 'GET') {

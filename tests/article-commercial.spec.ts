@@ -214,6 +214,7 @@ test('Commercial facts show the owner prices and supplier and replace them at th
       },
       minimum_stock: { value: '25', unit: 'EA' },
       serial_numbered: true,
+      lot_tracked: false,
       vat_percent: '7',
       tariff_number: '85015100',
       origin_country: 'DE',
@@ -221,7 +222,7 @@ test('Commercial facts show the owner prices and supplier and replace them at th
     },
   ]);
   await expect(facts).toContainText('Spare part');
-  await expect(facts).toContainText('One per unit, entered at shipment');
+  await expect(facts).toContainText('One per unit');
   await expect(facts.getByRole('link', { name: /ALT-SUP/ })).toBeVisible();
 
   await setWorkspaceLanguage(page, 'de');
@@ -306,6 +307,7 @@ test('Without the right to purchase prices the facts, the form and the write lea
       sales_price: eur('21.5'),
       minimum_stock: null,
       serial_numbered: false,
+      lot_tracked: false,
       vat_percent: '19',
     },
   ]);
@@ -331,6 +333,7 @@ test('Removing the supplier clears it and a stale revision asks for a fresh read
       kind: 'machine',
       minimum_stock: null,
       serial_numbered: false,
+      lot_tracked: false,
       vat_percent: '19',
     },
   ]);
@@ -393,6 +396,7 @@ test('Prices by quantity show from 1 EA on, are edited as rows and refused break
       kind: 'spare_part',
       minimum_stock: null,
       serial_numbered: false,
+      lot_tracked: false,
       vat_percent: '19',
       sales_price: eur('21.9'),
       purchase_price: eur('12.4'),

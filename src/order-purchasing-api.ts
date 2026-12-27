@@ -830,7 +830,13 @@ function decodeReceiptStatusLine(value: unknown) {
     received !== null &&
     open !== null &&
     +received + +open === +ordered
-    ? { ...line, ordered, received, open }
+    ? {
+        ...line,
+        ordered,
+        received,
+        open,
+        lotTracked: value['lot_tracked'] === true,
+      }
     : null;
 }
 
@@ -872,7 +878,13 @@ function decodeReceipt(value: unknown, purchaseOrderId: string) {
     const total = count(line['received_total']);
     const ordered = count(line['ordered']);
     return quantity !== null && total !== null && ordered !== null
-      ? { ...key, quantity, receivedTotal: total, ordered }
+      ? {
+          ...key,
+          quantity,
+          receivedTotal: total,
+          ordered,
+          lot: typeof line['lot'] === 'string' ? line['lot'] : null,
+        }
       : null;
   });
   const allocations = value['allocations'].map(decodeAllocation);
@@ -955,7 +967,12 @@ export function readOrderPurchaseOrder(
 export function receiveGoods(
   purchaseOrderId: string,
   commandId: string,
-  lines: { lineId: string; pieces: string; shelf?: string | null }[],
+  lines: {
+    lineId: string;
+    pieces: string;
+    shelf?: string | null;
+    lot?: string | null;
+  }[],
   headers: Record<string, string>,
   signal: AbortSignal,
 ) {
@@ -968,6 +985,7 @@ export function receiveGoods(
         quantity: { value: line.pieces, unit: 'EA' },
         // The shelf the pieces go onto (core#860); none leaves them unshelved.
         ...(line.shelf ? { location_id: line.shelf } : {}),
+        ...(line.lot ? { lot: line.lot } : {}),
       })),
     },
     { headers, signal },

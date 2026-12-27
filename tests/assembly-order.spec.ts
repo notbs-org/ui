@@ -339,6 +339,32 @@ test('fixture: a machine is finished without its last part, which is fitted late
   await expect(fit).toHaveCount(0);
 });
 
+test('fixture: a product file starts while the machine is built and gets finished with it', async ({
+  page,
+  baseURL,
+}) => {
+  const { writes } = await serve(page, baseURL, {
+    more: ['inventory.instance.read', 'inventory.instance.change'],
+  });
+  await createAssembly(page);
+  await page.getByRole('link', { name: 'AO-00000001' }).first().click();
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Start product file' }).click();
+  await expect(page).toHaveURL(/\/delivered-units\/NM-FILLER-000001/);
+  expect(writes.at(-1)).toMatch(/\/assembly-orders\/[^/]+\/units$/);
+
+  await page.goBack();
+  const files = main.getByRole('region', { name: 'Product files' });
+  await expect(
+    files.getByRole('link', { name: /NM-FILLER-000001/ }),
+  ).toBeVisible();
+  await reportFinished(page);
+  await expect(main).toContainText('1 of 2 finished');
+  await expect(
+    files.getByRole('link', { name: /NM-FILLER-000001/ }),
+  ).toHaveCount(1);
+});
+
 test('fixture: once the spring arrives the rest is reported finished', async ({
   page,
   baseURL,

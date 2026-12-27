@@ -343,8 +343,9 @@ export class DeliveredUnits {
         key: 'delivered',
         label: t('unitDeliveredOn'),
         summary: 'figure',
-        value: (row) => this.format().instantDay(row.shippedAt),
-        sort: (row) => row.shippedAt,
+        value: (row) =>
+          row.shippedAt ? this.format().instantDay(row.shippedAt) : '–',
+        sort: (row) => row.shippedAt ?? '',
       },
       {
         key: 'stage',

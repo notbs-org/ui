@@ -278,6 +278,13 @@ export const statuses = {
     done: { label: 'serviceCaseDone', tone: 'success', icon: 'done' },
   },
   unitStage: {
+    building: {
+      label: 'unitStageBuilding',
+      tone: 'warning',
+      icon: 'partial',
+    },
+    in_house: { label: 'unitStageInHouse', tone: 'neutral', icon: 'done' },
+    installed: { label: 'unitStageInstalled', tone: 'success', icon: 'done' },
     commissioning: {
       label: 'unitStageCommissioning',
       tone: 'warning',

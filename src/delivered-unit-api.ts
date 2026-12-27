@@ -36,12 +36,15 @@ export const numbersIn = (text: string) => [
   ),
 ];
 
+/** What the list can be narrowed to. */
 export const unitStages = [
+  'in_house',
   'commissioning',
   'in_warranty',
   'warranty_over',
 ] as const;
-export type UnitStage = (typeof unitStages)[number];
+const states = ['building', 'installed', ...unitStages] as const;
+export type UnitStage = (typeof states)[number];
 
 export interface DeliveredUnit {
   id: string;
@@ -52,8 +55,9 @@ export interface DeliveredUnit {
   version: { id: string; label: string } | null;
   customerId: string | null;
   orderId: string;
-  shipmentId: string;
-  shippedAt: string;
+  /** Both null while the product is in house. */
+  shipmentId: string | null;
+  shippedAt: string | null;
   /** Service cases that are not done yet. */
   openCases: number;
   /** Null while nobody set how long the warranty runs. */
@@ -64,8 +68,10 @@ export interface DeliveredUnit {
   warranty: { until: string; agreed: boolean } | null;
   /** In a search: the part's number or the detail that was found. */
   foundBy: string | null;
-  /** Set when the unit was assembled here. */
-  assembly: { orderId: string; builtAt: string } | null;
+  /** The outermost product it sits in, for example the machine. */
+  installedIn: { id: string; serial: string; sku: string } | null;
+  /** Set when the unit is built here; `builtAt` once it is finished. */
+  assembly: { orderId: string; builtAt: string | null } | null;
 }
 
 function decodeUnit(raw: unknown, serial?: string): DeliveredUnit | null {
@@ -85,7 +91,11 @@ function decodeUnit(raw: unknown, serial?: string): DeliveredUnit | null {
     built_at,
     accepted_on,
     warranty_until,
+    installed_in,
+    installed_in_id,
+    installed_in_sku,
   } = raw;
+  const shipped = shipment_id !== undefined;
   const versioned = version_id !== undefined;
   if (
     !receiptId(instance_id) ||
@@ -93,8 +103,9 @@ function decodeUnit(raw: unknown, serial?: string): DeliveredUnit | null {
     (serial !== undefined && serial_number !== serial) ||
     !sku(raw['sku']) ||
     !receiptId(sales_order_id) ||
-    !receiptId(shipment_id) ||
-    !instant(shipped_at) ||
+    (shipped
+      ? !receiptId(shipment_id) || !instant(shipped_at)
+      : shipped_at !== undefined || !receiptId(assembly_order_id)) ||
     (article_id !== undefined && !receiptId(article_id)) ||
     (versioned &&
       (article_id === undefined ||
@@ -115,19 +126,27 @@ function decodeUnit(raw: unknown, serial?: string): DeliveredUnit | null {
       : null,
     customerId: (customer_id as string | undefined) ?? null,
     orderId: sales_order_id,
-    shipmentId: shipment_id,
-    shippedAt: shipped_at,
+    shipmentId: (shipment_id as string | undefined) ?? null,
+    shippedAt: (shipped_at as string | undefined) ?? null,
     openCases: open_cases as number,
-    stage: unitStages.find((known) => known === raw['state']) ?? null,
+    stage: states.find((known) => known === raw['state']) ?? null,
     acceptedOn: day(accepted_on) ? accepted_on : null,
     warranty: day(warranty_until)
       ? { until: warranty_until, agreed: raw['warranty_agreed'] === true }
       : null,
     foundBy: typeof raw['found_by'] === 'string' ? raw['found_by'] : null,
-    assembly:
-      receiptId(assembly_order_id) && instant(built_at)
-        ? { orderId: assembly_order_id, builtAt: built_at }
+    installedIn:
+      receiptId(installed_in_id) &&
+      isSerialNumber(installed_in) &&
+      sku(installed_in_sku)
+        ? { id: installed_in_id, serial: installed_in, sku: installed_in_sku }
         : null,
+    assembly: receiptId(assembly_order_id)
+      ? {
+          orderId: assembly_order_id,
+          builtAt: instant(built_at) ? built_at : null,
+        }
+      : null,
   };
 }
 
@@ -258,8 +277,9 @@ export const serviceKinds = [
   'commissioning',
 ] as const;
 export type ServiceKind = (typeof serviceKinds)[number];
-/** `details` is no work: a number or a detail was written down. */
-export type EntryKind = ServiceKind | 'details';
+/** `details` is no work: a number or a detail was written down. `assembly`
+ * is what went in while the product was built. */
+export type EntryKind = ServiceKind | 'details' | 'assembly';
 
 /** What people keep about a unit or a part, e.g. "Firmware" 3.2.1; without a
  * value it is a note. */
@@ -279,6 +299,8 @@ export interface UnitPart {
   unitId: string | null;
   /** A numbered bought part's own number, e.g. a drive. */
   serial: string | null;
+  /** The supplier's lot the part comes from. */
+  lot: string | null;
   /** Parts inside a numbered part (one level only). */
   components: UnitPart[];
   details: UnitDetail[];
@@ -298,12 +320,23 @@ export interface UnitChange {
   installed: UnitPart[];
 }
 
+/** A product that sits in another one, with what is in it now. */
+export interface InnerUnit {
+  id: string;
+  serial: string;
+  sku: string;
+  components: UnitPart[];
+  details: UnitDetail[];
+}
+
 export interface UnitHistory {
   revision: number;
   delivered: UnitPart[];
   current: UnitPart[];
   /** What is kept about the unit itself. */
   details: UnitDetail[];
+  /** Every numbered product inside the current parts, at any depth. */
+  units: InnerUnit[];
   changes: UnitChange[];
   nextAfter: number | null;
 }
@@ -333,8 +366,14 @@ function decodeParts(raw: unknown, inner = false): UnitPart[] | null {
   const parts: UnitPart[] = [];
   for (const item of raw) {
     if (!object(item)) return null;
-    const { article_id, version_id, quantity, instance_id, serial_number } =
-      item;
+    const {
+      article_id,
+      version_id,
+      quantity,
+      instance_id,
+      serial_number,
+      lot,
+    } = item;
     // Only a numbered part holds parts, and only one level deep.
     const components =
       item['components'] === undefined ||
@@ -354,6 +393,7 @@ function decodeParts(raw: unknown, inner = false): UnitPart[] | null {
       !/^[A-Z][A-Z0-9_-]{0,15}$/.test(quantity['unit']) ||
       (instance_id !== undefined && !receiptId(instance_id)) ||
       (serial_number !== undefined && !isSerialNumber(serial_number)) ||
+      (lot !== undefined && !isSerialNumber(lot)) ||
       !components ||
       !details
     )
@@ -364,6 +404,7 @@ function decodeParts(raw: unknown, inner = false): UnitPart[] | null {
       quantity: { value: quantity['value'], unit: quantity['unit'] },
       unitId: (instance_id as string | undefined) ?? null,
       serial: (serial_number as string | undefined) ?? null,
+      lot: (lot as string | undefined) ?? null,
       components,
       details,
     });
@@ -386,6 +427,7 @@ function decodeChange(raw: unknown): UnitChange | null {
     reason.length <= 500 &&
     (kind === undefined ||
       kind === 'details' ||
+      kind === 'assembly' ||
       serviceKinds.includes(kind as ServiceKind)) &&
     (performed_on === undefined || day(performed_on)) &&
     (case_id === undefined || receiptId(case_id)) &&
@@ -405,6 +447,26 @@ function decodeChange(raw: unknown): UnitChange | null {
     : null;
 }
 
+function decodeInner(raw: unknown): InnerUnit | null {
+  if (!object(raw)) return null;
+  const { instance_id, serial_number, sku: article } = raw;
+  const components = decodeParts(raw['components']);
+  const details = decodeDetails(raw['details']);
+  return receiptId(instance_id) &&
+    isSerialNumber(serial_number) &&
+    sku(article) &&
+    components &&
+    details
+    ? {
+        id: instance_id,
+        serial: serial_number,
+        sku: article,
+        components,
+        details,
+      }
+    : null;
+}
+
 /** The delivery record, the current parts and a page of recorded changes. */
 export function readUnitHistory(unitId: string, call: OwnerCall, after = 0) {
   const query = after ? `?after_revision=${after}` : '';
@@ -418,12 +480,16 @@ export function readUnitHistory(unitId: string, call: OwnerCall, after = 0) {
       const current = decodeParts(raw['current_components']);
       const details = decodeDetails(raw['details']);
       const changes = raw['items'].slice(0, 26).map(decodeChange);
+      const units = Array.isArray(raw['units'])
+        ? raw['units'].slice(0, 400).map(decodeInner)
+        : null;
       return Number.isSafeInteger(revision) &&
         (revision as number) >= 0 &&
         raw['items'].length <= 25 &&
         delivered &&
         current &&
         details &&
+        units?.every((unit) => unit !== null) &&
         changes.every(Boolean) &&
         (next === null || (Number.isSafeInteger(next) && (next as number) >= 1))
         ? {
@@ -431,6 +497,7 @@ export function readUnitHistory(unitId: string, call: OwnerCall, after = 0) {
             delivered,
             current,
             details,
+            units,
             changes: changes as UnitChange[],
             nextAfter: next as number | null,
           }
@@ -447,7 +514,8 @@ export interface ServiceEntry {
   expectedRevision: number;
   reason: string;
   kind: EntryKind;
-  performedOn: string;
+  /** Left out for parts that went in while the product was built. */
+  performedOn?: string;
   /** The service case this work closes. */
   caseId?: string;
   /** The customer accepted the unit; only this closes a commissioning. */
@@ -464,6 +532,7 @@ const encodePart = (part: UnitPart): Record<string, unknown> => ({
   quantity: part.quantity,
   ...(part.unitId ? { instance_id: part.unitId } : {}),
   ...(part.serial ? { serial_number: part.serial } : {}),
+  ...(part.lot ? { lot: part.lot } : {}),
   ...(part.components.length
     ? { components: part.components.map(encodePart) }
     : {}),
@@ -484,7 +553,7 @@ export function recordServiceEntry(
       expected_revision: entry.expectedRevision,
       reason: entry.reason,
       kind: entry.kind,
-      performed_on: entry.performedOn,
+      ...(entry.performedOn ? { performed_on: entry.performedOn } : {}),
       ...(entry.caseId ? { case_id: entry.caseId } : {}),
       ...(entry.accepted ? { accepted: true } : {}),
       ...(entry.removed.length
@@ -513,4 +582,80 @@ export async function readWholeUnitHistory(unitId: string, call: OwnerCall) {
     next = more.value.nextAfter;
   }
   return { ...first, value: { ...first.value, changes, nextAfter: next } };
+}
+
+/** A planned part whose serial number or lot belongs in the product file. */
+export interface PartToRecord {
+  articleId: string;
+  versionId: string;
+  sku: string;
+  name: string;
+  quantity: number;
+  recorded: number;
+  serialNumbered: boolean;
+  lotTracked: boolean;
+  /** Finished products in house that fit and are in no other one. */
+  units: { id: string; serial: string; versionId: string }[];
+  /** The lots received last. */
+  lots: string[];
+}
+
+const pieces = (value: unknown) =>
+  object(value) &&
+  value['unit'] === 'EA' &&
+  typeof value['value'] === 'string' &&
+  /^(?:0|[1-9]\d{0,6})$/.test(value['value'])
+    ? Number(value['value'])
+    : null;
+
+function decodePartToRecord(raw: unknown): PartToRecord | null {
+  if (!object(raw)) return null;
+  const { article_id, version_id, sku: article, name, units, lots } = raw;
+  const quantity = pieces(raw['quantity']);
+  const recorded = pieces(raw['recorded']);
+  if (
+    !receiptId(article_id) ||
+    !receiptId(version_id) ||
+    !sku(article) ||
+    typeof name !== 'string' ||
+    quantity === null ||
+    recorded === null ||
+    !Array.isArray(units) ||
+    !Array.isArray(lots) ||
+    !lots.every(isSerialNumber)
+  )
+    return null;
+  const known = units.slice(0, 50).flatMap((unit: unknown) => {
+    if (!object(unit)) return [];
+    const { instance_id, serial_number, version_id: version } = unit;
+    return receiptId(instance_id) &&
+      isSerialNumber(serial_number) &&
+      receiptId(version)
+      ? [{ id: instance_id, serial: serial_number, versionId: version }]
+      : [];
+  });
+  return {
+    articleId: article_id,
+    versionId: version_id,
+    sku: article,
+    name,
+    quantity,
+    recorded,
+    serialNumbered: raw['serial_numbered'] === true,
+    lotTracked: raw['lot_tracked'] === true,
+    units: known,
+    lots: lots.slice(0, 10),
+  };
+}
+
+export function readPartsToRecord(unitId: string, call: OwnerCall) {
+  return ownerRead(
+    `/v1/inventory/instances/${encodeURIComponent(unitId)}/parts-to-record`,
+    call,
+    (raw) => {
+      if (!object(raw) || !Array.isArray(raw['items'])) return null;
+      const items = raw['items'].slice(0, 100).map(decodePartToRecord);
+      return items.every((item) => item !== null) ? items : null;
+    },
+  );
 }

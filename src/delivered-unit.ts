@@ -11,6 +11,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   LucideCog,
+  LucideHammer,
   LucideTriangleAlert,
   LucideTruck,
   LucideWrench,
@@ -18,7 +19,11 @@ import {
 import { HlmButton } from '@spartan-ng/helm/button';
 import { ActionIcon, type ActionName } from './action-icon';
 import { ArticleApi, isArticleId, type Article } from './article-api';
-import { assemblyOrdersRoute } from './assembly-order-api';
+import {
+  assemblyGrants,
+  assemblyOrdersRoute,
+  readAssemblyOrder,
+} from './assembly-order-api';
 import { BusinessDocuments } from './business-documents';
 import { readVersions } from './article-versions-api';
 import {
@@ -29,8 +34,10 @@ import {
   listDeliveredUnits,
   readDeliveredUnit,
   readDeliveredUnits,
+  readPartsToRecord,
   readWholeUnitHistory,
   type DeliveredUnit,
+  type PartToRecord,
   type UnitChange,
   type UnitHistory,
   type UnitPart,
@@ -68,6 +75,7 @@ import {
 } from './service-case-api';
 import { ServiceCaseForm } from './service-case-form';
 import { Feedback, ListPanel, PageHeading, StatusLabel } from './ui';
+import { UnitPartsToRecord } from './unit-parts-to-record';
 import { WarrantyForm } from './warranty-form';
 import { statuses, Values } from './values';
 
@@ -83,6 +91,7 @@ interface PartRow {
   name: string;
   version: string | null;
   serial: string;
+  lot: string;
   quantity: string;
   details: string;
   part: UnitPart;
@@ -90,6 +99,11 @@ interface PartRow {
   place: string;
   /** A part inside the numbered part above it. */
   inner: boolean;
+  /** Where the row's own product is, when it has a file of its own. */
+  unit: { id: string; serial: string } | null;
+  /** Part of a product with its own file: it is changed there. */
+  foreign: boolean;
+  depth: number;
   /** Inner parts sort with their numbered part and stay below it. */
   top: PartRow | null;
 }
@@ -159,6 +173,7 @@ const localDay = (at: string) => {
     RouterLink,
     ServiceCaseForm,
     StatusLabel,
+    UnitPartsToRecord,
     WarrantyForm,
   ],
   template: `
@@ -177,7 +192,7 @@ const localDay = (at: string) => {
         }
       </span>
       @if (state.kind === 'unit') {
-        @if (canRecord()) {
+        @if (canRecord() && state.unit.shippedAt) {
           <button hlmBtn type="button" size="sm" (click)="openCase(state.unit)">
             <nabs-action-icon action="create" />
             {{ t()('serviceCase') }}
@@ -213,153 +228,220 @@ const localDay = (at: string) => {
         <nabs-feedback [message]="t()(message)" />
       }
       <div class="file">
-        <section
-          class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground"
-          aria-labelledby="unit-life"
-        >
-          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h2 id="unit-life" class="m-0 text-base font-semibold">
-              {{ t()('unitLife') }}
-            </h2>
-            @if (canRecord() && record?.kind === 'ok') {
-              <button
-                hlmBtn
-                type="button"
-                variant="outline"
-                size="sm"
-                (click)="recordWork(null)"
-              >
-                <nabs-action-icon action="service" />
-                {{ t()('unitServiceRecord') }}
-              </button>
-            }
-          </div>
-          @if (!record) {
-            <nabs-feedback [message]="t()('busy')" />
-          } @else if (record.kind !== 'ok') {
-            <nabs-feedback [message]="t()(historyMessage(record.kind))" />
+        <div class="grid min-w-0 content-start gap-(--section-gap)">
+          @if (canRecord() && !unit.shippedAt && record?.kind === 'ok') {
+            <nabs-unit-parts-to-record
+              [unitId]="unit.id"
+              [revision]="revision()"
+              [parts]="toRecord()"
+              (changed)="reload($event === 'recorded' ? 'built' : 'stale')"
+            />
           }
-          @for (hint of lifeHints(); track hint) {
-            <nabs-feedback [message]="t()(hint)" />
-          }
-          <ol class="m-0 list-none p-0" role="list">
-            @for (item of life(); track item.id) {
-              <li
-                class="entry scroll-mt-28 border-b py-3 outline-none last:border-b-0"
-                [class.chosen]="!!item.caseId && item.caseId === chosenCase()"
-                [id]="item.caseId ? 'case-' + item.caseId : item.id"
-                tabindex="-1"
-              >
-                <time
-                  class="date text-sm text-muted-foreground"
-                  [attr.datetime]="item.day"
-                  >{{ format().date(item.day) }}</time
+          <section
+            class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground"
+            aria-labelledby="unit-life"
+          >
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h2 id="unit-life" class="m-0 text-base font-semibold">
+                {{ t()('unitLife') }}
+              </h2>
+              @if (canRecord() && unit.shippedAt && record?.kind === 'ok') {
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  (click)="recordWork(null)"
                 >
-                <span
-                  class="icon bg-accent text-accent-foreground"
-                  aria-hidden="true"
-                  ><nabs-action-icon [action]="item.icon"
-                /></span>
-                <div class="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
-                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    @if (item.serviceCase; as open) {
-                      @if (canRecord()) {
-                        <button
-                          hlmBtn
-                          type="button"
-                          variant="link"
-                          class="h-auto p-0 text-start text-base font-semibold whitespace-normal"
-                          (click)="caseForm()?.open(caseUnit(unit), open)"
-                        >
-                          {{ item.title }}
-                        </button>
+                  <nabs-action-icon action="service" />
+                  {{ t()('unitServiceRecord') }}
+                </button>
+              }
+            </div>
+            @if (!record) {
+              <nabs-feedback [message]="t()('busy')" />
+            } @else if (record.kind !== 'ok') {
+              <nabs-feedback [message]="t()(historyMessage(record.kind))" />
+            }
+            @for (hint of lifeHints(); track hint) {
+              <nabs-feedback [message]="t()(hint)" />
+            }
+            @if (record?.kind === 'ok' && !life().length) {
+              <p class="m-0 text-sm text-muted-foreground">
+                {{ t()('unitLifeNone') }}
+              </p>
+            }
+            <ol class="m-0 list-none p-0" role="list">
+              @for (item of life(); track item.id) {
+                <li
+                  class="entry scroll-mt-28 border-b py-3 outline-none last:border-b-0"
+                  [class.chosen]="!!item.caseId && item.caseId === chosenCase()"
+                  [id]="item.caseId ? 'case-' + item.caseId : item.id"
+                  tabindex="-1"
+                >
+                  <time
+                    class="date text-sm text-muted-foreground"
+                    [attr.datetime]="item.day"
+                    >{{ format().date(item.day) }}</time
+                  >
+                  <span
+                    class="icon bg-accent text-accent-foreground"
+                    aria-hidden="true"
+                    ><nabs-action-icon [action]="item.icon"
+                  /></span>
+                  <div class="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      @if (item.serviceCase; as open) {
+                        @if (canRecord()) {
+                          <button
+                            hlmBtn
+                            type="button"
+                            variant="link"
+                            class="h-auto p-0 text-start text-base font-semibold whitespace-normal"
+                            (click)="caseForm()?.open(caseUnit(unit), open)"
+                          >
+                            {{ item.title }}
+                          </button>
+                        } @else {
+                          <span class="font-semibold">{{ item.title }}</span>
+                        }
+                      } @else if (item.route; as route) {
+                        <a [routerLink]="route" [queryParams]="scopeQuery()">{{
+                          item.title
+                        }}</a>
                       } @else {
                         <span class="font-semibold">{{ item.title }}</span>
                       }
-                    } @else if (item.route; as route) {
-                      <a [routerLink]="route" [queryParams]="scopeQuery()">{{
-                        item.title
-                      }}</a>
-                    } @else {
-                      <span class="font-semibold">{{ item.title }}</span>
+                      @if (item.state; as state) {
+                        <nabs-status-label
+                          [tone]="caseStates[state].tone"
+                          [icon]="caseStates[state].icon"
+                          >{{ t()(caseStates[state].label) }}</nabs-status-label
+                        >
+                      }
+                    </div>
+                    @if (item.context) {
+                      <p class="m-0 text-sm text-muted-foreground">
+                        {{ item.context }}
+                      </p>
                     }
-                    @if (item.state; as state) {
-                      <nabs-status-label
-                        [tone]="caseStates[state].tone"
-                        [icon]="caseStates[state].icon"
-                        >{{ t()(caseStates[state].label) }}</nabs-status-label
+                    @for (line of item.parts; track $index) {
+                      <p class="m-0 text-sm text-muted-foreground">
+                        {{ t()(line.label) }}:
+                        @if (canOpenArticles()) {
+                          <a
+                            [routerLink]="['/products', line.articleId]"
+                            [queryParams]="scopeQuery()"
+                            >{{ line.text }}</a
+                          >
+                        } @else {
+                          {{ line.text }}
+                        }
+                      </p>
+                    }
+                    @if (item.links.length) {
+                      <p class="m-0 text-sm">
+                        @for (link of item.links; track link.text) {
+                          @if (!$first) {
+                            ·
+                          }
+                          <a
+                            [routerLink]="link.route"
+                            [queryParams]="scopeQuery()"
+                            >{{ link.text }}</a
+                          >
+                        }
+                      </p>
+                    }
+                    @if (
+                      item.serviceCase && canRecord() && record?.kind === 'ok'
+                    ) {
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="mt-1 justify-self-start"
+                        (click)="recordWork(item.serviceCase)"
                       >
+                        <nabs-action-icon action="finish" />
+                        {{
+                          t()(
+                            item.serviceCase.kind === 'commissioning'
+                              ? 'serviceCaseCommission'
+                              : 'serviceCaseFinish'
+                          )
+                        }}
+                      </button>
+                    }
+                    @if (item.serviceCase; as open) {
+                      <nabs-working-time-button
+                        class="mt-1"
+                        kind="service_case"
+                        size="sm"
+                        [record]="open.id"
+                        [number]="open.number"
+                      />
                     }
                   </div>
-                  @if (item.context) {
-                    <p class="m-0 text-sm text-muted-foreground">
-                      {{ item.context }}
-                    </p>
-                  }
-                  @for (line of item.parts; track $index) {
-                    <p class="m-0 text-sm text-muted-foreground">
-                      {{ t()(line.label) }}:
-                      @if (canOpenArticles()) {
-                        <a
-                          [routerLink]="['/products', line.articleId]"
-                          [queryParams]="scopeQuery()"
-                          >{{ line.text }}</a
-                        >
-                      } @else {
-                        {{ line.text }}
-                      }
-                    </p>
-                  }
-                  @if (item.links.length) {
-                    <p class="m-0 text-sm">
-                      @for (link of item.links; track link.text) {
-                        @if (!$first) {
-                          ·
-                        }
-                        <a
-                          [routerLink]="link.route"
-                          [queryParams]="scopeQuery()"
-                          >{{ link.text }}</a
-                        >
-                      }
-                    </p>
-                  }
-                  @if (
-                    item.serviceCase && canRecord() && record?.kind === 'ok'
-                  ) {
-                    <button
-                      hlmBtn
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      class="mt-1 justify-self-start"
-                      (click)="recordWork(item.serviceCase)"
-                    >
-                      <nabs-action-icon action="finish" />
-                      {{
-                        t()(
-                          item.serviceCase.kind === 'commissioning'
-                            ? 'serviceCaseCommission'
-                            : 'serviceCaseFinish'
-                        )
-                      }}
-                    </button>
-                  }
-                  @if (item.serviceCase; as open) {
-                    <nabs-working-time-button
-                      class="mt-1"
-                      kind="service_case"
-                      size="sm"
-                      [record]="open.id"
-                      [number]="open.number"
-                    />
-                  }
-                </div>
-              </li>
-            }
-          </ol>
-        </section>
+                </li>
+              }
+            </ol>
+          </section>
+        </div>
         <div class="grid min-w-0 content-start gap-(--section-gap)">
+          @if (!unit.shippedAt) {
+            <section
+              class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground"
+              aria-labelledby="unit-origin"
+            >
+              <h2 id="unit-origin" class="mt-0 mb-2 text-base font-semibold">
+                {{ t()('unitOrigin') }}
+              </h2>
+              <dl
+                class="m-0 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm [&_dt]:text-muted-foreground"
+              >
+                @if (unit.installedIn; as outer) {
+                  <dt>{{ t()('unitBuiltIn') }}</dt>
+                  <dd class="m-0">
+                    <a
+                      [routerLink]="[deliveredUnits, outer.serial]"
+                      [queryParams]="unitQuery(outer.id)"
+                      >{{ outer.sku }} · {{ outer.serial }}</a
+                    >
+                  </dd>
+                }
+                @if (unit.assembly && assemblyNumber(); as number) {
+                  <dt>{{ t()('unitAssemblyOrder') }}</dt>
+                  <dd class="m-0">
+                    <a
+                      [routerLink]="[assemblyOrders, unit.assembly?.orderId]"
+                      [queryParams]="scopeQuery()"
+                      >{{ number }}</a
+                    >
+                  </dd>
+                }
+                @if (orderNumber(); as number) {
+                  <dt>{{ t()('unitForOrder') }}</dt>
+                  <dd class="m-0">
+                    <a
+                      [routerLink]="[salesOrders, unit.orderId]"
+                      [queryParams]="scopeQuery()"
+                      >{{ number }}</a
+                    >
+                  </dd>
+                }
+              </dl>
+            </section>
+          }
+          @if (canRecord() && unit.shippedAt && record?.kind === 'ok') {
+            <nabs-unit-parts-to-record
+              [unitId]="unit.id"
+              [revision]="revision()"
+              [parts]="toRecord()"
+              (changed)="reload($event === 'recorded' ? 'built' : 'stale')"
+            />
+          }
           @if (record?.kind === 'ok') {
             <section
               class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground"
@@ -373,7 +455,10 @@ const localDay = (at: string) => {
                   class="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 text-sm"
                 >
                   @for (row of now().slice(0, shortParts); track row.key) {
-                    <dt class="min-w-0 [overflow-wrap:anywhere]">
+                    <dt
+                      class="min-w-0 [overflow-wrap:anywhere]"
+                      [style.padding-inline-start.rem]="row.depth"
+                    >
                       @if (canOpenArticles()) {
                         <a
                           [routerLink]="['/products', row.articleId]"
@@ -384,8 +469,21 @@ const localDay = (at: string) => {
                         {{ row.name }}
                       }
                       @if (row.serial) {
+                        <span class="block text-muted-foreground">
+                          @if (row.unit; as own) {
+                            <a
+                              [routerLink]="[deliveredUnits, own.serial]"
+                              [queryParams]="unitQuery(own.id)"
+                              >{{ serialText(row.serial) }}</a
+                            >
+                          } @else {
+                            {{ serialText(row.serial) }}
+                          }
+                        </span>
+                      }
+                      @if (row.lot) {
                         <span class="block text-muted-foreground">{{
-                          serialText(row.serial)
+                          lotText(row.lot)
                         }}</span>
                       }
                       @if (row.details) {
@@ -400,7 +498,7 @@ const localDay = (at: string) => {
                       @if (!row.serial) {
                         {{ row.quantity }}
                       }
-                      @if (canRecord()) {
+                      @if (canRecord() && !row.foreign) {
                         <button
                           hlmBtn
                           type="button"
@@ -484,68 +582,70 @@ const localDay = (at: string) => {
               }
             </section>
           }
-          <section
-            class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground"
-            aria-labelledby="unit-customer"
-          >
-            <h2 id="unit-customer" class="mt-0 mb-2 text-base font-semibold">
-              {{ t()('unitCustomer') }}
-            </h2>
-            @if (unit.customerId; as customer) {
-              <p class="m-0">
-                @if (customerName(); as name) {
-                  <a
-                    [routerLink]="[partners, customer]"
-                    [queryParams]="scopeQuery()"
-                    >{{ name }}</a
-                  >
-                } @else {
-                  {{ t()('unitCustomerUnread') }}
+          @if (unit.shippedAt) {
+            <section
+              class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground"
+              aria-labelledby="unit-customer"
+            >
+              <h2 id="unit-customer" class="mt-0 mb-2 text-base font-semibold">
+                {{ t()('unitCustomer') }}
+              </h2>
+              @if (unit.customerId; as customer) {
+                <p class="m-0">
+                  @if (customerName(); as name) {
+                    <a
+                      [routerLink]="[partners, customer]"
+                      [queryParams]="scopeQuery()"
+                      >{{ name }}</a
+                    >
+                  } @else {
+                    {{ t()('unitCustomerUnread') }}
+                  }
+                </p>
+                @if (others() > 0) {
+                  <p class="mt-1 mb-0 text-sm">
+                    <a
+                      [routerLink]="[deliveredUnits]"
+                      [queryParams]="customerQuery(customer)"
+                      >{{ othersText() }}</a
+                    >
+                  </p>
                 }
-              </p>
-              @if (others() > 0) {
-                <p class="mt-1 mb-0 text-sm">
-                  <a
-                    [routerLink]="[deliveredUnits]"
-                    [queryParams]="customerQuery(customer)"
-                    >{{ othersText() }}</a
-                  >
+              } @else {
+                <p class="m-0">{{ t()('unitNotRecorded') }}</p>
+              }
+            </section>
+            <section
+              class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground"
+              aria-labelledby="unit-warranty"
+            >
+              <h2 id="unit-warranty" class="mt-0 mb-2 text-base font-semibold">
+                {{ t()('unitWarranty') }}
+              </h2>
+              @if (unit.warranty; as warranty) {
+                <p class="m-0">
+                  {{ t()('unitWarrantyUntil') }}
+                  {{ format().date(warranty.until) }}
                 </p>
               }
-            } @else {
-              <p class="m-0">{{ t()('unitNotRecorded') }}</p>
-            }
-          </section>
-          <section
-            class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground"
-            aria-labelledby="unit-warranty"
-          >
-            <h2 id="unit-warranty" class="mt-0 mb-2 text-base font-semibold">
-              {{ t()('unitWarranty') }}
-            </h2>
-            @if (unit.warranty; as warranty) {
-              <p class="m-0">
-                {{ t()('unitWarrantyUntil') }}
-                {{ format().date(warranty.until) }}
+              <p class="mt-1 mb-0 text-sm text-muted-foreground">
+                {{ warrantyReason(unit) }}
               </p>
-            }
-            <p class="mt-1 mb-0 text-sm text-muted-foreground">
-              {{ warrantyReason(unit) }}
-            </p>
-            @if (canRecord()) {
-              <button
-                hlmBtn
-                type="button"
-                variant="outline"
-                size="sm"
-                class="mt-3"
-                (click)="warrantyForm()?.open(unit)"
-              >
-                <nabs-action-icon action="edit" />
-                {{ t()('unitWarrantyEdit') }}
-              </button>
-            }
-          </section>
+              @if (canRecord()) {
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  class="mt-3"
+                  (click)="warrantyForm()?.open(unit)"
+                >
+                  <nabs-action-icon action="edit" />
+                  {{ t()('unitWarrantyEdit') }}
+                </button>
+              }
+            </section>
+          }
         </div>
       </div>
       @if (showParts() && record?.kind === 'ok') {
@@ -565,7 +665,10 @@ const localDay = (at: string) => {
               key="key"
             >
               <ng-template [nabsCellOf]="now()" nabsCell="sku" let-row
-                ><span [class]="row.inner ? 'inline-flex gap-1 ps-5' : ''">
+                ><span
+                  [class]="row.inner ? 'inline-flex gap-1' : ''"
+                  [style.padding-inline-start.rem]="row.depth * 1.25"
+                >
                   @if (row.inner) {
                     <span aria-hidden="true" class="text-muted-foreground"
                       >↳</span
@@ -575,47 +678,54 @@ const localDay = (at: string) => {
                 ></ng-template
               >
               <ng-template [nabsCellOf]="now()" nabsCell="describe" let-row>
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  [attr.aria-label]="describeLabel(row)"
-                  [title]="t()('unitDescribe')"
-                  (click)="describePart(row)"
-                >
-                  <nabs-action-icon action="edit" />
-                </button>
+                @if (!row.foreign) {
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    [attr.aria-label]="describeLabel(row)"
+                    [title]="t()('unitDescribe')"
+                    (click)="describePart(row)"
+                  >
+                    <nabs-action-icon action="edit" />
+                  </button>
+                }
               </ng-template>
             </nabs-record-list>
           </section>
-          <section
-            nabsListPanel
-            headingId="unit-delivered"
-            aria-labelledby="unit-delivered"
-            [title]="t()('unitAsDelivered')"
-          >
-            <nabs-record-list
-              [caption]="t()('unitAsDelivered')"
-              [hideCaption]="true"
-              [rows]="delivered()"
-              [columns]="partColumns()"
-              [phoneSort]="false"
-              [emptyText]="t()('unitNoParts')"
-              key="key"
+          @if (unit.shippedAt) {
+            <section
+              nabsListPanel
+              headingId="unit-delivered"
+              aria-labelledby="unit-delivered"
+              [title]="t()('unitAsDelivered')"
             >
-              <ng-template [nabsCellOf]="delivered()" nabsCell="sku" let-row
-                ><span [class]="row.inner ? 'inline-flex gap-1 ps-5' : ''">
-                  @if (row.inner) {
-                    <span aria-hidden="true" class="text-muted-foreground"
-                      >↳</span
-                    >
-                  }
-                  {{ partReference(row) }}</span
-                ></ng-template
+              <nabs-record-list
+                [caption]="t()('unitAsDelivered')"
+                [hideCaption]="true"
+                [rows]="delivered()"
+                [columns]="partColumns()"
+                [phoneSort]="false"
+                [emptyText]="t()('unitNoParts')"
+                key="key"
               >
-            </nabs-record-list>
-          </section>
+                <ng-template [nabsCellOf]="delivered()" nabsCell="sku" let-row
+                  ><span
+                    [class]="row.inner ? 'inline-flex gap-1' : ''"
+                    [style.padding-inline-start.rem]="row.depth * 1.25"
+                  >
+                    @if (row.inner) {
+                      <span aria-hidden="true" class="text-muted-foreground"
+                        >↳</span
+                      >
+                    }
+                    {{ partReference(row) }}</span
+                  ></ng-template
+                >
+              </nabs-record-list>
+            </section>
+          }
         </div>
       }
       @if (canReadDocuments()) {
@@ -641,6 +751,7 @@ const localDay = (at: string) => {
           [unitId]="unit.id"
           [revision]="revision()"
           [parts]="installed()"
+          [building]="!unit.shippedAt"
           (changed)="reload($event)"
         />
       }
@@ -734,6 +845,8 @@ export class DeliveredUnitPage {
   protected readonly format = inject(Values).format;
   protected readonly partners = partnersRoute;
   protected readonly deliveredUnits = deliveredUnitsRoute;
+  protected readonly salesOrders = salesOrdersRoute;
+  protected readonly assemblyOrders = assemblyOrdersRoute;
   protected readonly caseStates = statuses.serviceCase;
   protected readonly stages = statuses.unitStage;
   protected readonly shortParts = 6;
@@ -804,7 +917,10 @@ export class DeliveredUnitPage {
   private readonly casesFailed = signal(false);
   private readonly timeline = signal<Timeline | null>(null);
   private readonly timelineFailed = signal(false);
-  private readonly orderNumber = signal<string | null>(null);
+  protected readonly orderNumber = signal<string | null>(null);
+  protected readonly assemblyNumber = signal<string | null>(null);
+  /** Parts whose number or lot the file does not know yet. */
+  protected readonly toRecord = signal<readonly PartToRecord[]>([]);
   private readonly assembly = signal<DeliveredUnit['assembly']>(null);
   private readonly noteNumber = signal<string | null>(null);
   /** Further products delivered to the same customer. */
@@ -849,7 +965,7 @@ export class DeliveredUnitPage {
     if (state.kind !== 'unit') return [];
     const t = this.t();
     const changes = this.recorded()?.changes.filter(
-      ({ kind }) => kind !== 'details',
+      ({ kind }) => kind !== 'details' && kind !== 'assembly',
     );
     const last = (changes ?? [])
       .map((change) => change.performedOn ?? localDay(change.changedAt))
@@ -861,6 +977,35 @@ export class DeliveredUnitPage {
     const open = this.casesFailed()
       ? state.unit.openCases
       : this.cases().filter((item) => item.state !== 'done').length;
+    if (!state.unit.shippedAt)
+      return [
+        {
+          id: 'built',
+          icon: LucideHammer,
+          label: t('unitBuiltOn'),
+          value: state.unit.assembly?.builtAt
+            ? this.format().instantDay(state.unit.assembly.builtAt)
+            : t('unitNotBuiltYet'),
+          notes: [],
+        },
+        {
+          id: 'parts',
+          icon: LucideCog,
+          label: t('unitPartsCount'),
+          value: String(this.installed().length),
+          notes: [],
+        },
+        {
+          id: 'to-record',
+          icon: LucideTriangleAlert,
+          label: t('unitToRecord'),
+          value: String(
+            this.toRecord().filter((part) => part.quantity > part.recorded)
+              .length,
+          ),
+          notes: [],
+        },
+      ];
     return [
       {
         id: 'delivered',
@@ -930,7 +1075,12 @@ export class DeliveredUnitPage {
           ? new Date(`${change.performedOn}T23:59:59`).toISOString()
           : change.changedAt,
         day: change.performedOn ?? localDay(change.changedAt),
-        icon: change.kind === 'details' ? 'edit' : 'service',
+        icon:
+          change.kind === 'details'
+            ? 'edit'
+            : change.kind === 'assembly'
+              ? 'assemble'
+              : 'service',
         title: change.reason,
         context: [
           t(change.kind ? unitKindLabel(change.kind) : 'unitKindNone'),
@@ -980,29 +1130,30 @@ export class DeliveredUnitPage {
     }
     const order = this.orderNumber();
     const note = this.noteNumber();
-    entries.push({
-      id: 'delivered',
-      at: unit.shippedAt,
-      day: localDay(unit.shippedAt),
-      icon: 'dispatch',
-      title: t('unitDeliveredOn'),
-      parts: [],
-      links: this.api.canReadSales()
-        ? [
-            ...(note
-              ? [{ text: note, route: [salesOrdersRoute, unit.orderId] }]
-              : []),
-            {
-              text: order
-                ? t('unitOrderNumber').replace('{number}', order)
-                : t('unitOpenOrder'),
-              route: [salesOrdersRoute, unit.orderId],
-            },
-          ]
-        : [],
-    });
+    if (unit.shippedAt)
+      entries.push({
+        id: 'delivered',
+        at: unit.shippedAt,
+        day: localDay(unit.shippedAt),
+        icon: 'dispatch',
+        title: t('unitDeliveredOn'),
+        parts: [],
+        links: this.api.canReadSales()
+          ? [
+              ...(note
+                ? [{ text: note, route: [salesOrdersRoute, unit.orderId] }]
+                : []),
+              {
+                text: order
+                  ? t('unitOrderNumber').replace('{number}', order)
+                  : t('unitOpenOrder'),
+                route: [salesOrdersRoute, unit.orderId],
+              },
+            ]
+          : [],
+      });
     const assembly = this.assembly();
-    if (assembly)
+    if (assembly?.builtAt)
       entries.push({
         id: 'built',
         at: assembly.builtAt,
@@ -1073,8 +1224,9 @@ export class DeliveredUnitPage {
     {
       key: 'shipped',
       label: this.t()('unitDeliveredOn'),
-      value: (row) => this.format().instant(row.shippedAt),
-      sort: (row) => row.shippedAt,
+      value: (row) =>
+        row.shippedAt ? this.format().instant(row.shippedAt) : '–',
+      sort: (row) => row.shippedAt ?? '',
     },
   ]);
   protected readonly partColumns = computed<readonly RecordColumn<PartRow>[]>(
@@ -1099,8 +1251,24 @@ export class DeliveredUnitPage {
         key: 'serial',
         label: this.t()('unitServiceSerial'),
         value: (row) => row.serial,
+        link: (row) =>
+          row.unit
+            ? {
+                route: [deliveredUnitsRoute, row.unit.serial],
+                queryParams: this.unitQuery(row.unit.id),
+              }
+            : null,
         sort: (row) => (row.top ?? row).serial,
       },
+      ...([...this.now(), ...this.delivered()].some(({ lot }) => lot)
+        ? [
+            {
+              key: 'lot',
+              label: this.t()('unitLot'),
+              value: (row: PartRow) => row.lot,
+            },
+          ]
+        : []),
       {
         key: 'quantity',
         label: this.t()('unitQuantity'),
@@ -1169,6 +1337,8 @@ export class DeliveredUnitPage {
       this.timeline.set(null);
       this.timelineFailed.set(false);
       this.orderNumber.set(null);
+      this.assemblyNumber.set(null);
+      this.toRecord.set([]);
       this.assembly.set(null);
       this.noteNumber.set(null);
       this.others.set(0);
@@ -1238,9 +1408,11 @@ export class DeliveredUnitPage {
     const history = await readWholeUnitHistory(unit.id, call);
     if (!this.current(context, signal)) return;
     this.history.set(history.kind === 'ok' ? history : { kind: history.kind });
+    void this.readToRecord(unit.id, context, signal);
     if (history.kind === 'ok')
       void this.describe(
         [
+          ...history.value.units.flatMap(({ components }) => components),
           ...history.value.delivered,
           ...history.value.current,
           ...history.value.changes.flatMap((change) => [
@@ -1253,6 +1425,25 @@ export class DeliveredUnitPage {
         context,
         signal,
       );
+  }
+
+  /** Only a hint: without an answer nothing is asked for. */
+  private async readToRecord(
+    unitId: string,
+    context: unknown,
+    signal: AbortSignal,
+  ) {
+    if (!this.canRecord() || !this.canOpenArticles()) return;
+    const read = await readPartsToRecord(unitId, {
+      headers: this.api.requestHeaders(),
+      signal,
+    });
+    if (this.current(context, signal))
+      this.toRecord.set(read.kind === 'ok' ? read.value : []);
+  }
+
+  protected unitQuery(unit: string) {
+    return { ...this.scopeQuery(), unit };
   }
 
   /** Links name a unit by its serial number or by its own ID. */
@@ -1292,15 +1483,22 @@ export class DeliveredUnitPage {
     await Promise.all([
       this.readMail(unit.id, context, signal),
       readDeliveredUnit(unit.id, call).then((read) => {
-        if (read.kind === 'ok' && current())
-          this.assembly.set(read.value.assembly);
+        if (read.kind !== 'ok' || !current()) return;
+        this.assembly.set(read.value.assembly);
+        const order = read.value.assembly?.orderId;
+        if (order && !unit.shippedAt && this.has(assemblyGrants.read))
+          void readAssemblyOrder(order, headers, signal).then((found) => {
+            if (found.kind === 'ok' && current())
+              this.assemblyNumber.set(found.value.number);
+          });
       }),
       this.api.canReadSales() &&
         readSalesOrderDetail(unit.orderId, headers, signal).then((read) => {
           if (read.kind === 'found' && current())
             this.orderNumber.set(read.order.orderNumber ?? null);
         }),
-      this.has(orderShippingGrants.read) &&
+      !!unit.shippedAt &&
+        this.has(orderShippingGrants.read) &&
         readOrderShipments(unit.orderId, headers, signal).then((read) => {
           if (read.kind === 'ok' && current())
             this.noteNumber.set(
@@ -1389,7 +1587,8 @@ export class DeliveredUnitPage {
     if (unit.warranty?.agreed) return t('unitWarrantyAgreed');
     if (unit.stage === 'commissioning') return t('unitWarrantyWaiting');
     if (!unit.warranty) return t('unitWarrantyUnset');
-    const day = unit.acceptedOn ?? localDay(unit.shippedAt);
+    const day = unit.acceptedOn ?? (unit.shippedAt && localDay(unit.shippedAt));
+    if (!day) return '';
     return t(
       unit.acceptedOn ? 'unitWarrantyAccepted' : 'unitWarrantyDelivered',
     ).replace('{date}', this.format().date(day));
@@ -1482,6 +1681,10 @@ export class DeliveredUnitPage {
     return { ...this.scopeQuery(), customer };
   }
 
+  protected lotText(lot: string) {
+    return this.t()('unitLotText').replace('{lot}', lot);
+  }
+
   protected serialText(serial: string) {
     return this.t()('unitSerial').replace('{serial}', serial);
   }
@@ -1529,14 +1732,26 @@ export class DeliveredUnitPage {
     };
   }
 
+  private readonly innerUnits = computed(
+    () => new Map(this.recorded()?.units.map((unit) => [unit.id, unit])),
+  );
+
   protected partRows(parts: readonly UnitPart[], list: string): PartRow[] {
+    const units = this.innerUnits();
     const row = (
       part: UnitPart,
       place: string,
       top: PartRow | null,
+      depth: number,
+      foreign: boolean,
     ): PartRow => {
       const { sku, name, version } = this.partLabel(part);
+      const own = part.unitId ? units.get(part.unitId) : undefined;
       return {
+        unit: own ? { id: own.id, serial: own.serial } : null,
+        foreign,
+        depth,
+        lot: part.lot ?? '',
         key: `${list}-${place}`,
         place,
         part,
@@ -1545,7 +1760,7 @@ export class DeliveredUnitPage {
         sku: sku ?? '–',
         name: name ?? this.t()('unitPartUnread'),
         version,
-        serial: part.serial ?? '',
+        serial: part.serial ?? own?.serial ?? '',
         quantity: this.format().quantity(
           part.quantity.value,
           part.quantity.unit,
@@ -1554,15 +1769,34 @@ export class DeliveredUnitPage {
         top,
       };
     };
-    return parts.flatMap((part, index) => {
-      const outer = row(part, `${index}`, null);
+    // A product inside brings what is in it now, level by level.
+    const below = (
+      part: UnitPart,
+      place: string,
+      top: PartRow | null,
+      depth: number,
+      foreign: boolean,
+    ): PartRow[] => {
+      const outer = row(part, place, top, depth, foreign);
+      const own = outer.unit ? units.get(outer.unit.id) : undefined;
       return [
         outer,
-        ...part.components.map((inner, at) =>
-          row(inner, `${index}.${at}`, outer),
+        ...(own?.components ?? part.components).flatMap((inner, at) =>
+          depth < 10
+            ? below(
+                inner,
+                `${place}.${at}`,
+                top ?? outer,
+                depth + 1,
+                foreign || !!own,
+              )
+            : [],
         ),
       ];
-    });
+    };
+    return parts.flatMap((part, index) =>
+      below(part, `${index}`, null, 0, false),
+    );
   }
 
   protected partReference(row: PartRow) {
@@ -1634,9 +1868,12 @@ export class DeliveredUnitPage {
   private partName(part: UnitPart) {
     const { sku, name } = this.partLabel(part);
     const text = name ?? sku ?? this.t()('unitPartUnread');
-    return part.serial
-      ? `${text} (${this.serialText(part.serial)})`
-      : `${this.format().quantity(part.quantity.value, part.quantity.unit)} ${text}`;
+    const serial =
+      part.serial ??
+      (part.unitId && this.innerUnits().get(part.unitId)?.serial);
+    if (serial) return `${text} (${this.serialText(serial)})`;
+    const pieces = `${this.format().quantity(part.quantity.value, part.quantity.unit)} ${text}`;
+    return part.lot ? `${pieces} (${this.lotText(part.lot)})` : pieces;
   }
 
   // Inventory records only the actor ID; the session names only the
@@ -1648,7 +1885,9 @@ export class DeliveredUnitPage {
   }
 
   /** After an entry (or a refused stale one) read the unit again. */
-  protected async reload(why: 'recorded' | 'described' | 'stale' = 'stale') {
+  protected async reload(
+    why: 'recorded' | 'described' | 'built' | 'stale' = 'stale',
+  ) {
     const state = this.load();
     if (state.kind !== 'unit') return;
     const context = this.access().context;
@@ -1658,6 +1897,7 @@ export class DeliveredUnitPage {
         {
           recorded: 'unitServiceRecorded',
           described: 'unitDetailsSaved',
+          built: 'unitDetailsSaved',
           stale: 'unitServiceStale',
         } as const
       )[why],
@@ -1670,11 +1910,13 @@ export class DeliveredUnitPage {
     if (!this.current(context, controller.signal) || this.load() !== state)
       return;
     this.history.set(history.kind === 'ok' ? history : { kind: history.kind });
+    void this.readToRecord(state.unit.id, context, controller.signal);
     if (why === 'recorded') void this.readStage(state.unit.id);
     if (history.kind === 'ok')
       void this.describe(
         history.value.changes
           .flatMap((change) => [...change.removed, ...change.installed])
+          .concat(history.value.units.flatMap(({ components }) => components))
           .flatMap((part) => [part, ...part.components])
           .map((part) => part.articleId),
         context,

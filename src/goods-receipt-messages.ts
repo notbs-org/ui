@@ -1,4 +1,5 @@
 export const goodsReceiptEn = {
+  goodsReceiptLot: 'Lot (optional)',
   goodsReceipts: 'Goods receipts',
   goodsReceiptsIntro:
     'Purchase orders the warehouse expects or has received. Open one to see what arrived and who booked it.',
@@ -60,6 +61,7 @@ export const goodsReceiptEn = {
 };
 
 export const goodsReceiptDe: typeof goodsReceiptEn = {
+  goodsReceiptLot: 'Charge (optional)',
   goodsReceipts: 'Wareneingänge',
   goodsReceiptsIntro:
     'Bestellungen, deren Ware das Lager erwartet oder erhalten hat. Öffne eine, um zu sehen, was angekommen ist und wer es gebucht hat.',

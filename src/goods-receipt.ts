@@ -339,6 +339,9 @@ function received(
                         @if (line.version) {
                           · {{ line.version.label }}
                         }
+                        @if (line.lot) {
+                          · {{ t()('unitLotText').replace('{lot}', line.lot) }}
+                        }
                       </bdi>
                     </li>
                   }

@@ -13,7 +13,7 @@ import { RecordLink } from './record-link';
 import { RequiredFields } from './required-fields';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { merge } from 'rxjs';
 import { LucideBoxes, LucideHammer, LucideTruck } from '@lucide/angular';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -23,16 +23,21 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { ActionIcon } from './action-icon';
 import { ArticleApi, isArticleId, salesOrderRead } from './article-api';
 import {
+  assemblableArticles,
   assemblyGrants,
   assemblyOrdersRoute,
   buildable,
   completeAssemblyOrder,
+  createAssemblyOrder,
   fitLateParts,
+  orderAssemblies,
   readAssemblyOrder,
   readAssemblyStock,
+  startAssemblyUnit,
   type AssemblyOrder,
   type AssemblyStock,
 } from './assembly-order-api';
+import { deliveredUnitRead, deliveredUnitsRoute } from './delivered-unit-api';
 import { deliveryDateGrants } from './delivery-date-api';
 import { DocumentTitle } from './document-title';
 import { evidenceLink, OrderRisk } from './order-risk';
@@ -65,6 +70,7 @@ import {
 import { status, Values } from './values';
 
 type ComponentRow = {
+  lineId: string | null;
   sku: string;
   revision: string | null;
   name: string;
@@ -293,6 +299,16 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
                 {{ saved.bomRevision }}
               }
             </dd>
+            @if (goesInto(); as outer) {
+              <dt>{{ t()('assemblyGoesInto') }}</dt>
+              <dd>
+                <a
+                  [routerLink]="[assemblyOrdersRoute, outer.id]"
+                  [queryParams]="scopeQuery()"
+                  >{{ outer.number }}</a
+                >
+              </dd>
+            }
             <dt>{{ t()('assemblyQuantity') }}</dt>
             <dd>{{ format().quantity(saved.quantity.toString(), 'EA') }}</dd>
             <dt>{{ t()('assemblyDone') }}</dt>
@@ -312,6 +328,63 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
             [message]="notice()?.text ?? ''"
           />
         </section>
+        @if (units().length || canStartUnit()) {
+          <section
+            class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]"
+            aria-labelledby="assembly-order-units"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="m-0 text-base font-semibold" id="assembly-order-units">
+                {{ t()('assemblyUnits') }}
+              </h2>
+              @if (canStartUnit()) {
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  [disabled]="busy()"
+                  (click)="startUnit()"
+                >
+                  <nabs-action-icon action="create" />
+                  {{ t()('assemblyUnitStart') }}
+                </button>
+              }
+            </div>
+            @if (units().length) {
+              <ul class="mt-3 mb-0 grid list-none gap-1.5 p-0">
+                @for (unit of units(); track unit.id) {
+                  <li class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    @if (canReadUnits()) {
+                      <a
+                        [routerLink]="[unitsRoute, unit.serial]"
+                        [queryParams]="unitQuery(unit.id)"
+                        >{{ unit.serial }}</a
+                      >
+                    } @else {
+                      <bdi>{{ unit.serial }}</bdi>
+                    }
+                    <nabs-status-label
+                      [tone]="unit.finished ? 'success' : 'neutral'"
+                      [icon]="unit.finished ? 'done' : 'partial'"
+                      >{{
+                        t()(
+                          unit.finished
+                            ? 'assemblyUnitFinished'
+                            : 'assemblyUnitBuilding'
+                        )
+                      }}</nabs-status-label
+                    >
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="mt-2 mb-0 text-sm text-muted-foreground">
+                {{ t()('assemblyUnitsHelp') }}
+              </p>
+            }
+          </section>
+        }
         <section
           class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]"
           aria-labelledby="assembly-order-components"
@@ -344,6 +417,32 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
                 }}</nabs-record-link
                 >{{ row.revision ? ' ' + row.revision : '' }}</span
               >
+            </ng-template>
+            <ng-template [nabsCellOf]="components()" nabsCell="ahead" let-row>
+              @for (own of aheadOf(row); track own.id) {
+                <a
+                  class="block"
+                  [routerLink]="[assemblyOrdersRoute, own.id]"
+                  [queryParams]="scopeQuery()"
+                  >{{ own.number }}</a
+                >
+              }
+              @if (canBuildAhead(row)) {
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  [attr.aria-label]="
+                    t()('assemblyBuildAhead') + ': ' + row.name
+                  "
+                  [disabled]="busy()"
+                  (click)="buildAhead(row)"
+                >
+                  <nabs-action-icon action="assemble" />
+                  {{ t()('assemblyBuildAhead') }}
+                </button>
+              }
             </ng-template>
           </nabs-record-list>
           @if (stockMessage(); as text) {
@@ -463,6 +562,9 @@ export class AssemblyOrderDetail {
   protected readonly format = inject(Values).format;
   protected readonly salesOrdersRoute = salesOrdersRoute;
   protected readonly partnersRoute = partnersRoute;
+  protected readonly assemblyOrdersRoute = assemblyOrdersRoute;
+  protected readonly unitsRoute = deliveredUnitsRoute;
+  private readonly router = inject(Router);
   protected readonly bomRoute = bomExplorerRoute;
   private readonly params = toSignal(this.route.paramMap, {
     requireSync: true,
@@ -503,6 +605,16 @@ export class AssemblyOrderDetail {
   private readonly stock = linkedSignal({
     source: this.access,
     computation: (): OwnerRead<AssemblyStock> | null => null,
+  });
+  /** The other assembly orders of the Sales order. */
+  private readonly siblings = linkedSignal({
+    source: this.access,
+    computation: (): readonly AssemblyOrder[] => [],
+  });
+  /** Components we can build ourselves. */
+  private readonly ownParts = linkedSignal({
+    source: this.access,
+    computation: (): ReadonlySet<string> => new Set<string>(),
   });
   protected readonly salesOrder = linkedSignal({
     source: this.access,
@@ -622,6 +734,7 @@ export class AssemblyOrderDetail {
             (entry.revision ?? null) === (component.revision ?? null),
         ) ?? stock?.components.find((entry) => entry.sku === component.sku);
       return {
+        lineId: held?.lineId ?? null,
         sku: component.sku,
         revision: component.revision,
         name: component.name,
@@ -663,9 +776,68 @@ export class AssemblyOrderDetail {
         figure('reserved', 'assemblyReserved'),
         figure('outstanding', 'assemblyOutstanding'),
         figure('consumed', 'assemblyConsumed'),
+        ...((this.components() ?? []).some(
+          (row) => this.canBuildAhead(row) || this.aheadOf(row).length,
+        )
+          ? [
+              {
+                key: 'ahead',
+                label: t('assemblyBuildAheadColumn'),
+                value: () => '',
+              },
+            ]
+          : []),
       ];
     },
   );
+  private readonly may = (...permissions: string[]) => {
+    const held = this.api.grant()?.permissions ?? [];
+    return permissions.every((permission) => held.includes(permission));
+  };
+  protected readonly canReadUnits = computed(() => this.may(deliveredUnitRead));
+  protected readonly units = computed(() => this.stockOf()?.units ?? []);
+  /** A piece is still open whose file nobody started. */
+  protected readonly canStartUnit = computed(() => {
+    const stock = this.stockOf();
+    return (
+      !!stock?.serialNumbered &&
+      this.may(assemblyGrants.complete, deliveredUnitRead) &&
+      stock.units.filter((unit) => !unit.finished).length <
+        (this.order()?.open ?? 0)
+    );
+  });
+  /** This order builds a part of another one, not a line of the Sales order. */
+  protected readonly goesInto = computed(() => {
+    const order = this.order();
+    const lines = this.salesOrder()?.lines;
+    if (!order || !lines) return null;
+    if (lines.some(({ id }) => id?.toLowerCase() === order.lineId)) return null;
+    return (
+      this.siblings().find(
+        (other) =>
+          other.id !== order.id &&
+          other.components.some(({ sku }) => sku === order.sku),
+      ) ?? null
+    );
+  });
+  protected aheadOf(row: ComponentRow) {
+    return this.siblings().filter(
+      ({ lineId, state }) => lineId === row.lineId && state !== 'cancelled',
+    );
+  }
+  private toBuildAhead(row: ComponentRow) {
+    const building = this.aheadOf(row).reduce((sum, o) => sum + o.open, 0);
+    return Math.max(0, (row.outstanding ?? 0) - building);
+  }
+  protected canBuildAhead(row: ComponentRow) {
+    return (
+      !!row.lineId &&
+      this.ownParts().has(row.sku) &&
+      this.toBuildAhead(row) > 0 &&
+      this.may(assemblyGrants.create, assemblyGrants.stock)
+    );
+  }
+
   /** "Not in stock yet: 1 × SPR-2005." */
   protected readonly outstandingText = computed(() => {
     const stock = this.stockOf();
@@ -709,6 +881,7 @@ export class AssemblyOrderDetail {
     const sales = this.salesOrder();
     return (
       this.order()?.state === 'completed' &&
+      !this.goesInto() &&
       sales?.status === 'confirmed' &&
       !this.shipped()
     );
@@ -730,6 +903,7 @@ export class AssemblyOrderDetail {
     const sales = this.salesOrder();
     const built = order.state === 'completed';
     const late = !!this.lateText();
+    const outer = this.goesInto();
     const short = stock?.components.some((part) => part.outstanding > 0);
     const last = order.completions.at(-1);
     return [
@@ -761,19 +935,38 @@ export class AssemblyOrderDetail {
         state: built ? 'done' : 'open',
         done: built && last ? { at: last.completedAt } : null,
       },
-      {
-        id: 'delivery',
-        label: t('assemblyStepDelivery'),
-        icon: LucideTruck,
-        ...(sales
-          ? {
-              route: [salesOrdersRoute, order.salesOrderId],
+      ...(outer
+        ? [
+            {
+              id: 'install',
+              label: t('assemblyStepInstall').replace('{number}', outer.number),
+              icon: LucideBoxes,
+              route: [assemblyOrdersRoute, outer.id],
               queryParams: this.scopeQuery() ?? undefined,
-              fragment: 'sales-order-shipping',
-            }
-          : {}),
-        state: this.shipped() ? 'done' : this.canShip() ? 'open' : undefined,
-      },
+            },
+          ]
+        : []),
+      ...(outer
+        ? []
+        : [
+            {
+              id: 'delivery',
+              label: t('assemblyStepDelivery'),
+              icon: LucideTruck,
+              ...(sales
+                ? {
+                    route: [salesOrdersRoute, order.salesOrderId],
+                    queryParams: this.scopeQuery() ?? undefined,
+                    fragment: 'sales-order-shipping',
+                  }
+                : {}),
+              state: this.shipped()
+                ? ('done' as const)
+                : this.canShip()
+                  ? ('open' as const)
+                  : undefined,
+            },
+          ]),
     ];
   });
   /** Missing parts come first only while nothing at all can be built. */
@@ -862,6 +1055,103 @@ export class AssemblyOrderDetail {
     if (signal.aborted) return;
     this.stock.set(stock);
     this.salesOrder.set(sales?.kind === 'found' ? sales.order : null);
+    if (stock?.kind === 'ok')
+      await this.loadOwnParts(read.value, stock.value, signal);
+  }
+
+  /** Which missing parts can be built here, and what is building them. */
+  private async loadOwnParts(
+    order: AssemblyOrder,
+    stock: AssemblyStock,
+    signal: AbortSignal,
+  ) {
+    const headers = this.api.requestHeaders();
+    const missing = stock.components
+      .filter((component) => component.outstanding > 0)
+      .map(({ sku }) => sku);
+    const [orders, parts] = await Promise.all([
+      orderAssemblies(order.salesOrderId, headers, signal),
+      missing.length ? assemblableArticles(missing, headers, signal) : null,
+    ]);
+    if (signal.aborted) return;
+    this.siblings.set(orders.kind === 'ok' ? orders.value : []);
+    this.ownParts.set(new Set(parts?.kind === 'ok' ? parts.value.keys() : []));
+  }
+
+  protected unitQuery(unit: string) {
+    return { ...this.scopeQuery(), unit };
+  }
+
+  private failed(kind: string, problem?: string) {
+    this.notice.set({
+      text:
+        kind === 'denied'
+          ? this.t()('assemblyWriteDenied')
+          : kind === 'unknown'
+            ? this.t()('assemblyWriteUnknown')
+            : this.t()('assemblyRefused').replace('{detail}', problem ?? ''),
+      tone: 'error',
+    });
+  }
+
+  private unitId: string | null = null;
+  /** Starts the next file and goes there: the parts are recorded in it. */
+  protected async startUnit() {
+    const order = this.order();
+    if (!order || this.busy()) return;
+    this.unitId ??= crypto.randomUUID();
+    const unitId = this.unitId;
+    this.busy.set(true);
+    const result = await startAssemblyUnit(
+      order.id,
+      { unitId },
+      this.api.requestHeaders(),
+      this.abort.signal,
+    );
+    if (this.abort.signal.aborted) return;
+    this.busy.set(false);
+    // A lost answer is asked again with the same ID.
+    if (result.kind === 'unknown') return this.failed(result.kind);
+    this.unitId = null;
+    if (result.kind !== 'ok') return this.failed(result.kind, result.problem);
+    const unit = result.value.units.find(({ id }) => id === unitId);
+    if (unit)
+      await this.router.navigate([deliveredUnitsRoute, unit.serial], {
+        queryParams: this.unitQuery(unit.id),
+      });
+  }
+
+  private ahead: { key: string; id: string } | null = null;
+  protected async buildAhead(row: ComponentRow) {
+    const order = this.order();
+    const quantity = this.toBuildAhead(row);
+    if (!order || !row.lineId || !quantity || this.busy()) return;
+    const key = `${row.lineId}/${quantity}`;
+    if (this.ahead?.key !== key) this.ahead = { key, id: crypto.randomUUID() };
+    this.busy.set(true);
+    const result = await createAssemblyOrder(
+      {
+        id: this.ahead.id,
+        salesOrderId: order.salesOrderId,
+        lineId: row.lineId,
+        quantity,
+      },
+      this.api.requestHeaders(),
+      this.abort.signal,
+    );
+    if (this.abort.signal.aborted) return;
+    this.busy.set(false);
+    if (result.kind === 'unknown') return this.failed(result.kind);
+    this.ahead = null;
+    if (result.kind !== 'ok') return this.failed(result.kind, result.problem);
+    this.notice.set({
+      text: this.t()('assemblyBuildAheadDone')
+        .replace('{number}', result.value.number)
+        .replace('{count}', String(quantity))
+        .replace('{sku}', row.sku),
+      tone: 'success',
+    });
+    this.siblings.update((known) => [...known, result.value]);
   }
 
   protected reload() {

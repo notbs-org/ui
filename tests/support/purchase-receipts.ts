@@ -13,13 +13,17 @@ export const receiptPermissions = [
 ];
 
 /** One issued purchase order of two pieces per line, and its receipts. */
-export function purchaseReceipts(count: number, number = 'PO-00000033') {
+export function purchaseReceipts(
+  count: number,
+  number = 'PO-00000033',
+  lotTracked: number[] = [],
+) {
   const orderId = id(9000);
   const received = new Map<string, number>();
   const receipts: object[] = [];
   const posts: {
     command_id: string;
-    lines: { line_id: string; quantity: { value: string } }[];
+    lines: { line_id: string; quantity: { value: string }; lot?: string }[];
   }[] = [];
   const lines = Array.from({ length: count }, (_, index) => ({
     line_id: id(9100 + index),
@@ -78,8 +82,9 @@ export function purchaseReceipts(count: number, number = 'PO-00000033') {
           purchase_order_number: number,
           state: done() ? 'received' : 'open',
           expected_date: '2027-01-06',
-          lines: lines.map((line) => ({
+          lines: lines.map((line, index) => ({
             ...line,
+            ...(lotTracked.includes(index) ? { lot_tracked: true } : {}),
             ordered: ea('2'),
             received: ea(String(received.get(line.line_id) ?? 0)),
             open: ea(String(open(line.line_id))),

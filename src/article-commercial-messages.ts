@@ -41,11 +41,15 @@ export const articleCommercialEn = {
     'Below this stock, Reorder in Purchasing proposes to buy up to it again. Leave empty for none.',
   articleLeadTimeHelp:
     'Whole calendar days from ordering until arrival, 0 to 365.',
+  articleLotTracked: 'Lots',
+  articleLotTrackedYes: 'Entered at goods receipt and assembly',
+  articleLotTrackedHelp:
+    'Goods receipt and assembly ask for the supplier’s lot, so you can say later which product it went into.',
   articleSerialNumbered: 'Serial numbers',
-  articleSerialNumberedYes: 'One per unit, entered at shipment',
+  articleSerialNumberedYes: 'One per unit',
   articleSerialNumberedNo: 'No',
   articleSerialNumberedHelp:
-    'Each unit ships with its own serial number. The warehouse enters it when shipping, and the delivery note lists it.',
+    'Each unit has its own serial number and product file, from assembly or shipping on. The delivery note lists it.',
   articleCommercialChanged: 'Last changed',
   articleCommercialNone: 'Prices and preferred supplier are not set yet.',
   articleCommercialUnreadable:
@@ -155,11 +159,15 @@ export const articleCommercialDe: Record<
     'Unter diesem Bestand schlägt Nachbestellen im Einkauf vor, wieder bis dorthin zu kaufen. Leer lassen für keinen.',
   articleLeadTimeHelp:
     'Ganze Kalendertage von der Bestellung bis zum Eintreffen, 0 bis 365.',
+  articleLotTracked: 'Mit Charge',
+  articleLotTrackedYes: 'Bei Wareneingang und Montage erfasst',
+  articleLotTrackedHelp:
+    'Wareneingang und Montage fragen nach der Charge des Lieferanten. So lässt sich später sagen, in welchem Produkt sie steckt.',
   articleSerialNumbered: 'Seriennummernpflichtig',
-  articleSerialNumberedYes: 'Eine je Stück, beim Versand erfasst',
+  articleSerialNumberedYes: 'Eine je Stück',
   articleSerialNumberedNo: 'Nein',
   articleSerialNumberedHelp:
-    'Jedes Stück wird mit eigener Seriennummer versandt. Das Lager erfasst sie beim Versand, der Lieferschein führt sie auf.',
+    'Jedes Stück hat seine eigene Seriennummer und Produktakte, ab der Montage oder dem Versand. Der Lieferschein führt sie auf.',
   articleCommercialChanged: 'Zuletzt geändert',
   articleCommercialNone:
     'Preise und bevorzugter Lieferant sind noch nicht festgelegt.',

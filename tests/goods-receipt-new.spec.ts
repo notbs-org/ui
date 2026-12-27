@@ -63,6 +63,29 @@ test('A partial delivery of a long order books only what was counted', async ({
   ]);
 });
 
+test('Only an article with lots asks for the lot, and it may stay empty', async ({
+  page,
+  baseURL,
+}) => {
+  const { posts, respond } = purchaseReceipts(3, undefined, [0, 1]);
+  await openFixtureWorkspace(page, baseURL, receiptPermissions, respond);
+  await visit(page, `/goods-receipts/PO-00000033/new?${query}`);
+  const main = page.getByRole('main');
+  await expect(main.getByLabel(/^Lot \(optional\):/)).toHaveCount(2);
+  await main
+    .getByLabel('Lot (optional): Insert 1', { exact: true })
+    .fill(' L-2026-117 ');
+  await main
+    .getByRole('button', { name: 'Book 6 EA from 3 of 3 lines' })
+    .click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0].lines.map((line) => line.lot)).toEqual([
+    'L-2026-117',
+    undefined,
+    undefined,
+  ]);
+});
+
 test('A guided receipt stays with its company and order and says what it books', async ({
   page,
   baseURL,

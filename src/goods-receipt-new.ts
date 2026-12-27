@@ -65,6 +65,7 @@ const rowForm = (pieces: string) =>
   new FormGroup({
     pieces: new FormControl(pieces, { nonNullable: true }),
     shelf: new FormControl('', { nonNullable: true }),
+    lot: new FormControl('', { nonNullable: true }),
   });
 
 /** Books what arrived for one purchase order: the open quantity of each line
@@ -250,6 +251,26 @@ const rowForm = (pieces: string) =>
                             </hlm-native-select>
                           </div>
                         }
+                        @if (row.lotTracked) {
+                          <div class="lot flex items-center gap-2">
+                            <label
+                              class="text-sm text-muted-foreground"
+                              [for]="id + '-lot'"
+                              >{{ t()('goodsReceiptLot') }}</label
+                            >
+                            <input
+                              hlmInput
+                              class="max-w-60"
+                              [id]="id + '-lot'"
+                              [attr.aria-label]="
+                                t()('goodsReceiptLot') + ': ' + row.name
+                              "
+                              formControlName="lot"
+                              maxlength="64"
+                              autocomplete="off"
+                            />
+                          </div>
+                        }
                       </fieldset>
                     }
                   }
@@ -321,6 +342,9 @@ const rowForm = (pieces: string) =>
       .shelf {
         grid-column: 1 / -1;
       }
+    }
+    .lot {
+      grid-column: 1 / -1;
     }
     .short {
       font-size: 0.8125rem;
@@ -566,12 +590,22 @@ export class GoodsReceiptNew {
     const rows = this.rows();
     return this.lines
       .getRawValue()
-      .flatMap(({ pieces: typed, shelf }, index) => {
+      .flatMap(({ pieces: typed, shelf, lot }, index) => {
         const row = rows[index];
         const pieces = typedDecimal(typed, german, 0) ?? '';
         if (!row || !typed.trim() || pieces === '0') return [];
         const valid = pieces !== '' && +pieces <= +row.open;
-        return [{ row, index, typed, pieces, shelf: shelf || null, valid }];
+        return [
+          {
+            row,
+            index,
+            typed,
+            pieces,
+            shelf: shelf || null,
+            lot: lot.trim() || null,
+            valid,
+          },
+        ];
       });
   }
 
@@ -609,10 +643,11 @@ export class GoodsReceiptNew {
       this.message.set('orderPurchasingReceiveInvalid');
       return;
     }
-    const lines = chosen.map(({ row, pieces, shelf }) => ({
+    const lines = chosen.map(({ row, pieces, shelf, lot }) => ({
       lineId: row.lineId,
       pieces,
       shelf,
+      lot,
     }));
     const key = JSON.stringify([order.id, lines]);
     if (this.retry?.key !== key) this.retry = { key, id: crypto.randomUUID() };

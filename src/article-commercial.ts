@@ -205,6 +205,10 @@ const breakDetails: Record<string, Message> = {
               }}
             </dd>
           }
+          @if (known.lotTracked) {
+            <dt>{{ t()('articleLotTracked') }}</dt>
+            <dd>{{ t()('articleLotTrackedYes') }}</dd>
+          }
           <!-- Only what is set: most articles never leave the country. -->
           @if (known.tariffNumber; as number) {
             <dt>{{ t()('articleTariffNumber') }}</dt>
@@ -571,6 +575,25 @@ const breakDetails: Record<string, Message> = {
                 >{{ t()('articleSerialNumberedHelp') }}</small
               >
             </div>
+            <div class="field">
+              <label
+                hlmLabel
+                class="check leading-normal"
+                for="article-commercial-lot"
+              >
+                <hlm-checkbox
+                  inputId="article-commercial-lot"
+                  formControlName="lotTracked"
+                  aria-describedby="article-commercial-lot-help"
+                />
+                {{ t()('articleLotTracked') }}
+              </label>
+              <small
+                id="article-commercial-lot-help"
+                class="text-muted-foreground"
+                >{{ t()('articleLotTrackedHelp') }}</small
+              >
+            </div>
           }
           @if (!service()) {
             <div hlmCollapsible class="grid gap-2">
@@ -859,6 +882,7 @@ export class ArticleCommercialFacts {
     vatPercent: new FormControl<VatPercent>('19', { nonNullable: true }),
     minimumStock: new FormControl('', { nonNullable: true }),
     serialNumbered: new FormControl(false, { nonNullable: true }),
+    lotTracked: new FormControl(false, { nonNullable: true }),
     tariffNumber: new FormControl('', { nonNullable: true }),
     originCountry: new FormControl('', { nonNullable: true }),
     netWeight: new FormControl('', { nonNullable: true }),
@@ -1007,6 +1031,7 @@ export class ArticleCommercialFacts {
       vatPercent: facts?.vatPercent ?? '19',
       minimumStock: facts?.minimumStock ?? '',
       serialNumbered: facts?.serialNumbered ?? false,
+      lotTracked: facts?.lotTracked ?? false,
       tariffNumber: facts?.tariffNumber ?? '',
       originCountry: facts?.originCountry ?? '',
       netWeight: facts?.netWeightKg
@@ -1159,6 +1184,7 @@ export class ArticleCommercialFacts {
       minimum_stock: minimum ? { value: minimum, unit: 'EA' } : null,
       // A service never ships, so it has no serial numbers.
       serial_numbered: value.kind !== 'service' && value.serialNumbered,
+      lot_tracked: value.kind !== 'service' && value.lotTracked,
       ...(sales ? { sales_price: sales } : {}),
       ...(purchase ? { purchase_price: purchase } : {}),
       ...(salesSteps ? { sales_price_breaks: salesSteps } : {}),

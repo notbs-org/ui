@@ -74,6 +74,8 @@ export type ArticleCommercial = {
   minimumStock: string | null;
   /** Each unit ships with its own serial number. */
   serialNumbered: boolean;
+  /** Goods receipts and product files ask for the supplier's lot. */
+  lotTracked: boolean;
   /** What invoices charge for the article; Master Data's default is 19. */
   vatPercent: VatPercent;
   /** What customs asks for; null when not set, and always for services. */
@@ -101,6 +103,7 @@ export type CommercialInput = {
   /** null clears the minimum; an omitted one is kept by Master Data. */
   minimum_stock?: { value: string; unit: 'EA' } | null;
   serial_numbered?: boolean;
+  lot_tracked?: boolean;
   /** An omitted rate is kept by Master Data. */
   vat_percent?: VatPercent;
   /** null clears; an omitted one is kept by Master Data. */
@@ -242,6 +245,7 @@ export function decodeCommercial(value: unknown): CommercialRead {
       : null,
     minimumStock: object(minimum) ? (minimum.value as string) : null,
     serialNumbered: serial === true,
+    lotTracked: facts.lot_tracked === true,
     vatPercent: vat as VatPercent,
     tariffNumber: fact(facts.tariff_number, customsPatterns.tariffNumber),
     originCountry: fact(facts.origin_country, customsPatterns.originCountry),

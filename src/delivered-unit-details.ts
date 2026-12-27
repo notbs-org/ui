@@ -140,6 +140,19 @@ export interface Described {
           <nabs-feedback tone="error" [message]="t()(text)" />
         }
         <hlm-dialog-footer>
+          @if (building() && about()?.part) {
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              class="sm:me-auto"
+              [disabled]="busy()"
+              (click)="takeOut()"
+            >
+              <nabs-action-icon action="remove" />
+              {{ t()('unitTakeOut') }}
+            </button>
+          }
           <button
             hlmBtn
             type="button"
@@ -170,6 +183,8 @@ export class DeliveredUnitDetails {
   readonly unitId = input.required<string>();
   readonly revision = input.required<number>();
   readonly parts = input.required<readonly UnitPart[]>();
+  /** Not delivered yet: a part can be taken out again without any work. */
+  readonly building = input(false);
   /** It was written down, or the unit changed meanwhile: read it again. */
   readonly changed = output<'described' | 'stale'>();
   private readonly dialog = viewChild.required(HlmDialog);
@@ -257,27 +272,66 @@ export class DeliveredUnitDetails {
         ...written,
         quantity: { ...part.part.quantity, value: quantity },
       });
-    this.busy.set(true);
     const words = [
       written.serial && this.t()('unitSerial').replace('{serial}', serial),
       ...details.map(detailText),
     ]
       .filter(Boolean)
       .join(', ');
+    return this.record({
+      kind: 'details',
+      reason: [part && about.title, words || this.t()('unitDetailsRemoved')]
+        .filter(Boolean)
+        .join(': ')
+        .slice(0, 500),
+      performedOn: isoDay(new Date()),
+      removed: change?.removed ?? [],
+      installed: change?.installed ?? [],
+      ...(part ? {} : { details }),
+    });
+  }
+
+  /** It was entered by mistake or did not stay in. */
+  protected async takeOut() {
+    const part = this.about()?.part;
+    if (!part || this.busy()) return;
+    this.problem.set(null);
+    // Taking a part out of a numbered one puts that one back without it.
+    const [outer, inner] = part.key.split('.');
+    const holder = this.parts()[Number(outer)];
+    if (!holder) return;
+    const kept =
+      inner === undefined
+        ? []
+        : [
+            {
+              ...holder,
+              components: holder.components.filter(
+                (_, at) => at !== Number(inner),
+              ),
+            },
+          ];
+    await this.record({
+      kind: 'assembly',
+      reason: this.t()('unitPartTakenOut'),
+      removed: [{ ...holder, components: [] }],
+      installed: kept,
+    });
+  }
+
+  private async record(
+    entry: Omit<
+      Parameters<typeof recordServiceEntry>[1],
+      'commandId' | 'expectedRevision'
+    >,
+  ) {
+    this.busy.set(true);
     const result = await recordServiceEntry(
       this.unitId(),
       {
+        ...entry,
         commandId: this.commandId,
         expectedRevision: this.revision(),
-        kind: 'details',
-        reason: [part && about.title, words || this.t()('unitDetailsRemoved')]
-          .filter(Boolean)
-          .join(': ')
-          .slice(0, 500),
-        performedOn: isoDay(new Date()),
-        removed: change?.removed ?? [],
-        installed: change?.installed ?? [],
-        ...(part ? {} : { details }),
       },
       {
         headers: this.api.requestHeaders(),
