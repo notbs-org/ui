@@ -445,8 +445,10 @@ test('texts: reasons and next steps read in whole sentences, singular and plural
   expect(recordTitle('de', part('0'))).toBe(
     '4 × BRG-6204 bestellen: weder reserviert noch bestellt. Bestellung aus dem Bestellvorschlag anlegen.',
   );
-  expect(recordTitle('de', part('1'))).toMatch(/ 1 weiteres Teil fehlt\.$/);
-  expect(recordTitle('en', part('2'))).toMatch(/ 2 more parts are missing\.$/);
+  expect(recordTitle('de', part('1'))).toMatch(/ 1 weiterer Artikel fehlt\.$/);
+  expect(recordTitle('en', part('2'))).toMatch(
+    / 2 more articles are missing\.$/,
+  );
   // Without a supplier name the step still reads.
   expect(
     recordTitle('de', {

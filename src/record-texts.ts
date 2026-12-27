@@ -122,15 +122,15 @@ const en: Record<string, string> = {
   // The next step Sales suggests for an order (record-stage-v1 next_step)
   'sales-order.next.confirm': 'Confirm the order.',
   'sales-order.next.order-part':
-    'Order {missing} × {sku}: it is neither reserved nor ordered. Create the purchase order from the purchase proposal.{more_parts|| # more part is missing.| # more parts are missing.}',
+    'Order {missing} × {sku}: it is neither reserved nor ordered. Create the purchase order from the purchase proposal.{more_parts|| # more article is missing.| # more articles are missing.}',
   'sales-order.next.assemble-part':
-    'Create the assembly order for {missing} × {sku}.{more_parts|| # more part is missing.| # more parts are missing.}',
+    'Create the assembly order for {missing} × {sku}.{more_parts|| # more article is missing.| # more articles are missing.}',
   'sales-order.next.build-part':
-    'Build {missing} × {sku}: you make this part yourselves.{more_parts|| # more part is missing.| # more parts are missing.}',
+    'Build {missing} × {sku}: you make this part yourselves.{more_parts|| # more article is missing.| # more articles are missing.}',
   'sales-order.next.ask-buyer':
     'Someone from purchasing can order the missing parts.',
   'sales-order.next.set-supplier':
-    'Set the preferred supplier of {sku}: the purchase proposal cannot order the {missing} missing yet.{more_parts|| # more part is missing.| # more parts are missing.}',
+    'Set the preferred supplier of {sku}: the purchase proposal cannot order the {missing} missing yet.{more_parts|| # more article is missing.| # more articles are missing.}',
   'sales-order.next.issue-purchase-order':
     'Send the drafted purchase order{supplier? to #}.',
   'sales-order.next.expedite-purchase-order':
@@ -373,15 +373,15 @@ const de: Record<string, string> = {
   'sales-order.reason.invoice-overdue#next': 'Zahlungserinnerung senden.',
   'sales-order.next.confirm': 'Auftrag bestätigen.',
   'sales-order.next.order-part':
-    '{missing} × {sku} bestellen: weder reserviert noch bestellt. Bestellung aus dem Bestellvorschlag anlegen.{more_parts|| # weiteres Teil fehlt.| # weitere Teile fehlen.}',
+    '{missing} × {sku} bestellen: weder reserviert noch bestellt. Bestellung aus dem Bestellvorschlag anlegen.{more_parts|| # weiterer Artikel fehlt.| # weitere Artikel fehlen.}',
   'sales-order.next.assemble-part':
-    'Montageauftrag für {missing} × {sku} anlegen.{more_parts|| # weiteres Teil fehlt.| # weitere Teile fehlen.}',
+    'Montageauftrag für {missing} × {sku} anlegen.{more_parts|| # weiterer Artikel fehlt.| # weitere Artikel fehlen.}',
   'sales-order.next.build-part':
-    '{missing} × {sku} bauen: Dieses Teil fertigt ihr selbst.{more_parts|| # weiteres Teil fehlt.| # weitere Teile fehlen.}',
+    '{missing} × {sku} bauen: Dieses Teil fertigt ihr selbst.{more_parts|| # weiterer Artikel fehlt.| # weitere Artikel fehlen.}',
   'sales-order.next.ask-buyer':
     'Die fehlenden Teile kann jemand aus dem Einkauf bestellen.',
   'sales-order.next.set-supplier':
-    'Lieferanten für {sku} festlegen: Der Bestellvorschlag kann die {missing} fehlenden noch nicht bestellen.{more_parts|| # weiteres Teil fehlt.| # weitere Teile fehlen.}',
+    'Lieferanten für {sku} festlegen: Der Bestellvorschlag kann die {missing} fehlenden noch nicht bestellen.{more_parts|| # weiterer Artikel fehlt.| # weitere Artikel fehlen.}',
   'sales-order.next.issue-purchase-order':
     'Bestellentwurf {supplier?an # }senden.',
   'sales-order.next.expedite-purchase-order':
