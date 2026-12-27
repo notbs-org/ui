@@ -70,6 +70,9 @@ const facts: Readonly<Record<ProposalFact, Message>> = {
   salesPrice: 'articleSalesPrice',
   purchasePrice: 'articlePurchasePrice',
   supplier: 'assistantDetailSupplier',
+  class: 'assistantFactClass',
+  attributes: 'assistantFactAttributes',
+  tags: 'assistantFactTags',
   net: 'assistantFactNet',
   number: 'assistantDetailCode',
 };
@@ -223,7 +226,9 @@ const outcomeLinks: Readonly<Record<string, Message>> = {
         {{
           t()(
             item.command === 'master_data_import' && item.groups.length
-              ? 'assistantProposalArticles'
+              ? item.changesOnly
+                ? 'assistantProposalArticleChanges'
+                : 'assistantProposalArticles'
               : commandTitles[item.command]
           )
         }}

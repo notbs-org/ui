@@ -56,6 +56,9 @@ export const importTemplates = {
     'supplier_article_number',
     'minimum_stock',
     'vat_percent',
+    'class',
+    'attributes',
+    'tags',
   ],
   stock: ['sku', 'quantity', 'product_revision', 'location', 'reason'],
 } as const;
@@ -87,12 +90,26 @@ export const changeFields = [
   'supplier_article_number',
   'minimum_stock',
   'vat_percent',
+  'tariff_number',
+  'origin_country',
+  'net_weight_kg',
+  'class',
+  'attributes',
+  'tags',
 ] as const;
 export type ChangeField = (typeof changeFields)[number];
 /** A changed field, or one the row clears (`sales_price: cleared`). */
 export interface ImportChange {
   field: ChangeField;
   cleared: boolean;
+}
+
+/** An attribute's value before and after; nothing before for a new one, nothing
+ * after for one that is taken away. */
+export interface AttributeChange {
+  name: string;
+  before?: string;
+  after?: string;
 }
 
 /** A Sales order that gives reserved pieces back, with the whole pieces. */
@@ -105,6 +122,8 @@ export interface ImportRow {
   key: string;
   status: RowStatus;
   changes: ImportChange[];
+  /** Each attribute the row sets, before and after. */
+  attributes: AttributeChange[];
   errors: string[];
   // Stock rows: the revision and whole pieces expected and counted.
   revision?: string;
@@ -173,6 +192,36 @@ function decodeChange(value: string): ImportChange | null {
     : null;
 }
 
+const optionalText = (value: unknown): value is string | undefined =>
+  value === undefined || typeof value === 'string';
+export function decodeAttributeChanges(
+  value: unknown,
+): AttributeChange[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) return null;
+  const decoded: AttributeChange[] = [];
+  for (const entry of value) {
+    if (!record(entry) || typeof entry['name'] !== 'string') return null;
+    const { name, before, after } = entry;
+    if (!optionalText(before) || !optionalText(after)) return null;
+    decoded.push({
+      name: name as string,
+      ...(before === undefined ? {} : { before }),
+      ...(after === undefined ? {} : { after }),
+    });
+  }
+  return decoded;
+}
+/** `Rated power 1.5 KW → 2 KW`; a value that is taken away becomes `–`. */
+export const attributeChangeText = ({
+  name,
+  before,
+  after,
+}: AttributeChange) =>
+  before === undefined
+    ? `${name} ${after ?? '–'}`
+    : `${name} ${before} → ${after ?? '–'}`;
+
 const isPlace = (
   value: unknown,
 ): value is { code: string; name: string; new: boolean } =>
@@ -188,11 +237,13 @@ function decodeRow(
   if (!record(value)) return null;
   const { row, key, status, changes = [], errors = [] } = value;
   const { product_revision: revision, expected, counted, location } = value;
+  const attributes = decodeAttributeChanges(value['attributes']);
   const changed = strings(changes) ? changes.map(decodeChange) : [null];
   if (
     !count(row) ||
     typeof key !== 'string' ||
     !statuses.includes(status as RowStatus) ||
+    !attributes ||
     !changed.every((change) => change !== null) ||
     !strings(errors) ||
     (revision !== undefined &&
@@ -208,6 +259,7 @@ function decodeRow(
     key,
     status: status as RowStatus,
     changes: changed,
+    attributes,
     errors,
     ...(typeof revision === 'string' && revision ? { revision } : {}),
     ...(count(expected) ? { expected } : {}),

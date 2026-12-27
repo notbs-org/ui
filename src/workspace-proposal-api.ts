@@ -6,7 +6,12 @@ import { usersManageGrant } from './access-api';
 import { isArticleId } from './article-api';
 import { readBoundedJson } from './bounded-json';
 import { normalizeTag } from './tag-values';
-import { importRoute, stockImportRoute } from './master-data-import-api';
+import {
+  attributeChangeText,
+  decodeAttributeChanges,
+  importRoute,
+  stockImportRoute,
+} from './master-data-import-api';
 import { isPurchaseOrderNumber } from './purchase-directory-api';
 import { assemblyOrdersRoute } from './assembly-order-api';
 import { stockCorrectionRoute, stockSku } from './stock-correction-api';
@@ -69,6 +74,9 @@ export type ProposalFact =
   | 'salesPrice'
   | 'purchasePrice'
   | 'supplier'
+  | 'class'
+  | 'attributes'
+  | 'tags'
   | 'net'
   | 'number';
 // What a new article or partner takes over from its source (core#881), and
@@ -146,6 +154,8 @@ export type Proposal = {
   total: string | null;
   /** The total and the prices of the lines include VAT. */
   pricesIncludeVat: boolean;
+  /** A list of articles that all exist already: only attributes and tags. */
+  changesOnly: boolean;
   details: { fact: ProposalDetail; value: string }[];
   // Existing records that look alike: the person checks them first.
   similar: string[];
@@ -385,6 +395,19 @@ function line(value: unknown): ProposalLine | null {
   add('salesPrice', amount(value['sales_price']));
   add('purchasePrice', amount(value['purchase_price']));
   add('supplier', text(value['supplier']));
+  add('class', text(value['class']));
+  add(
+    'attributes',
+    (decodeAttributeChanges(value['attributes']) ?? [])
+      .map(attributeChangeText)
+      .join(', '),
+  );
+  add(
+    'tags',
+    Array.isArray(value['tags'])
+      ? value['tags'].map((tag) => `#${String(tag)}`).join(', ')
+      : null,
+  );
   add('net', amount(value['net']));
   return facts.length ? facts : null;
 }
@@ -756,6 +779,12 @@ export function decodeProposal(value: unknown): Proposal | null {
     groups: groups.filter((group) => group.lines.length || group.party),
     total: amount(details['total']),
     pricesIncludeVat: details['prices_include_vat'] === true,
+    changesOnly:
+      Array.isArray(details['articles']) &&
+      details['articles'].length > 0 &&
+      details['articles'].every(
+        (article) => record(article) && article['existing'] === true,
+      ),
     details:
       command === 'article_registration' || command === 'partner_registration'
         ? registration(command, details)

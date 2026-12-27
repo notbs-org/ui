@@ -38,6 +38,7 @@ import {
   stockImportRoute,
   templateHref,
   withoutStock,
+  attributeChangeText,
   type ChangeField,
   type ImportKind,
   type ImportRow,
@@ -90,6 +91,12 @@ const changeText: Record<ChangeField, Message> = {
   supplier_article_number: 'importChangeSupplierNumber',
   minimum_stock: 'importChangeMinimumStock',
   vat_percent: 'importChangeVat',
+  tariff_number: 'importChangeTariff',
+  origin_country: 'importChangeOrigin',
+  net_weight_kg: 'importChangeWeight',
+  class: 'importChangeClass',
+  attributes: 'importChangeAttributes',
+  tags: 'importChangeTags',
 };
 const kindText: Record<ImportKind, Message> = {
   partners: 'importKindPartners',
@@ -1113,6 +1120,8 @@ export class MasterDataImportPage {
     return row.changes
       .map(({ field, cleared }) => {
         const name = t(changeText[field]);
+        if (field === 'attributes')
+          return `${name} (${row.attributes.map(attributeChangeText).join(', ')})`;
         return cleared
           ? t('importChangeCleared').replace('{field}', name)
           : name;

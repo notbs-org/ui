@@ -1493,7 +1493,22 @@ test('fixture: several new articles are shown as one list to apply once', async 
                 purchase_price: price('7.5'),
                 supplier: 'L-1 (Beispiel GmbH)',
               },
-              { sku: 'WI-2', name: 'Winkel', sales_price: price('12') },
+              {
+                sku: 'WI-2',
+                name: 'Winkel',
+                sales_price: price('12'),
+                class: 'Bracket',
+                attributes: [{ name: 'Length', after: '40 MM' }],
+                tags: ['steel'],
+              },
+              {
+                sku: 'MO-3',
+                name: 'Motor',
+                existing: true,
+                attributes: [
+                  { name: 'Power', before: '1.5 KW', after: '2 KW' },
+                ],
+              },
             ],
           },
         },
@@ -1506,11 +1521,16 @@ test('fixture: several new articles are shown as one list to apply once', async 
     name: 'Prepared: new articles',
   });
   const rows = proposal.getByRole('listitem');
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText('HL-1');
   await expect(rows.first()).toContainText('Purchase price: EUR 7.50');
   await expect(rows.first()).toContainText('Supplier: L-1 (Beispiel GmbH)');
-  await expect(rows.last()).toContainText('Sales price: EUR 12.00');
+  await expect(rows.nth(1)).toContainText('Sales price: EUR 12.00');
+  await expect(rows.nth(1)).toContainText('Attributes: Length 40 MM');
+  await expect(rows.nth(1)).toContainText('Tags: #steel');
+  await expect(rows.last()).toContainText('Power 1.5 KW → 2 KW');
+  if (process.env['SHOT'])
+    await page.screenshot({ path: process.env['SHOT'] + '-card.png' });
 });
 
 test('fixture: a spreadsheet attached to the assistant is checked first and imported on Confirm', async ({

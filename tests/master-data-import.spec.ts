@@ -218,6 +218,24 @@ test('An article file sets a minimum stock and clears a price', async ({
         'vat_percent: 19, 7 or 0, or - for the standard rate',
       ],
     },
+    {
+      row: 4,
+      key: 'MO-3000',
+      status: 'changed',
+      changes: ['attributes', 'tags'],
+      attributes: [
+        { name: 'Rated power', before: '1.5 KW', after: '2 KW' },
+        { name: 'Poles', after: '4' },
+      ],
+    },
+    {
+      row: 5,
+      key: 'MO-4000',
+      status: 'error',
+      errors: [
+        'attributes: Colour is not an attribute of Motor; it has: Rated power (KW), Poles (whole number)',
+      ],
+    },
   ];
   await page.route('**/v1/imports**', (route: Route) =>
     route.fulfill({
@@ -226,7 +244,7 @@ test('An article file sets a minimum stock and clears a price', async ({
         ...checked,
         kind: 'articles',
         ignored_columns: [],
-        check: { counts: counts({ changed: 1, error: 1 }), rows },
+        check: { counts: counts({ changed: 2, error: 2 }), rows },
       },
     }),
   );
@@ -251,8 +269,19 @@ test('An article file sets a minimum stock and clears a price', async ({
     'VAT rate: 19, 7 or 0 percent.',
   );
   await expect(
-    main.getByRole('button', { name: 'Import 1 row', exact: true }),
+    main.getByRole('button', { name: 'Import 2 rows', exact: true }),
   ).toBeVisible();
+  await expect(table.getByRole('row', { name: /MO-3000/ })).toContainText(
+    'attributes (Rated power 1.5 KW → 2 KW, Poles 4), tags',
+  );
+  await expect(table.getByRole('row', { name: /MO-4000/ })).toContainText(
+    'Colour is not an attribute of Motor. There are: Rated power (KW), Poles (whole number).',
+  );
+  if (process.env['SHOT'])
+    await page.screenshot({
+      path: process.env['SHOT'] + '-import.png',
+      fullPage: true,
+    });
 });
 
 test('An article file brings its opening stock along as a second step', async ({

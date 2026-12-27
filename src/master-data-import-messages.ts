@@ -73,6 +73,27 @@ export const masterDataImportEn = {
   importChangeMinimumStock: 'minimum stock',
   importChangeVat: 'VAT rate',
   importErrorVat: 'VAT rate: 19, 7 or 0 percent.',
+  importChangeTariff: 'customs tariff number',
+  importChangeOrigin: 'country of origin',
+  importChangeWeight: 'net weight',
+  importChangeClass: 'class',
+  importChangeAttributes: 'attributes',
+  importChangeTags: 'tags',
+  importErrorClass: 'There is no class {class}. There are: {names}.',
+  importErrorClassMissing:
+    'Name the class the attributes belong to. There are: {names}.',
+  importErrorClassStays:
+    'The article already has another class, and that stays.',
+  importErrorNoClasses: 'There are no classes yet. Create one first.',
+  importErrorClassDenied:
+    'You may not assign a class or attributes. Leave these columns out.',
+  importErrorTagsDenied: 'You may not tag articles. Leave this column out.',
+  importErrorTags:
+    'Tags: up to 20 per article with up to 40 characters each, separated by commas.',
+  importErrorAttribute:
+    '{name} is not an attribute of {class}. There are: {names}.',
+  importErrorAttributeValue: '{value} does not fit {name}.',
+  importErrorAttributeMissing: '{class} needs a value for {name}.',
   importErrorHeader:
     'no sheet names the template columns, such as sku and name for articles or code and name for partners',
   importErrorEmpty: 'the file has no rows',
@@ -229,6 +250,28 @@ export const masterDataImportDe: typeof masterDataImportEn = {
   importChangeMinimumStock: 'Mindestbestand',
   importChangeVat: 'Umsatzsteuersatz',
   importErrorVat: 'Umsatzsteuer: 19, 7 oder 0 Prozent.',
+  importChangeTariff: 'Zolltarifnummer',
+  importChangeOrigin: 'Ursprungsland',
+  importChangeWeight: 'Nettogewicht',
+  importChangeClass: 'Klasse',
+  importChangeAttributes: 'Merkmale',
+  importChangeTags: 'Tags',
+  importErrorClass: 'Eine Klasse {class} gibt es nicht. Es gibt: {names}.',
+  importErrorClassMissing:
+    'Nenn die Klasse, zu der die Merkmale gehören. Es gibt: {names}.',
+  importErrorClassStays:
+    'Der Artikel hat schon eine andere Klasse, und die bleibt.',
+  importErrorNoClasses: 'Es gibt noch keine Klassen. Leg zuerst eine an.',
+  importErrorClassDenied:
+    'Du darfst Klasse und Merkmale nicht zuordnen. Lass diese Spalten weg.',
+  importErrorTagsDenied:
+    'Du darfst Artikel nicht taggen. Lass diese Spalte weg.',
+  importErrorTags:
+    'Tags: bis zu 20 je Artikel mit bis zu 40 Zeichen, durch Kommas getrennt.',
+  importErrorAttribute:
+    '{name} ist kein Merkmal von {class}. Es gibt: {names}.',
+  importErrorAttributeValue: '{value} passt nicht zu {name}.',
+  importErrorAttributeMissing: '{class} braucht einen Wert für {name}.',
   importErrorHeader:
     'auf keinem Blatt stehen die Spalten der Vorlage, zum Beispiel sku und name für Artikel oder code und name für Geschäftspartner',
   importErrorEmpty: 'die Datei enthält keine Zeilen',

@@ -110,6 +110,38 @@ const rules: Rule[] = [
   [/^Set the kind to import prices/, say('importErrorNeedsKind')],
   [/^Master Data (could not save|refused)/, say('importErrorNotSaved')],
   [/^vat_percent: /, say('importErrorVat')],
+  [
+    /^class: (.+) is not a class; there are: (.*)$/,
+    say('importErrorClass', ([, name, names]) => ({ class: name, names })),
+  ],
+  [
+    /^class: name the class these attributes belong to; there are: (.*)$/,
+    say('importErrorClassMissing', ([, names]) => ({ names })),
+  ],
+  [/^class: the Article already has another/, say('importErrorClassStays')],
+  [/^class: there are no classes yet/, say('importErrorNoClasses')],
+  [/^class: you may not assign/, say('importErrorClassDenied')],
+  [
+    /^attributes: (.+) is not an attribute of (.+?); it has: (.*)$/,
+    say('importErrorAttribute', ([, name, group, names]) => ({
+      name,
+      class: group,
+      names,
+    })),
+  ],
+  [
+    /^attributes: (.+) does not fit (.+)$/,
+    say('importErrorAttributeValue', ([, value, name]) => ({ value, name })),
+  ],
+  [
+    /^attributes: (.+) needs a value for (.+)$/,
+    say('importErrorAttributeMissing', ([, group, name]) => ({
+      class: group,
+      name,
+    })),
+  ],
+  [/^tags: you may not/, say('importErrorTagsDenied')],
+  [/^tags: /, say('importErrorTags')],
   // Inventory stock rows.
   [/^A service has no stock$/, say('stockErrorService')],
   [/ cannot be a storage location$/, say('stockErrorLocation')],
