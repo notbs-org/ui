@@ -31,6 +31,7 @@ import {
 import type { OwnerRead } from './owner-client';
 import { Preferences } from './preferences';
 import { recordScopeQuery } from './record-links';
+import { RecordIcon } from './record-icon';
 import { RecordCell, RecordList, type RecordColumn } from './record-list';
 import { Feedback, ListPanel, PageHeading, StatusLabel } from './ui';
 import { Values } from './values';
@@ -76,6 +77,7 @@ const one = (params: { getAll(name: string): string[] }, name: string) => {
     LucideBanknoteArrowUp,
     PageHeading,
     RecordCell,
+    RecordIcon,
     RecordList,
     RouterLink,
     StatusLabel,
@@ -259,7 +261,10 @@ const one = (params: { getAll(name: string): string[] }, name: string) => {
                   class="whitespace-nowrap"
                   [routerLink]="route(item)"
                   [queryParams]="scopeQuery()"
-                  >{{ item.number }}</a
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="invoice"
+                  />{{ item.number }}</a
                 >
                 @if (item.creditNote) {
                   <span hlmBadge variant="outline" class="ms-2">{{

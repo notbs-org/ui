@@ -27,7 +27,7 @@ interface Facts {
     @if (facts(); as found) {
       <div class="grid gap-3">
         @for (
-          article of found.articles.slice(0, full() ? 2 : 1);
+          article of full() ? found.articles.slice(0, 2) : unnamed(found);
           track $index
         ) {
           <nabs-article-brief
@@ -65,6 +65,13 @@ export class WorkFacts {
         if (!controller.signal.aborted) this.facts.set(facts);
       });
     });
+  }
+
+  /** The first article, unless the work's own words name it already. */
+  protected unnamed({ articles }: Facts) {
+    return articles
+      .slice(0, 1)
+      .filter(({ name }) => !name || !this.subject().label.includes(name));
   }
 
   protected rest() {

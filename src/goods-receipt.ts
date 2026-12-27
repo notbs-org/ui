@@ -118,7 +118,13 @@ function received(
       } @else {
         <nabs-feedback tone="error" [message]="t()(notice)" />
         @if (notice === 'goodsReceiptUnavailable') {
-          <button hlmBtn variant="outline" type="button" (click)="retry()">
+          <button
+            hlmBtn
+            variant="outline"
+            type="button"
+            class="justify-self-start"
+            (click)="retry()"
+          >
             <nabs-action-icon action="retry" />
             {{ t()('goodsReceiptRetry') }}
           </button>

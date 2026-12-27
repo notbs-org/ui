@@ -4,6 +4,7 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { ActionIcon } from './action-icon';
+import { ArticleNumberField } from './article-number-field';
 import { blank, RequiredFields } from './required-fields';
 import {
   Component,
@@ -44,6 +45,7 @@ export interface PointReview {
 @Component({
   selector: 'nabs-kanban-point-editor',
   imports: [
+    ArticleNumberField,
     HlmCardImports,
     HlmLabel,
     HlmInput,
@@ -80,14 +82,10 @@ export interface PointReview {
           >
             <div class="field">
               <label hlmLabel for="kanban-sku">{{ t()('warehouseSku') }}</label>
-              <input
-                hlmInput
-                id="kanban-sku"
-                formControlName="sku"
-                maxlength="32"
-                autocomplete="off"
-                class="uppercase"
-                required
+              <nabs-article-number-field
+                inputId="kanban-sku"
+                [control]="form.controls.sku"
+                [disabled]="!form.controls.active.value"
               />
             </div>
             <div class="field">

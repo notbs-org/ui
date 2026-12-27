@@ -2,6 +2,7 @@ import {
   afterRenderEffect,
   Component,
   computed,
+  effect,
   DestroyRef,
   ElementRef,
   inject,
@@ -51,6 +52,9 @@ export class PageCrumbs {
       this.current()?.title() ??
       this.documentTitle.routeTitle(),
   );
+
+  /** The path did not fit beside the tools, as on a phone. */
+  readonly folded = signal(false);
 
   /** Registers a page header until `destroyRef` ends. */
   register(source: PageCrumbSource, destroyRef = inject(DestroyRef)): void {
@@ -109,7 +113,7 @@ export class PageCrumbs {
               </div>
             </ng-template>
           </li>
-          <li hlmBreadcrumbSeparator></li>
+          <li hlmBreadcrumbSeparator class="max-sm:hidden"></li>
         }
         @for (item of shown(); track $index) {
           <li hlmBreadcrumbItem class="shrink-0">
@@ -127,6 +131,7 @@ export class PageCrumbs {
              may the label shorten. -->
         <li
           hlmBreadcrumbItem
+          [class.max-sm:hidden]="onPage()"
           [class.shrink-0]="shown().length || !hidden().length"
           [class.min-w-0]="!shown().length && !!hidden().length"
         >
@@ -170,6 +175,11 @@ export class BreadcrumbBar {
     return this.crumbs.currentLabel() ?? (last ? this.text(last) : undefined);
   });
 
+  /** Then the page prints its name itself. */
+  protected readonly onPage = computed(
+    () => !this.shown().length && !!this.hidden().length && !!this.page(),
+  );
+
   protected readonly endsInNumber = computed(
     () =>
       !this.shown().length &&
@@ -204,6 +214,7 @@ export class BreadcrumbBar {
     );
     observer.observe(host);
     inject(DestroyRef).onDestroy(() => observer.disconnect());
+    effect(() => this.crumbs.folded.set(this.onPage()));
     afterRenderEffect({
       read: () => {
         this.width();

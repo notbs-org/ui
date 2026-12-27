@@ -61,7 +61,10 @@ import { bookmarkSearchTerm } from './workspace-search-state';
       />
     }
     @for (warehouse of shown(); track warehouse.warehouseId) {
-      <section class="grid gap-2" [attr.aria-label]="warehouse.name">
+      <section
+        class="grid gap-2 rounded-lg border bg-card px-4 py-(--section-gap)"
+        [attr.aria-label]="warehouse.name"
+      >
         @if (warehouses().length > 1) {
           <h2 class="m-0 text-base font-semibold">{{ warehouse.name }}</h2>
         }

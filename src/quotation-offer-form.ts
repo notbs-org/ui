@@ -412,7 +412,8 @@ const freeLine = () => {
           }
         </div>
         <div class="grid gap-1 text-sm text-muted-foreground">
-          <small [id]="headingId() + '-pieces-help'">
+          <!-- The limits show with the entry they refuse. -->
+          <small class="sr-only" [id]="headingId() + '-pieces-help'">
             @if (anyPieces()) {
               {{ t()('quotationPiecesHelp') }}
             }
@@ -530,11 +531,9 @@ const freeLine = () => {
             autocomplete="off"
             [aria-describedby]="headingId() + '-discount-help'"
           />
-          <small
-            class="text-sm text-muted-foreground"
-            [id]="headingId() + '-discount-help'"
-            >{{ t()('quotationDiscountHelp') }}</small
-          >
+          <small class="sr-only" [id]="headingId() + '-discount-help'">{{
+            t()('quotationDiscountHelp')
+          }}</small>
         </div>
       </ng-template>
       <ng-template #feedbackPart>

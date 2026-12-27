@@ -40,18 +40,22 @@ export type { Crumb } from './breadcrumb-bar';
     <div
       class="flex flex-wrap items-center justify-between gap-(--section-gap) has-[a,button]:mb-(--section-gap)"
       [class]="
-        visibleTitle() || visibleSubtitle()
+        visibleTitle() || visibleSubtitle() || phoneTitle()
           ? 'mb-(--section-gap) min-h-(--control)'
           : ''
       "
     >
       <div
         class="min-w-0"
-        [class.sr-only]="!visibleTitle() && !visibleSubtitle()"
+        [class.sr-only]="!visibleTitle() && !visibleSubtitle() && !phoneTitle()"
+        [class.sm:sr-only]="
+          !visibleTitle() && !visibleSubtitle() && phoneTitle()
+        "
       >
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h1
-            [class.sr-only]="!visibleTitle()"
+            [class.sr-only]="!visibleTitle() && !phoneTitle()"
+            [class.sm:sr-only]="!visibleTitle() && phoneTitle()"
             [class.text-2xl]="forceTitle()"
             class="m-0 text-xl font-semibold tracking-tight text-foreground"
           >
@@ -110,6 +114,11 @@ export class PageHeading implements OnInit {
       ? subtitle
       : undefined;
   });
+  /** On a phone the path has no room for the record's name, so the page
+   * prints it. */
+  protected readonly phoneTitle = computed(
+    () => this.showTitle() && this.pageCrumbs.folded(),
+  );
   private readonly destroyRef = inject(DestroyRef);
 
   // The browser tab and the breadcrumb bar follow this header: its title,

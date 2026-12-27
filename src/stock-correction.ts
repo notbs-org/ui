@@ -28,6 +28,7 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { RecordList, RecordCell } from './record-list';
 import { ArticleApi } from './article-api';
+import { ArticleNumberField } from './article-number-field';
 import { readArticleStock, readStockedRevisions } from './article-stock-api';
 import {
   stockCorrectionGrants,
@@ -91,6 +92,7 @@ const text = () => new FormControl('', { nonNullable: true });
   selector: 'nabs-stock-correction',
   host: { class: 'block' },
   imports: [
+    ArticleNumberField,
     RecordIcon,
     ArticleVersionBadge,
     UnitPipe,
@@ -143,16 +145,9 @@ const text = () => new FormControl('', { nonNullable: true });
               <div class="grid gap-3 @xl:grid-cols-3">
                 <p class="${fieldClass}">
                   <label hlmLabel for="correction-sku">{{ t()('sku') }}</label>
-                  <input
-                    hlmInput
-                    id="correction-sku"
-                    formControlName="sku"
-                    autocomplete="off"
-                    maxlength="32"
-                    required
-                    class="uppercase"
-                    [attr.aria-invalid]="invalid('sku') || null"
-                    [aria-describedby]="hint('sku')"
+                  <nabs-article-number-field
+                    inputId="correction-sku"
+                    [control]="form.controls.sku"
                   />
                   @if (invalid('sku')) {
                     <small id="correction-sku-error" class="text-destructive">{{

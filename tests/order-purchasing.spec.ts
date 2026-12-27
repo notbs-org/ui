@@ -1609,7 +1609,7 @@ test('fixture: without the Purchasing role the reorder proposal explains who cre
   const main = page.getByRole('main');
   await expect(
     main.getByRole('button', { name: 'Create purchase order drafts' }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await expect(main).toContainText(
     'Purchase order drafts are created by the Purchasing role.',
   );

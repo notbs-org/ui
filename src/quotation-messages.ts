@@ -43,8 +43,7 @@ export const quotationEn = {
   quotationLineLimit: 'A quotation holds at most 50 lines.',
   quotationUnitPriceInput: 'Unit price in EUR (optional)',
   quotationUnitPriceInputGross: 'Unit price in EUR incl. VAT (optional)',
-  quotationUnitPriceHelp:
-    'Leave the price blank for the catalog price, or enter a price per piece, hour or flat rate with up to six decimals.',
+  quotationUnitPriceHelp: 'Leave the price empty for the catalog price.',
   quotationSavedPrice: 'Saved price',
   quotationArticleDenied: 'You may not read Master Data articles.',
   quotationArticleUnavailable: 'Master Data did not answer. Try again.',
@@ -230,8 +229,7 @@ export const quotationDe: Record<keyof typeof quotationEn, string> = {
   quotationUnitPriceInput: 'Preis pro Einheit in EUR (optional)',
   quotationUnitPriceInputGross:
     'Preis pro Einheit in EUR inkl. USt. (optional)',
-  quotationUnitPriceHelp:
-    'Für den Katalogpreis das Preisfeld leer lassen. Eigene Preise pro Stück, Stunde oder Pauschale mit bis zu sechs Nachkommastellen eingeben.',
+  quotationUnitPriceHelp: 'Preis leer lassen für den Katalogpreis.',
   quotationSavedPrice: 'Gespeicherter Preis',
   quotationArticleDenied: 'Du darfst keine Stammdaten-Artikel lesen.',
   quotationArticleUnavailable:

@@ -112,18 +112,20 @@ import { Values } from './values';
             <p id="reorder-create-help" class="m-0">
               {{ t()(canDraft() ? 'reorderCreateHelp' : 'reorderCreateRole') }}
             </p>
-            <div>
-              <button
-                hlmBtn
-                type="button"
-                aria-describedby="reorder-create-help"
-                [disabled]="busy() || !canDraft()"
-                (click)="create()"
-              >
-                <nabs-action-icon action="create" />
-                {{ t()('reorderCreate') }}
-              </button>
-            </div>
+            @if (canDraft()) {
+              <div>
+                <button
+                  hlmBtn
+                  type="button"
+                  aria-describedby="reorder-create-help"
+                  [disabled]="busy()"
+                  (click)="create()"
+                >
+                  <nabs-action-icon action="create" />
+                  {{ t()('reorderCreate') }}
+                </button>
+              </div>
+            }
           }
         </section>
       }

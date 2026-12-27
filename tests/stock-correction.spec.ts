@@ -552,3 +552,36 @@ test('A count without expected stock names another material revision', async ({
     main.getByRole('button', { name: 'Book correction' }),
   ).toBeVisible();
 });
+
+test('An article is found by its name, nobody types its number', async ({
+  page,
+}) => {
+  let previewed = '';
+  await page.route('**/v1/articles:search', (route) =>
+    route.fulfill({
+      json: {
+        matches: [{ id: null, sku: 'NM-1000', name: 'Drive motor' }],
+      },
+    }),
+  );
+  await page.route('**/v1/inventory/stock-corrections**', (route) => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.endsWith('/preview'))
+      return route.fulfill({ json: { items: [] } });
+    previewed = url.searchParams.get('sku') ?? '';
+    return route.fulfill({ json: outcome });
+  });
+  await signIn(page, [read, write]);
+  await page.getByRole('link', { name: 'Correct stock', exact: true }).click();
+  const main = page.getByRole('main');
+  await main.getByLabel('Article no.').pressSequentially('motor');
+  await page.getByRole('option', { name: /Drive motor/ }).click();
+  await expect(main.getByLabel('Article no.')).toHaveValue('NM-1000');
+  await main.getByLabel('Counted pieces (EA)').fill('7');
+  await main.getByLabel('Reason').fill('Stock count');
+  await main.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(
+    main.getByRole('region', { name: /What would be booked/ }),
+  ).toBeVisible();
+  expect(previewed).toBe('NM-1000');
+});

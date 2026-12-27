@@ -370,7 +370,7 @@ export class WarehouseWorkspace {
       return [
         {
           key: 'name',
-          label: t('warehouseWorkspace'),
+          label: t('warehouseName'),
           header: true,
           summary: 'reference',
           value: (row) =>
@@ -441,6 +441,7 @@ export class WarehouseWorkspace {
           // shown on the opened row.
           value: (row) => row.sku,
           sort: (row) => row.sku,
+          link: (row) => articleLink(this.api.grant(), row.sku),
         },
         {
           key: 'location',

@@ -131,9 +131,6 @@ export class KanbanBoard implements OnInit {
   private readonly permissions = this.grant?.permissions ?? [];
   protected readonly headers = this.api.requestHeaders();
   protected readonly scopeQuery = recordScopeQuery(this.grant);
-  protected readonly scopeLabel = this.grant
-    ? this.api.scopeLabel(this.grant)
-    : '';
   protected readonly t = this.prefs.t;
   protected readonly format = inject(Values).format;
   protected readonly route = kanbanRoute;

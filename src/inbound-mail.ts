@@ -184,7 +184,18 @@ function attachmentText(
                 }
               </ng-template>
               <ng-template [nabsCellOf]="items" nabsCell="work" let-mail>
-                @if (mail.work; as work) {
+                @if (mail.state === 'skipped') {
+                  <span class="grid justify-items-start gap-0.5">
+                    <nabs-status-label tone="warning">{{
+                      t()('mailSkipped')
+                    }}</nabs-status-label>
+                    @if (mail.reason) {
+                      <span class="text-sm text-muted-foreground">{{
+                        sentence(mailErrorText(mail.reason, t()))
+                      }}</span>
+                    }
+                  </span>
+                } @else if (mail.work; as work) {
                   <span class="grid justify-items-start gap-0.5">
                     <nabs-status-label
                       [tone]="workTone[work.state]"
@@ -207,24 +218,6 @@ function attachmentText(
                       }}</span>
                     }
                   </span>
-                }
-              </ng-template>
-              <ng-template [nabsCellOf]="items" nabsCell="status" let-mail>
-                @if (mail.state === 'skipped') {
-                  <span class="grid justify-items-start gap-0.5">
-                    <nabs-status-label tone="warning">{{
-                      t()('mailSkipped')
-                    }}</nabs-status-label>
-                    @if (mail.reason) {
-                      <span class="text-sm text-muted-foreground">{{
-                        sentence(mailErrorText(mail.reason, t()))
-                      }}</span>
-                    }
-                  </span>
-                } @else {
-                  <nabs-status-label>{{
-                    t()('mailReceived')
-                  }}</nabs-status-label>
                 }
               </ng-template>
               <ng-template [nabsCellOf]="items" nabsCell="actions" let-mail>
@@ -404,8 +397,7 @@ export class InboundMail {
             : null,
       },
       { key: 'attachments', label: t('inboxAttachments') },
-      { key: 'work', label: t('inboxWork') },
-      { key: 'status', summary: 'status', label: t('inboxStatus') },
+      { key: 'work', summary: 'status', label: t('inboxWork') },
       ...(this.api.grant()?.permissions.includes(mailWorkGrants.process)
         ? [{ key: 'actions', label: t('mwDelete'), hiddenLabel: true }]
         : []),
