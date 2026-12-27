@@ -292,7 +292,11 @@ const one = (params: { getAll(name: string): string[] }, name: string) => {
                   >
                 } @else {
                   <span class="text-muted-foreground">{{
-                    t()('openItemsNotDue')
+                    t()(
+                      item.dueDate === value.asOf
+                        ? 'openItemsDueToday'
+                        : 'openItemsNotDue'
+                    )
                   }}</span>
                 }
               </ng-template>

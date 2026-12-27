@@ -143,7 +143,7 @@ export class ServiceDone {
     orderNumber?: string | null;
   }>();
   readonly line = input.required<OpenService>();
-  /** The only open work by the hour: the hours recorded belong to it. */
+  /** The order's only work by the hour: the hours recorded belong to it. */
   readonly alone = input(false);
   readonly changed = output<SalesOrder>();
   protected readonly busy = signal(false);
@@ -163,7 +163,16 @@ export class ServiceDone {
       this.t()(key).replace('{hours}', this.format().quantity(hours, 'H'));
     const recorded = this.recorded();
     return [
-      ...(recorded ? [said('serviceHoursRecorded', recorded)] : []),
+      ...(recorded
+        ? [
+            said(
+              this.alone()
+                ? 'serviceHoursRecorded'
+                : 'serviceHoursRecordedOrder',
+              recorded,
+            ),
+          ]
+        : []),
       said('serviceHoursOrdered', this.line().quantity),
     ].join(' · ');
   });

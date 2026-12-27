@@ -15,6 +15,7 @@ export const serviceLineEn = {
   serviceMarkDone: 'Mark done',
   serviceHoursToBill: 'Hours to bill',
   serviceHoursRecorded: 'Recorded: {hours}',
+  serviceHoursRecordedOrder: 'Recorded on the whole order: {hours}',
   serviceHoursOrdered: 'Ordered: {hours}',
   serviceHoursInvalid: 'Enter the hours, e.g. 2.5, up to 1,000.',
   serviceHoursFailed: 'The hours could not be saved. Read the order again.',
@@ -51,6 +52,7 @@ export const serviceLineDe: typeof serviceLineEn = {
   serviceMarkDone: 'Als erledigt markieren',
   serviceHoursToBill: 'Stunden für die Rechnung',
   serviceHoursRecorded: 'Erfasst: {hours}',
+  serviceHoursRecordedOrder: 'Erfasst für den ganzen Auftrag: {hours}',
   serviceHoursOrdered: 'Bestellt: {hours}',
   serviceHoursInvalid: 'Gib die Stunden ein, z. B. 2,5, höchstens 1.000.',
   serviceHoursFailed:

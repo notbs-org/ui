@@ -52,7 +52,7 @@ const receivables = {
       3,
       'INV-00000013',
       'Alpha Antriebe GmbH',
-      '2027-01-10',
+      '2026-12-18',
       0,
       '450.50',
     ),
@@ -286,7 +286,7 @@ test('fixture: open items show totals and aging, filter by bucket and partner, a
     .selectOption('Alpha Antriebe GmbH');
   await expect(table.getByRole('row')).toHaveCount(3);
   await expect(table.getByRole('row', { name: /INV-00000013/ })).toContainText(
-    'Not due',
+    'Due today',
   );
   expect(
     (await new AxeBuilder({ page }).include('main').analyze()).violations,

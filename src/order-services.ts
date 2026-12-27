@@ -81,7 +81,7 @@ import { Values } from './values';
                 <nabs-service-done
                   [order]="order()"
                   [line]="row"
-                  [alone]="openHours() === 1"
+                  [alone]="hourLines() === 1"
                   (changed)="changed.emit($event)"
                 />
               }
@@ -122,7 +122,7 @@ export class OrderServices {
       };
     });
   });
-  protected readonly openHours = computed(
-    () => this.rows().filter((row) => !row.done && row.unit === 'H').length,
+  protected readonly hourLines = computed(
+    () => this.rows().filter((row) => row.unit === 'H').length,
   );
 }
