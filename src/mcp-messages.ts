@@ -19,7 +19,7 @@ export const mcpEn = {
   mcpPrepares:
     'It can also prepare changes, such as a quotation or a new article, and gives you a link. Nothing is written until you check and confirm it here.',
   mcpOff:
-    'Your company has not switched this on. An administrator can do so under Administration → Companies.',
+    'Your company has not switched this on. An administrator can do so under Administration → API & AI programs.',
   mcpConnect: 'Connect a program',
   mcpAddress: 'Address for {company}',
   mcpCopy: 'Copy',
@@ -77,7 +77,7 @@ export const mcpDe = {
   mcpPrepares:
     'Es kann auch Änderungen vorbereiten, zum Beispiel ein Angebot oder einen neuen Artikel, und gibt dir einen Link. Geschrieben wird erst, wenn du es hier prüfst und bestätigst.',
   mcpOff:
-    'Deine Firma hat das nicht eingeschaltet. Wer sie verwaltet, kann es unter Administration → Firmen einschalten.',
+    'Deine Firma hat das nicht eingeschaltet. Wer sie verwaltet, kann es unter Administration → API & KI-Programme einschalten.',
   mcpConnect: 'Programm verbinden',
   mcpAddress: 'Adresse für {company}',
   mcpCopy: 'Kopieren',

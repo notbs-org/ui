@@ -16,6 +16,7 @@ import { LucideCalendarCheck } from '@lucide/angular';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { stepBy } from './actor-name';
 import { ArticleApi, salesOrderRead } from './article-api';
+import { ArticleBrief } from './article-brief';
 import type { Message } from './messages';
 import {
   bringsGoods,
@@ -78,6 +79,7 @@ function received(
  */
 @Component({
   imports: [
+    ArticleBrief,
     RecordIcon,
     ArticleVersionBadge,
     BusinessDocuments,
@@ -403,6 +405,18 @@ function received(
             t()(query() ? 'goodsReceiptsNotFound' : 'goodsReceiptsEmpty')
           "
         >
+          <ng-template [nabsCellOf]="found()" nabsCell="supplier" let-order>
+            {{ order.supplier.name }}
+            <!-- Alike parts of several orders are told apart by what they are. -->
+            @for (line of hits(order); track line.lineId) {
+              <nabs-article-brief
+                class="mt-2"
+                [sku]="line.sku ?? ''"
+                [name]="line.name"
+                [full]="true"
+              />
+            }
+          </ng-template>
           <ng-template [nabsCellOf]="found()" nabsCell="state" let-order>
             @let state = stateOf(order.state);
             <nabs-status-label [tone]="state.tone" [icon]="state.icon">{{
@@ -471,6 +485,20 @@ export class GoodsReceipt {
       ) ?? null
     );
   });
+  /** The searched articles of one order, once few orders are left. */
+  protected hits(order: OrderPurchaseOrder) {
+    const text = this.query().toLowerCase();
+    if (!text || (this.found()?.length ?? 0) > 5) return [];
+    return order.lines
+      .filter(
+        (line) =>
+          line.sku &&
+          [line.name, line.sku, line.supplierArticleNumber].some((value) =>
+            value?.toLowerCase().includes(text),
+          ),
+      )
+      .slice(0, 3);
+  }
   protected readonly message = signal<Message | null>(null);
   protected readonly orderKey = (order: OrderPurchaseOrder) => order.id;
 

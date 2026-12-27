@@ -192,7 +192,13 @@ test('A delivery note goes to the purchase order and holds nothing up', async ({
     mimeType: 'application/pdf',
     buffer: Buffer.from('%PDF-1.4 synthetic'),
   });
-  await expect(main).toContainText('note.pdf:');
+  // Chosen, not filed: it can still be taken away.
+  await expect(main).toContainText('note.pdf is filed at the purchase order');
+  expect(declared).toEqual([]);
+  await main
+    .getByRole('button', { name: 'Everything arrived: book 2 EA' })
+    .click();
+  await expect.poll(() => posts.length).toBe(1);
   await expect.poll(() => declared.length).toBe(1);
   expect(declared[0]).toMatchObject({
     file_name: 'note.pdf',
@@ -206,10 +212,6 @@ test('A delivery note goes to the purchase order and holds nothing up', async ({
       ],
     },
   });
-  await main
-    .getByRole('button', { name: 'Everything arrived: book 2 EA' })
-    .click();
-  await expect.poll(() => posts.length).toBe(1);
   await expect(page.getByText('note.pdf was not filed')).toBeVisible();
 });
 
@@ -226,6 +228,8 @@ test('The delivery at the door is found by supplier or article', async ({
   await expect(main).toContainText('No delivery fits this search.');
   await searchThisPage(page, 'SUP-701');
   await expect(main).toContainText('PO-00000033');
+  // The hit names the article found, to tell alike orders apart.
+  await expect(main.locator('nabs-article-brief').first()).toBeVisible();
 });
 
 test('A guided receipt stays with its company and order and says what it books', async ({

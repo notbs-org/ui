@@ -19,7 +19,7 @@ import type { Message } from './messages';
 import { Preferences } from './preferences';
 import { Feedback } from './ui';
 
-// Administration → Companies: whether people may read with their own AI
+// Administration → API & AI programs: whether people may read with their own AI
 // program, and have it prepare changes. Off until an administrator switches
 // it on; saved when clicked.
 @Component({

@@ -11,8 +11,7 @@ import { openWorkspaceHome } from './support/workspace-preferences';
 // The central search must keep each page's own link rules: pages that accept
 // only their scope keep the search in memory instead of adding `q`.
 const scopeQuery = `tenant=${scope.tenant_id}&organization=${scope.organization_id}`;
-const denied =
-  'This link does not identify a company and organization where you have permission to open this record.';
+const denied = 'This link belongs to a company where you may not open this.';
 const orderId = '00000002-0000-4000-8000-000000000001';
 const lineId = '00000003-0000-4000-8000-000000000001';
 const number = 'PO-00000001';
@@ -93,7 +92,9 @@ test('fixture: repeated directory visits and verified records are suggested once
   const dialog = workspaceSearchDialog(page);
   const frequent = dialog.getByRole('group', { name: 'Frequently used' });
   for (let visit = 1; visit <= 2; visit++) {
-    await nav.getByRole('link', { name: 'Purchase orders' }).click();
+    await nav
+      .getByRole('link', { name: 'Purchase orders', exact: true })
+      .click();
     await main.getByRole('link', { name: number }).click();
     await expect(main.getByRole('heading', { name: number })).toBeVisible();
     await nav.getByRole('link', { name: 'Workspace', exact: true }).click();

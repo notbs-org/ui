@@ -274,9 +274,7 @@ test('fixture: a saved draft link restores scope after sign-in and history, with
 }) => {
   const { target, operations, main, description, signInFromDraft } =
     await openSavedDraftLink(page);
-  await expect(main).toContainText(
-    'Select the company and organization from the link',
-  );
+  await expect(main).toContainText('This link belongs to another company');
   await expect(main).toContainText('Company (2)');
   expect(operations).toEqual([]);
   await chooseScope(page, '1');
@@ -298,9 +296,7 @@ test('fixture: a saved draft link restores scope after sign-in and history, with
 
   await chooseScope(page, '0');
   await expect(description).toHaveCount(0);
-  await expect(main).toContainText(
-    'Select the company and organization from the link',
-  );
+  await expect(main).toContainText('This link belongs to another company');
   await forgetWorkspaceSignIn(page);
   await page.reload();
   await expect(main).toContainText('Sign in to open this purchase draft.');
@@ -337,15 +333,11 @@ test('fixture: a saved draft link names an unavailable, missing or denied draft'
   await page.reload();
   await signInFromDraft();
   await chooseScope(page, '1');
-  await expect(main).toContainText(
-    'where you have permission to open this record',
-  );
+  await expect(main).toContainText('where you may not open this');
   await expect(description).toHaveCount(0);
   expect(operations).toHaveLength(3);
   await setWorkspaceLanguage(page, 'de');
-  await expect(main).toContainText(
-    'in denen du diesen Datensatz öffnen darfst',
-  );
+  await expect(main).toContainText('in der du das nicht öffnen darfst');
   const help = page.getByRole('button', { name: 'Hilfe zum Bereich' });
   await showPageTools(page);
   await help.press('Enter');

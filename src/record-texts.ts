@@ -103,11 +103,11 @@ const en: Record<string, string> = {
   'sales-order.reason.purchase-overdue#next':
     'Ask the supplier when the goods will arrive.',
   'sales-order.reason.assembly-after-due':
-    'Assembly order {assembly_order} is ready on {ready_date}, after the delivery date {due_date}: {part}{purchase_order? from #}{was_due? has been overdue since #}{supply_date? arrives on #}{own_build? is built in-house, date open}{to_order? is not ordered yet}{stock? is there}, plus {lead_time_days|# day|# days} of assembly.',
+    'Assembly order {assembly_order} is ready on {ready_date}{own_build? at the earliest}, after the delivery date {due_date}: {part}{purchase_order? from #}{was_due? has been overdue since #}{supply_date? arrives on #}{own_build? is built in-house, date open}{to_order? is not ordered yet}{stock? is there}, plus {lead_time_days|# day|# days} of assembly.',
   'sales-order.reason.assembly-after-due#short':
     '{own_build?Date open|Part late}',
   'sales-order.reason.assembly-after-due#next':
-    'Propose {ready_date} as the new delivery date to the customer.',
+    '{own_build?First settle when your own production is done. The earliest delivery date is then|Propose as the new delivery date to the customer:} {ready_date}.',
   'sales-order.reason.date-unchecked':
     'Whether the delivery date holds could not be checked.',
   'sales-order.reason.date-unchecked#short': 'Date not checked',
@@ -355,11 +355,11 @@ const de: Record<string, string> = {
   'sales-order.reason.purchase-overdue#next':
     'Beim Lieferanten nachfragen, wann die Ware kommt.',
   'sales-order.reason.assembly-after-due':
-    'Montageauftrag {assembly_order} ist erst am {ready_date} fertig, nach dem Liefertermin {due_date}: {part}{purchase_order? aus #}{was_due? ist seit # überfällig}{supply_date? kommt am #}{own_build? ist Eigenfertigung, Termin offen}{to_order? ist noch nicht bestellt}{stock? ist da}, dazu {lead_time_days|# Tag|# Tage} Montage.',
+    'Montageauftrag {assembly_order} ist {own_build?frühestens|erst} am {ready_date} fertig, nach dem Liefertermin {due_date}: {part}{purchase_order? aus #}{was_due? ist seit # überfällig}{supply_date? kommt am #}{own_build? ist Eigenfertigung, Termin offen}{to_order? ist noch nicht bestellt}{stock? ist da}, dazu {lead_time_days|# Tag|# Tage} Montage.',
   'sales-order.reason.assembly-after-due#short':
     '{own_build?Termin offen|Teil verspätet}',
   'sales-order.reason.assembly-after-due#next':
-    'Dem Kunden den {ready_date} als neuen Liefertermin vorschlagen.',
+    '{own_build?Erst klären, wann die eigene Fertigung fertig ist. Frühester Liefertermin ist dann der|Dem Kunden als neuen Liefertermin vorschlagen: den} {ready_date}.',
   'sales-order.reason.date-unchecked':
     'Ob der Liefertermin hält, ließ sich nicht prüfen.',
   'sales-order.reason.date-unchecked#short': 'Termin nicht prüfbar',

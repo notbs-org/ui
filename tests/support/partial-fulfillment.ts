@@ -91,7 +91,7 @@ export async function replenish(page: Page, source: string) {
   });
   await expect(receipt).toContainText('Inventory receipt recorded · 4 EA');
   await expect(receipt.getByRole('heading', { level: 2 })).toBeFocused();
-  await receipt.getByRole('link', { name: 'Saved customer order' }).click();
+  await receipt.getByRole('link', { name: 'Customer order' }).click();
   await expect(page).toHaveURL(orderUrl);
   await page.getByRole('button', { name: 'Return to this order line' }).click();
   await assertPosition(page, 'NM-1000', [10, 0, 6, 4, 4]);

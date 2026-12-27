@@ -509,7 +509,7 @@ test('a scope change discards an open editor and its late pack response', async 
   );
   release();
   await expect(page.getByRole('status')).toContainText(
-    'Select the company and organization from the link',
+    'This link belongs to another company',
   );
   // The same Article in the newly selected organization.
   await page.evaluate((path) => {

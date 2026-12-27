@@ -219,7 +219,7 @@ test('a direct reservation link waits for its verified company and organization 
   await signInFromRecord(page);
   await expect(page).toHaveURL(reservation);
   await expect(page.getByRole('main')).toContainText(
-    'Select the company and organization from the link',
+    'This link belongs to another company',
   );
   expect(reads).toEqual([]);
   await expect(await chosenScope(page)).toBe(0);
@@ -236,7 +236,7 @@ test('a direct reservation link waits for its verified company and organization 
   await signInFromRecord(page);
   await expect(page).toHaveURL(reservation);
   await expect(page.getByRole('main')).toContainText(
-    'where you have permission to open this record',
+    'where you may not open this',
   );
   await chooseScope(page, '1');
   await expect(heading).toHaveCount(0);

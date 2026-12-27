@@ -115,7 +115,7 @@ export const accessEn = {
   roleEditDelete: 'Delete role',
   roleEditDeleteHint:
     'Only possible while nobody has this role. Take it away from the people first.',
-  apiAccesses: 'API access',
+  outsideAccess: 'API & AI programs',
   apiAccessesIntro:
     'Machine access for other systems, such as CAD or PDM. Each access signs in with its own secret and may do what its roles allow. Everything it does is recorded under its name.',
   apiAccessList: 'API accesses',
@@ -272,7 +272,7 @@ export const accessDe: typeof accessEn = {
   roleEditDelete: 'Rolle löschen',
   roleEditDeleteHint:
     'Geht nur, solange niemand diese Rolle hat. Nimm sie den Personen vorher weg.',
-  apiAccesses: 'API-Zugänge',
+  outsideAccess: 'API & KI-Programme',
   apiAccessesIntro:
     'Maschinen-Zugänge für andere Systeme, etwa CAD oder PDM. Jeder Zugang meldet sich mit eigenem Secret an und darf, was seine Rollen erlauben. Alles, was er tut, wird unter seinem Namen protokolliert.',
   apiAccessList: 'API-Zugänge',

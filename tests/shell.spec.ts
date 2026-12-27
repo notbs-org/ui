@@ -56,6 +56,15 @@ test('keyboard navigation, focus, unsigned context and persistent preferences', 
   await expect(articles).toBeHidden();
   await entries.press('Enter');
   await expect(articles).toBeVisible();
+  // So does its name, and other modules stay as they are.
+  const masterName = rail.getByRole('button', {
+    name: 'Master data',
+    exact: true,
+  });
+  await masterName.press('Enter');
+  await expect(articles).toBeHidden();
+  await masterName.press('Enter');
+  await expect(articles).toBeVisible();
   const crumbs = page.getByRole('navigation', { name: 'Breadcrumbs' });
   await expect(crumbs).toHaveText(/Master data\s*Articles/);
   await expect(crumbs.getByRole('link', { name: 'Master data' })).toHaveCount(
@@ -128,10 +137,8 @@ test('keyboard navigation, focus, unsigned context and persistent preferences', 
     page.getByRole('button', { name: 'Modulbeschriftungen ausklappen' }),
   ).toBeVisible();
   await preferences.press('Enter');
-  await expect(
-    page.getByRole('menuitem', { name: 'Arbeitsbereich-Zugang' }),
-  ).toBeVisible();
-  await page.getByRole('menuitem', { name: 'Arbeitsbereich-Zugang' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Anmeldung' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Anmeldung' }).click();
   await expect(page).toHaveURL(
     (url) =>
       url.pathname === '/local-access' &&
@@ -201,7 +208,10 @@ for (const design of designs) {
       const menu = page.getByRole('banner').getByRole('button', {
         name: 'Menu',
       });
-      const masterData = modules.getByRole('link', { name: 'Master data' });
+      const masterData = modules.getByRole('button', {
+        name: 'Master data',
+        exact: true,
+      });
       await expect(masterData).toBeHidden();
       // The Menu opens a modal drawer over the content: nothing below moves,
       // focus starts in the drawer and comes back to the Menu button.
@@ -800,7 +810,7 @@ test('mobile Workspace keeps verified scope, search and content usable in EN and
     );
     await openPersonalSettings(page);
     const access = page.getByRole('menuitem', {
-      name: locale === 'en' ? 'Workspace access' : 'Arbeitsbereich-Zugang',
+      name: locale === 'en' ? 'Workspace access' : 'Anmeldung',
     });
     await expect(access).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Escape');

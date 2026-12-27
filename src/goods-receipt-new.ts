@@ -84,11 +84,6 @@ interface Part {
   place: string;
   lot: string;
 }
-interface Note {
-  name: string;
-  task: UploadTask;
-  filing: Promise<void>;
-}
 // From here on the central search finds the line in the order.
 const searchFrom = 11;
 
@@ -199,7 +194,7 @@ export class GoodsReceiptNew {
   protected readonly never = () => false;
   private readonly dialog = viewChild(GoodsReceiptPlace);
   private asked: Row | null = null;
-  protected readonly notes = signal<readonly Note[]>([]);
+  protected readonly notes = signal<readonly File[]>([]);
   private readonly documents = inject(DocumentsContext);
   protected readonly canFile = computed(
     () =>
@@ -303,7 +298,7 @@ export class GoodsReceiptNew {
   }
 
   dirty() {
-    return this.parts().length > 0;
+    return this.parts().length > 0 || this.notes().length > 0;
   }
 
   private async load(reference: string, signal: AbortSignal) {
@@ -464,12 +459,20 @@ export class GoodsReceiptNew {
     for (const row of this.open()) this.add(row, row.proposed, row.left);
   }
 
-  /** The supplier's delivery note goes to the purchase order at once. */
-  protected file(files: readonly File[]) {
-    const order = this.order();
-    if (!order || !this.canFile()) return;
+  /** The supplier's delivery note waits for the booking: leaving files nothing. */
+  protected addNotes(files: readonly File[]) {
+    if (this.canFile() && !this.busy())
+      this.notes.update((notes) => [...notes, ...files]);
+  }
+
+  protected dropNote(note: File) {
+    this.notes.update((notes) => notes.filter((kept) => kept !== note));
+  }
+
+  /** Files the delivery notes at the purchase order; names those that failed. */
+  private async fileNotes(order: OrderPurchaseOrder) {
     const { signal } = this.lifetime;
-    for (const file of files) {
+    const filed = this.notes().map(async (file) => {
       const task = new UploadTask(
         {
           headers: () => this.api.requestHeaders(),
@@ -479,7 +482,7 @@ export class GoodsReceiptNew {
         file,
         formatForFile(file.name)?.mediaType ?? '',
       );
-      const filing = task.start({
+      await task.start({
         document: {
           title: this.t()('goodsReceiptNoteTitle').replace(
             '{number}',
@@ -488,11 +491,9 @@ export class GoodsReceiptNew {
           references: [{ kind: 'order-purchase-order', id: order.id }],
         },
       });
-      this.notes.update((notes) => [
-        ...notes,
-        { name: file.name, task, filing },
-      ]);
-    }
+      return task.state().kind === 'done' ? [] : [file.name];
+    });
+    return (await Promise.all(filed)).flat();
   }
 
   protected async save() {
@@ -522,14 +523,11 @@ export class GoodsReceiptNew {
     if (signal.aborted) return;
     if (result.kind === 'ok') {
       this.retry = null;
-      // A delivery note on its way arrives before the page is left.
-      await Promise.all(this.notes().map(({ filing }) => filing));
+      const missing = await this.fileNotes(order);
       if (signal.aborted) return;
-      for (const { name, task } of this.notes())
-        if (task.state().kind !== 'done')
-          toast.error(
-            this.t()('goodsReceiptNoteFailed').replace('{name}', name),
-          );
+      for (const name of missing)
+        toast.error(this.t()('goodsReceiptNoteFailed').replace('{name}', name));
+      this.notes.set([]);
       this.busy.set(false);
       this.message.set(null);
       this.parts.set([]);

@@ -270,7 +270,8 @@ test('fixture: the hours worked go on the invoice when the service is done', asy
     .click();
   const form = page.getByRole('form', { name: 'Mark done' });
   const hours = form.getByRole('textbox', { name: 'Hours to bill' });
-  await expect(hours).toHaveValue('2.5');
+  // Ordered is not worked: the hours are the person's to say.
+  await expect(hours).toHaveValue('');
   await expect(form).toContainText('Ordered: 2.5 h');
   await hours.fill('0');
   await form.getByRole('button', { name: 'Mark done' }).click();

@@ -602,20 +602,16 @@ const registration: ShellRegistration = {
             },
             {
               id: 'admin-api-access',
-              label: 'apiAccesses',
+              label: 'outsideAccess',
               route: apiAccessRoute,
-              permissions: [usersManageGrant],
+              anyPermission: [usersManageGrant, mcpManageGrant],
             },
             {
               id: 'admin-companies',
               label: 'adminOrganizations',
               route: companiesRoute,
               // The company's own settings are here, too.
-              anyPermission: [
-                assemblyGrants.settings,
-                mcpManageGrant,
-                functionsManageGrant,
-              ],
+              anyPermission: [assemblyGrants.settings, functionsManageGrant],
             },
             {
               id: 'company-profile',

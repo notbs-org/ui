@@ -188,7 +188,8 @@ export class ServiceDone {
   protected start() {
     this.failure.set(null);
     this.recorded.set(null);
-    this.hours.reset(shownDecimal(this.line().quantity, this.german()));
+    // Ordered is not worked: only the person knows, or the hours recorded for this alone.
+    this.hours.reset();
     if (!this.work.available()) return;
     const { signal } = this.next();
     void readWorkOnRecord('sales_order', this.order().id, {

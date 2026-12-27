@@ -183,28 +183,37 @@
                 fieldId="receipt-note"
                 hint="goodsReceiptNoteHint"
                 action="goodsReceiptNoteChoose"
-                (files)="file($event)"
+                (files)="addNotes($event)"
               />
-              @for (note of notes(); track note) {
-                @let state = note.task.state();
-                <nabs-feedback
-                  [tone]="
-                    state.kind === 'done'
-                      ? 'success'
-                      : state.kind === 'busy'
-                        ? 'neutral'
-                        : 'error'
-                  "
-                  [message]="
-                    note.name +
-                    ': ' +
-                    t()(
-                      state.kind === 'done'
-                        ? 'goodsReceiptNoteFiled'
-                        : (state.message ?? 'documentsPreparing')
-                    )
-                  "
-                />
+              @if (notes().length) {
+                <ul class="mt-2 mb-0 grid list-none gap-1 p-0">
+                  @for (note of notes(); track note) {
+                    <li class="flex min-w-0 items-center gap-2 text-sm">
+                      <span class="min-w-0 [overflow-wrap:anywhere]"
+                        ><bdi>{{ note.name }}</bdi
+                        >&ngsp;<span class="text-muted-foreground">{{
+                          t()('goodsReceiptNoteWaits')
+                        }}</span></span
+                      >
+                      <button
+                        hlmBtn
+                        variant="ghost"
+                        size="icon"
+                        type="button"
+                        [disabled]="busy()"
+                        [attr.aria-label]="
+                          t()('goodsReceiptNoteDrop').replace(
+                            '{name}',
+                            note.name
+                          )
+                        "
+                        (click)="dropNote(note)"
+                      >
+                        <nabs-action-icon action="cancel" />
+                      </button>
+                    </li>
+                  }
+                </ul>
               }
             </div>
           }

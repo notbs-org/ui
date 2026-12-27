@@ -138,7 +138,7 @@ test('switched off, the page says who can change that', async ({ page }) => {
 
 test('an administrator switches it on and off', async ({ page }) => {
   const state = await serve(page, ['registry.mcp.manage'], false);
-  await navigateInApp(page, '/administration/companies');
+  await navigateInApp(page, '/administration/api-access');
   const box = page.getByRole('checkbox', {
     name: /People may read with their own AI program/,
   });
@@ -169,9 +169,9 @@ test('an administrator switches it on and off', async ({ page }) => {
 
 test('without the permission there is no switch', async ({ page }) => {
   await serve(page, ['master-data.identity-directory.read'], false);
-  await navigateInApp(page, '/administration/companies');
+  await navigateInApp(page, '/administration/api-access');
   await expect(
-    page.getByRole('heading', { name: 'Companies', level: 1 }),
+    page.getByRole('heading', { name: 'API & AI programs', level: 1 }),
   ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Own AI programs (MCP)' }),

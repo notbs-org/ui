@@ -56,7 +56,8 @@ export const goodsReceiptEn = {
   goodsReceiptNoteHint: 'Delivery note: drop a photo or PDF here (optional)',
   goodsReceiptNoteChoose: 'Add delivery note',
   goodsReceiptNoteTitle: 'Delivery note for {number}',
-  goodsReceiptNoteFiled: 'filed at the purchase order',
+  goodsReceiptNoteWaits: 'is filed at the purchase order when you book',
+  goodsReceiptNoteDrop: 'Remove {name}',
   goodsReceiptNoteFailed:
     'The goods are booked, but {name} was not filed. Add it on this page again.',
   goodsReceiptsSearch: 'Supplier, article or order number',
@@ -139,7 +140,8 @@ export const goodsReceiptDe: typeof goodsReceiptEn = {
   goodsReceiptNoteHint: 'Lieferschein: Foto oder PDF hier ablegen (freiwillig)',
   goodsReceiptNoteChoose: 'Lieferschein hinzufügen',
   goodsReceiptNoteTitle: 'Lieferschein zu {number}',
-  goodsReceiptNoteFiled: 'bei der Bestellung abgelegt',
+  goodsReceiptNoteWaits: 'wird beim Buchen bei der Bestellung abgelegt',
+  goodsReceiptNoteDrop: '{name} entfernen',
   goodsReceiptNoteFailed:
     'Die Ware ist gebucht, aber {name} wurde nicht abgelegt. Füg die Datei auf dieser Seite noch einmal hinzu.',
   goodsReceiptsSearch: 'Lieferant, Artikel oder Bestellnummer',

@@ -716,7 +716,7 @@ export class ApiAccessNew {
   protected readonly listRoute = apiAccessRoute;
   protected readonly crumbs: readonly Crumb[] = [
     administration,
-    { label: 'apiAccesses', route: apiAccessRoute },
+    { label: 'outsideAccess', route: apiAccessRoute },
   ];
   protected readonly context = accessContext();
   protected readonly roles = signal<AccessRole[]>([]);

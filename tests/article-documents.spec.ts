@@ -339,7 +339,7 @@ test('fixture: a reader follows an empty page cursor; unsafe or corrupt download
     automationScope.organization_id,
   );
   await expect(
-    page.getByText('Select the company and organization from the link', {
+    page.getByText('This link belongs to another company', {
       exact: false,
     }),
   ).toBeVisible();

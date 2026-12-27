@@ -557,7 +557,7 @@ test('fixture: an API access shows its secret once and can get a new one', async
     '/administration/api-access',
   );
   await expect(
-    page.getByRole('heading', { name: 'API access', level: 1 }),
+    page.getByRole('heading', { name: 'API & AI programs', level: 1 }),
   ).toBeVisible();
   const list = page.getByRole('region', { name: 'API accesses' });
   await expect(list).toContainText('Drawing bridge');

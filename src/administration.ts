@@ -126,12 +126,13 @@ export class AdministrationRolesPage {
     ActionIcon,
     AdministrationApiAccess,
     HlmButton,
+    McpSettingCard,
     PageHeading,
     RouterLink,
   ],
   template: `
     <nabs-page-heading
-      [title]="t()('apiAccesses')"
+      [title]="t()('outsideAccess')"
       [description]="t()('apiAccessesIntro')"
       [crumbs]="crumbs"
     >
@@ -142,6 +143,7 @@ export class AdministrationRolesPage {
         </a>
       }
     </nabs-page-heading>
+    <nabs-mcp-setting class="block empty:hidden" />
     <nabs-administration-api-access />
   `,
   styles: `
@@ -160,12 +162,7 @@ export class AdministrationApiAccessPage {
 
 // Companies: the selected company's settings first, then the directory.
 @Component({
-  imports: [
-    AdministrationOrganizations,
-    CompanyFunctionsCard,
-    McpSettingCard,
-    PageHeading,
-  ],
+  imports: [AdministrationOrganizations, CompanyFunctionsCard, PageHeading],
   template: `
     <nabs-page-heading
       [title]="t()('adminOrganizations')"
@@ -173,7 +170,6 @@ export class AdministrationApiAccessPage {
       [crumbs]="crumbs"
     />
     <nabs-company-functions class="block empty:hidden" />
-    <nabs-mcp-setting class="block empty:hidden" />
     <nabs-administration-organizations />
   `,
   styles: `

@@ -481,16 +481,25 @@ import { AbsenceEntry } from './workspace-tasks';
           [expanded]="opened().has(module.id)"
           (expandedChange)="toggle(module.id, $event)"
         >
-          <a
-            hlmSidebarMenuButton
-            [routerLink]="module.route"
-            [isActive]="here !== null"
-            [class.font-semibold]="active"
-            [attr.aria-current]="here"
-          >
-            <ng-container *ngComponentOutlet="module.icon" />
-            <span>{{ name }}</span>
-          </a>
+          <!-- Where the person already is, the name folds like the arrow. -->
+          @if (active) {
+            <button
+              hlmSidebarMenuButton
+              hlmCollapsibleTrigger
+              type="button"
+              class="font-semibold"
+              [isActive]="here !== null"
+              [attr.aria-current]="here"
+            >
+              <ng-container *ngComponentOutlet="module.icon" />
+              <span>{{ name }}</span>
+            </button>
+          } @else {
+            <a hlmSidebarMenuButton [routerLink]="module.route">
+              <ng-container *ngComponentOutlet="module.icon" />
+              <span>{{ name }}</span>
+            </a>
+          }
           <button
             hlmSidebarMenuAction
             hlmCollapsibleTrigger
@@ -588,10 +597,15 @@ export class ShellSidebar {
   );
   /** The rail module whose menu is open; its tooltip gives way. */
   protected readonly flyout = signal<string | null>(null);
-  /** Expanded modules: the active one, plus those opened by hand. */
-  protected readonly opened = linkedSignal(
-    () => new Set([this.current()?.id ?? '']),
-  );
+  /** Expanded modules: the active one and every one opened before, until folded. */
+  protected readonly opened = linkedSignal<
+    string | undefined,
+    ReadonlySet<string>
+  >({
+    source: () => this.current()?.id,
+    computation: (id, before) =>
+      new Set([...(before?.value ?? []), ...(id ? [id] : [])]),
+  });
 
   protected readonly absenceEntry = viewChild(AbsenceEntry);
   protected readonly accountName = computed(() =>

@@ -879,9 +879,7 @@ test('fixture: empty, unavailable and denied list states; scope change cancels a
     }, scopedDetail);
     await read;
     await chooseScope(page, { index: 1 });
-    await expect(status).toHaveText(
-      /Select the company and organization from the link/,
-    );
+    await expect(status).toHaveText(/This link belongs to another company/);
     await aborted;
     await expect(page.getByRole('heading', { name: last.name })).toHaveCount(0);
     expect(detailReads).toBe(1);
@@ -893,7 +891,7 @@ test('fixture: empty, unavailable and denied list states; scope change cancels a
       scopedDetail.replace(organization, foreignOrganization),
     );
     await expect(status).toHaveText(
-      /does not identify a company and organization where you have permission/,
+      /belongs to a company where you may not open this/,
     );
     expect(detailReads).toBe(1);
     for (const target of [
@@ -909,7 +907,7 @@ test('fixture: empty, unavailable and denied list states; scope change cancels a
         page.getByRole('heading', { name: 'Business partners', exact: true }),
       ).toBeVisible();
       await expect(status).toHaveText(
-        /does not identify a company and organization where you have permission/,
+        /belongs to a company where you may not open this/,
       );
       expect(listReads).toBe(3);
     }

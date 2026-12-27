@@ -337,9 +337,7 @@ test('a reader cannot compose through a direct URL or an exact successor in anot
     `${classes}/${pole}/revisions/1/new?tenant=${tenant}&organization=${otherOrganization}`,
     false,
   );
-  await expect(
-    page.getByText(/where you have permission to open this record/),
-  ).toBeVisible();
+  await expect(page.getByText(/where you may not open this/)).toBeVisible();
   expect(ownerRequests).toEqual([]);
 });
 

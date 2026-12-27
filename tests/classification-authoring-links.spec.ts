@@ -55,7 +55,7 @@ const editors = [
 async function signInFromEditor(page: Page, target: string) {
   await openPersonalSettings(page);
   const access = page.getByRole('menuitem', {
-    name: /^(Workspace access|Arbeitsbereich-Zugang)$/,
+    name: /^(Workspace access|Anmeldung)$/,
   });
   await expect(access).toHaveAttribute(
     'href',
@@ -134,9 +134,7 @@ for (const editor of editors) {
       /Sign in to (create an attribute|see article classes)/,
     );
     await signInFromEditor(page, target);
-    await expect(main).toContainText(
-      'Select the company and organization from the link',
-    );
+    await expect(main).toContainText('This link belongs to another company');
     expect(await chosenScope(page)).toBe(0);
     await expect(name).toHaveCount(0);
     expect(calls).toEqual([]);
@@ -227,11 +225,11 @@ test('fixture: authoring links reject malformed or foreign selections even with 
       [`${path};mode=preview?${scope}`, 'This link is not valid.'],
       [
         `${path}?${scope.replace(organization, reader)}`,
-        'where you have permission to open this record',
+        'where you may not open this',
       ],
       [
         `${path}?${scope.replace(tenant, reader)}`,
-        'where you have permission to open this record',
+        'where you may not open this',
       ],
     ]) {
       await page.evaluate((target) => {

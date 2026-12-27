@@ -265,6 +265,10 @@ test('fixture: open items show totals and aging, filter by bucket and partner, a
   await expect(summary.getByRole('button', { name: /^Overdue/ })).toContainText(
     'EUR 1,200.00',
   );
+  // Due today is its own figure, neither overdue nor due later.
+  await expect(
+    summary.getByRole('button', { name: /^Due today/ }),
+  ).toContainText('1 invoice');
   // No export permission: no way to the export.
   await expect(
     main.getByRole('link', { name: 'Export for the tax advisor' }),

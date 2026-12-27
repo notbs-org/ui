@@ -380,7 +380,7 @@ const en = {
   salesSavedOrders: 'Saved orders',
   salesOpenOrder: 'Open saved order',
   salesOpenConfirmedOrder: 'Open confirmed order',
-  salesOrderDetail: 'Saved customer order',
+  salesOrderDetail: 'Customer order',
   salesNavigation: 'Sales order navigation',
   salesOrderDetailIntro:
     'Read the saved customer, line and price from Sales. Opening this link does not change the order.',
@@ -407,7 +407,7 @@ const en = {
     'More customers match. Narrow the name or code if needed.',
   salesNoCustomers: 'No matching customers.',
   salesCustomerDenied: 'Customer lookup is denied in this organization.',
-  salesWriteDenied: 'Sales denied this action in the selected organization.',
+  salesWriteDenied: 'You have no permission for this in this company.',
   salesWorkspaceGoal: 'Find sales orders',
   salesUnitPrice: 'Price per unit',
   /** After a price or a price label, in a company whose prices include VAT. */
@@ -560,9 +560,9 @@ const en = {
   scope: 'No company selected',
   returnToRequestedView: 'Return to the requested view',
   recordScopeSelect:
-    'Select the company and organization from the link in the Workspace header to open this record.',
+    'This link belongs to another company. Select it above to open it.',
   recordScopeDenied:
-    'This link does not identify a company and organization where you have permission to open this record.',
+    'This link belongs to a company where you may not open this.',
   shellSettings: 'Personal settings',
   accountAccess: 'Your access here',
   termExplain: 'Explain term',
@@ -1350,7 +1350,7 @@ const de: typeof en = {
   salesSavedOrders: 'Gespeicherte Aufträge',
   salesOpenOrder: 'Gespeicherten Auftrag öffnen',
   salesOpenConfirmedOrder: 'Bestätigten Auftrag öffnen',
-  salesOrderDetail: 'Gespeicherter Kundenauftrag',
+  salesOrderDetail: 'Kundenauftrag',
   salesNavigation: 'Navigation zum Kundenauftrag',
   salesOrderDetailIntro:
     'Lies Kundendaten, Position und Preis wie vom Vertrieb gespeichert. Das Öffnen dieses Links ändert den Auftrag nicht.',
@@ -1377,8 +1377,7 @@ const de: typeof en = {
   salesNoCustomers: 'Keine passenden Kunden.',
   salesCustomerDenied:
     'Die Kundensuche ist in dieser Organisation nicht erlaubt.',
-  salesWriteDenied:
-    'Der Vertriebsdienst hat diese Aktion in der ausgewählten Organisation abgelehnt.',
+  salesWriteDenied: 'Dafür fehlt dir in dieser Firma das Recht.',
   salesWorkspaceGoal: 'Kundenaufträge finden',
   salesUnitPrice: 'Preis pro Einheit',
   inclVat: 'inkl. USt.',
@@ -1518,7 +1517,7 @@ const de: typeof en = {
   signIn: 'Mit Keycloak anmelden',
   signOut: 'Abmelden',
   signInFailed: 'Anmeldung fehlgeschlagen. Starte erneut auf der Zugangsseite.',
-  workspaceAccess: 'Arbeitsbereich-Zugang',
+  workspaceAccess: 'Anmeldung',
   workspaceSignInHint:
     'Verwende das Konto deiner Organisation. Prüfe nach der Anmeldung Firma und Bereich. Melde dich vor einem Kontowechsel ab.',
   signInUnavailable:
@@ -1538,9 +1537,9 @@ const de: typeof en = {
   scope: 'Kein Mandant ausgewählt',
   returnToRequestedView: 'Zur angeforderten Ansicht zurückkehren',
   recordScopeSelect:
-    'Wähle das Unternehmen und die Organisation aus dem Link in der Kopfzeile aus, um den Datensatz zu öffnen.',
+    'Dieser Link gehört zu einer anderen Firma. Wähle sie oben aus, um ihn zu öffnen.',
   recordScopeDenied:
-    'Der Link verweist nicht auf ein Unternehmen und eine Organisation, in denen du diesen Datensatz öffnen darfst.',
+    'Dieser Link gehört zu einer Firma, in der du das nicht öffnen darfst.',
   shellSettings: 'Persönliche Einstellungen',
   accountAccess: 'Dein Zugriff hier',
   termExplain: 'Begriff erklären',
@@ -1997,7 +1996,7 @@ const de: typeof en = {
     'Eine Revision kennzeichnet eine Version eines Datensatzes oder einer Konfiguration.',
   revisionExample:
     'Beispiel: Revision 2 kennzeichnet Version 2 desselben Datensatzes.',
-  access: 'Arbeitsbereich-Zugang',
+  access: 'Anmeldung',
   token: 'Demo-Token',
   hint: 'Verwende das kurzlebige Token aus der lokalen Identitäts-Testumgebung. Der Zugang bleibt bis zum Neuladen im Arbeitsspeicher.',
   useCredential: 'Für diese Sitzung verwenden',

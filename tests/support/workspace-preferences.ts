@@ -225,7 +225,7 @@ export async function openWorkspaceAccess(
   await holdWorkspaceAccess(page);
   const settings = personalSettings(page);
   const access = page.getByRole('menuitem', {
-    name: /^(Workspace access|Arbeitsbereich-Zugang)$/,
+    name: /^(Workspace access|Anmeldung)$/,
   });
   await openSidebar(page, settings);
   if (keyboard) await settings.press('Enter');

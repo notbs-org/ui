@@ -626,7 +626,7 @@ test('fixture: scoped order reads reject invalid identity, distinguish failures 
       dispatchEvent(new PopStateEvent('popstate'));
     }, path);
     await expect(
-      main.getByRole('heading', { name: 'Saved customer order' }),
+      main.getByRole('heading', { name: 'Customer order' }),
     ).toBeVisible();
   }
   for (const invalid of [
@@ -638,17 +638,13 @@ test('fixture: scoped order reads reject invalid identity, distinguish failures 
     `${ordersPath}/${id}`,
   ]) {
     await navigate(invalid);
-    await expect(main).toContainText(
-      'where you have permission to open this record',
-    );
+    await expect(main).toContainText('where you may not open this');
   }
   expect(reads).toEqual([]);
 
   await chooseScope(page, '1');
   await navigate(target);
-  await expect(main).toContainText(
-    'Select the company and organization from the link',
-  );
+  await expect(main).toContainText('This link belongs to another company');
   expect(reads).toEqual([]);
   for (const [status, message] of [
     [403, 'You may not see sales orders in this company.'],
@@ -703,9 +699,7 @@ test('fixture: scoped order reads reject invalid identity, distinguish failures 
     await requested;
     await chooseScope(page, '1');
     await aborted;
-    await expect(main).toContainText(
-      'Select the company and organization from the link',
-    );
+    await expect(main).toContainText('This link belongs to another company');
     await expect(main).not.toContainText(orders[0].customer.name);
   } finally {
     release();

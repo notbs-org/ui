@@ -178,9 +178,7 @@ for (const viewport of [
     await chooseScope(page, { value: '1' });
     await expect(policyRegion).toHaveCount(0);
     await expect(preview).toHaveCount(0);
-    await expect(main).toContainText(
-      'Select the company and organization from the link',
-    );
+    await expect(main).toContainText('This link belongs to another company');
     expect(unexpected).toEqual([]);
   });
 }

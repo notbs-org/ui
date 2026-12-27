@@ -267,9 +267,7 @@ for (const viewport of [
     await expect(await openWorkspaceSearch(page)).toHaveValue('');
     await closeWorkspaceSearch(page);
     await expect(motorLink).toHaveCount(0);
-    await expect(main).toContainText(
-      'Select the company and organization from the link',
-    );
+    await expect(main).toContainText('This link belongs to another company');
     expect(calls).toHaveLength(readsBeforeSwitch);
     await chooseScope(page, { label: 'NovaMotion / Main Works' });
     await expect(motorLink).toBeVisible();
@@ -466,7 +464,7 @@ for (const viewport of [
     await chooseScope(page, { label: 'NovaMotion / Service West' });
     await expect(page).toHaveURL(href!);
     await expect(
-      main.getByText('Select the company and organization from the link', {
+      main.getByText('This link belongs to another company', {
         exact: false,
       }),
     ).toBeVisible();

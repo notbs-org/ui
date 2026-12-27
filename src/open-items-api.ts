@@ -210,11 +210,22 @@ export function listOpenItems(
 }
 
 // Aging by days past the due date. Items without a due date are not due.
-export const agingBuckets = ['current', 'days30', 'days60', 'older'] as const;
+export const agingBuckets = [
+  'current',
+  'today',
+  'days30',
+  'days60',
+  'older',
+] as const;
 export type AgingBucket = (typeof agingBuckets)[number];
-export const agingBucket = (days: number): AgingBucket =>
+export const agingBucket = (
+  { overdueDays: days, dueDate }: Pick<OpenItem, 'overdueDays' | 'dueDate'>,
+  asOf: string,
+): AgingBucket =>
   days <= 0
-    ? 'current'
+    ? dueDate === asOf
+      ? 'today'
+      : 'current'
     : days <= 30
       ? 'days30'
       : days <= 60
@@ -228,11 +239,9 @@ export type BucketSum = {
   sums: Amount[];
 };
 /** Count and open amount of the listed items per aging bucket. */
-export function aging(items: readonly OpenItem[]): BucketSum[] {
+export function aging(items: readonly OpenItem[], asOf: string): BucketSum[] {
   return agingBuckets.map((bucket) => {
-    const inBucket = items.filter(
-      (item) => agingBucket(item.overdueDays) === bucket,
-    );
+    const inBucket = items.filter((item) => agingBucket(item, asOf) === bucket);
     const sums = new Map<string, bigint>();
     for (const item of inBucket)
       sums.set(

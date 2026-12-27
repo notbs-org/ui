@@ -600,7 +600,7 @@ test('fixture: readers see historical schema and values; foreign tenant and orga
   for (const index of ['1', '2']) {
     await chooseScope(page, index);
     await expect(
-      page.getByText(/Select the company and organization/),
+      page.getByText(/This link belongs to another company/),
     ).toBeVisible();
     await expect(
       page.getByText('Historical screw', { exact: true }),

@@ -593,7 +593,7 @@ test('fixture: a bookmark waits for the linked scope and cancels pending definit
   await chooseScope(page, '1');
   await openReturnLink(page);
   await expect(
-    page.getByText(/Select the company and organization/),
+    page.getByText(/This link belongs to another company/),
   ).toBeVisible();
   expect(reads).toEqual([]);
   const requested = page.waitForRequest(
@@ -609,7 +609,7 @@ test('fixture: a bookmark waits for the linked scope and cancels pending definit
     await chooseScope(page, '1');
     await aborted;
     await expect(
-      page.getByText(/Select the company and organization/),
+      page.getByText(/This link belongs to another company/),
     ).toBeVisible();
   } finally {
     release();
@@ -622,9 +622,7 @@ test('fixture: a bookmark waits for the linked scope and cancels pending definit
   await connect(page);
   await openReturnLink(page);
   await expect(
-    page.getByText(
-      /does not identify a company and organization where you have permission/,
-    ),
+    page.getByText(/belongs to a company where you may not open this/),
   ).toBeVisible();
   expect(reads).toEqual([localizedClass, localizedSlot]);
 });
@@ -1261,7 +1259,7 @@ test('fixture: catalog bookmark requires both grants and cancels an in-flight co
     await chooseScope(page, '1');
     await aborted;
     await expect(
-      page.getByText(/Select the company and organization/),
+      page.getByText(/This link belongs to another company/),
     ).toBeVisible();
     await chooseScope(page, '0');
     const catalog = page.getByRole('region', {
@@ -1365,7 +1363,7 @@ test('fixture: exact membership is a single scoped filter, distinguishes denial 
     await chooseScope(page, '1');
     await aborted;
     await expect(
-      page.getByText(/Select the company and organization/),
+      page.getByText(/This link belongs to another company/),
     ).toBeVisible();
     await chooseScope(page, '0');
     await expect(attribute).toHaveValue('');

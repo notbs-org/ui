@@ -47,6 +47,7 @@ const sideLabels = {
 } as const satisfies Record<Direction, Message>;
 const bucketLabels = {
   current: 'agingCurrent',
+  today: 'agingToday',
   days30: 'agingDays30',
   days60: 'agingDays60',
   older: 'agingOlder',
@@ -223,7 +224,11 @@ const one = (params: { getAll(name: string): string[] }, name: string) => {
                 variant="outline"
                 type="button"
                 class="chip"
-                [class.alert]="entry.bucket !== 'current' && entry.count > 0"
+                [class.alert]="
+                  entry.bucket !== 'current' &&
+                  entry.bucket !== 'today' &&
+                  entry.count > 0
+                "
                 [attr.aria-pressed]="due() === entry.bucket"
                 (click)="show('due', entry.bucket)"
               >
@@ -407,7 +412,7 @@ export class OpenItems {
         (!due ||
           (due === 'overdue'
             ? item.overdueDays > 0
-            : agingBucket(item.overdueDays) === due)),
+            : agingBucket(item, this.list()?.asOf ?? '') === due)),
     );
   });
   protected readonly totalOpen = computed<Amount[]>(
@@ -434,7 +439,9 @@ export class OpenItems {
       this.list()?.totals.reduce((sum, total) => sum + total.overdueCount, 0) ??
       0,
   );
-  protected readonly buckets = computed(() => aging(this.items()));
+  protected readonly buckets = computed(() =>
+    aging(this.items(), this.list()?.asOf ?? ''),
+  );
   protected readonly partnerLabel = computed(() =>
     this.t()(
       this.side() === 'receivable' ? 'openItemsCustomer' : 'openItemsSupplier',

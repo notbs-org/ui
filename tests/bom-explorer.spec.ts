@@ -279,7 +279,9 @@ test('BOM navigation respects scope and shows incomplete usage separately from a
     window.dispatchEvent(new PopStateEvent('popstate'));
   }, `/manufacturing/boms/where-used/SCREW?${selection}`);
   await expect(
-    page.getByText(/This link does not identify a company and organization/),
+    page.getByText(
+      /This link belongs to a company where you may not open this/,
+    ),
   ).toBeVisible();
   expect(whereReads).toBe(2);
   expect(methods.every((method) => method === 'GET')).toBe(true);
