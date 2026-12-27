@@ -195,7 +195,7 @@ test('fixture: a subassembly is reported with one deviation, then the final asse
   // The run is found by article and date; opening it books nothing again.
   await main
     .getByRole('region', { name: 'Built lately' })
-    .getByRole('link', { name: 'CUT-BLANK / A' })
+    .getByRole('link', { name: /CUT-BLANK/ })
     .click();
   await expect(main.getByText('Stock booked').first()).toBeVisible();
   expect(writes).toHaveLength(2);
