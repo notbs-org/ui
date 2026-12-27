@@ -39,7 +39,7 @@ const blocked = {
       severity: 'blocked',
       key: 'sales-order.reason.missing-parts',
       params: { parts: '1' },
-      text: '1 parts are neither in stock nor ordered',
+      text: '1 articles are neither in stock nor ordered',
     },
     {
       severity: 'at_risk',
@@ -281,7 +281,9 @@ test('fixture: the order board shows the owner columns and opens the order file'
   await expect(main).toContainText(
     'Purchase order PO-00000007 arrives on Jan 10, 2027, after the delivery date Jan 5, 2027.',
   );
-  await expect(main).toContainText('1 part is neither in stock nor ordered.');
+  await expect(main).toContainText(
+    '1 article is neither in stock nor ordered.',
+  );
   await expect(
     main.getByRole('link', { name: 'PO-00000007' }).first(),
   ).toBeVisible();
@@ -415,13 +417,13 @@ test('texts: reasons and next steps read in whole sentences, singular and plural
   const missing = (parts: string) => ({
     key: 'sales-order.reason.missing-parts',
     params: { parts },
-    text: `${parts} parts are neither in stock nor ordered`,
+    text: `${parts} articles are neither in stock nor ordered`,
   });
   expect(recordTitle('de', missing('1'))).toBe(
-    '1 Teil ist weder am Lager noch bestellt.',
+    '1 Artikel ist weder am Lager noch bestellt.',
   );
   expect(recordTitle('de', missing('3'))).toBe(
-    '3 Teile sind weder am Lager noch bestellt.',
+    '3 Artikel sind weder am Lager noch bestellt.',
   );
   expect(
     recordTitle('de', {
@@ -431,11 +433,11 @@ test('texts: reasons and next steps read in whole sentences, singular and plural
     }),
   ).toBe('Der Liefertermin 05.01. ist überschritten.');
   expect(recordTitle('en', missing('1'))).toBe(
-    '1 part is neither in stock nor ordered.',
+    '1 article is neither in stock nor ordered.',
   );
   // A count that does not read falls back to the owner's text.
   expect(recordTitle('en', missing('some'))).toBe(
-    'some parts are neither in stock nor ordered',
+    'some articles are neither in stock nor ordered',
   );
   const part = (more: string) => ({
     key: 'sales-order.next.order-part',
@@ -562,7 +564,9 @@ test('fixture: the order file shows the next step, goods receipts and linked doc
   await visit(page, `/sales/orders/${orderId}/file`);
   const main = page.getByRole('main');
   const hint = main.locator('section.hint');
-  await expect(hint).toContainText('1 Teil ist weder am Lager noch bestellt.');
+  await expect(hint).toContainText(
+    '1 Artikel ist weder am Lager noch bestellt.',
+  );
   // Sales' next step replaces the fixed one and links to its record.
   await expect(hint).toContainText(
     'Bei Synthetic Parts Lieferung von PO-00000007 bis 05.01. statt 10.01. anfragen oder mit dem Kunden einen späteren Liefertermin vereinbaren.',

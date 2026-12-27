@@ -238,7 +238,7 @@ export function createOrderBoardScenario(
       severity: 'blocked',
       key: 'sales-order.reason.missing-parts',
       params: { parts: '1' },
-      text: '1 parts are neither in stock nor ordered',
+      text: '1 articles are neither in stock nor ordered',
     },
     {
       severity: 'at_risk',

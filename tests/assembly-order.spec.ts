@@ -164,7 +164,7 @@ for (const built of [false, true])
                 severity: 'blocked',
                 key: 'sales-order.reason.parts-missing',
                 params: { missing_parts: '1' },
-                text: '1 part is neither in stock nor ordered',
+                text: '1 article is neither in stock nor ordered',
               },
             ],
             next_step: {
@@ -629,7 +629,7 @@ test('fixture: the notice about missing parts goes once their purchase order is 
                   severity: 'blocked',
                   key: 'sales-order.reason.parts-missing',
                   params: { missing_parts: '1' },
-                  text: '1 part is neither in stock nor ordered',
+                  text: '1 article is neither in stock nor ordered',
                 },
               ]
             : [],

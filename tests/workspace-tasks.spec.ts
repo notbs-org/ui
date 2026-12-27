@@ -31,7 +31,7 @@ const blocked = {
   detail: {
     key: 'sales-order.reason.missing-parts',
     params: { parts: '1' },
-    text: '1 parts are neither in stock nor ordered',
+    text: '1 articles are neither in stock nor ordered',
   },
   due: '2020-01-05',
   severity: 'problem',
@@ -134,7 +134,7 @@ test('fixture: working alone, everything open is simply My tasks', async ({
   await expect(row).toContainText(
     'Order SO-00000012 for Synthetic Customer is blocked',
   );
-  await expect(row).toContainText('1 part is neither in stock nor ordered.');
+  await expect(row).toContainText('1 article is neither in stock nor ordered.');
   await expect(row).toContainText('(overdue)');
   // One place per item: My tasks leaves out what Heute shows.
   const main = page.getByRole('main');

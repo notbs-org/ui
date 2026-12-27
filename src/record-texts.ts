@@ -88,7 +88,7 @@ const en: Record<string, string> = {
   'sales-order.stage.payment': 'Payment',
   'sales-order.stage.done': 'Done',
   'sales-order.reason.missing-parts':
-    '{parts|# part is|# parts are} neither in stock nor ordered.',
+    '{parts|# article is|# articles are} neither in stock nor ordered.',
   'sales-order.reason.missing-parts#short': 'Parts missing',
   'sales-order.reason.missing-parts#next':
     'Order the missing parts from the order, or reserve stock.',
@@ -340,7 +340,7 @@ const de: Record<string, string> = {
   'sales-order.stage.payment': 'Zahlung',
   'sales-order.stage.done': 'Abgeschlossen',
   'sales-order.reason.missing-parts':
-    '{parts|# Teil ist|# Teile sind} weder am Lager noch bestellt.',
+    '{parts|# Artikel ist|# Artikel sind} weder am Lager noch bestellt.',
   'sales-order.reason.missing-parts#short': 'Teile fehlen',
   'sales-order.reason.missing-parts#next':
     'Fehlende Teile aus dem Auftrag bestellen oder Bestand reservieren.',
