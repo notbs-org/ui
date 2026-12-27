@@ -194,7 +194,7 @@ test('fixture: opens the record and changes only the signed-in actor’s notific
   // A reload in a signed-in tab would first try a silent provider sign-in.
   await forgetWorkspaceSignIn(page);
   await page.reload();
-  await openWorkspaceAccess(page);
+  await openWorkspaceAccess(page, { returning: true });
   await page.getByRole('button', { name: 'Sign in with Keycloak' }).click();
   await expect(page).toHaveURL(recordLink);
 });
