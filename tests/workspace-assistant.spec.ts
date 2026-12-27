@@ -1461,6 +1461,58 @@ test('fixture: a prepared quotation is saved only after Confirm and links the ne
   expect(calls).toEqual([`POST ${confirmation}`, `POST ${confirmation}`]);
 });
 
+test('fixture: several new articles are shown as one list to apply once', async ({
+  page,
+}) => {
+  const price = (amount: string) => ({
+    amount,
+    currency: 'EUR',
+    per: { value: '1', unit: 'EA' },
+  });
+  const summary = 'Create 2 articles with one confirmation.';
+  await intercept(page, (route) =>
+    route.fulfill({
+      json: proposalAnswer({
+        answer: summary,
+        proposal: {
+          ...quotationProposal(),
+          command: 'master_data_import',
+          summary,
+          permission: 'master-data.import.apply',
+          details: {
+            import: {
+              id: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a',
+              kind: 'articles',
+            },
+            counts: { new: 2, changed: 0, unchanged: 0, error: 0 },
+            articles: [
+              {
+                sku: 'HL-1',
+                name: 'Halter',
+                kind: 'bought_in_part',
+                purchase_price: price('7.5'),
+                supplier: 'L-1 (Beispiel GmbH)',
+              },
+              { sku: 'WI-2', name: 'Winkel', sales_price: price('12') },
+            ],
+          },
+        },
+      }),
+    }),
+  );
+  const { panel, prompt } = await open(page);
+  await ask(prompt, 'Can you create these two articles?');
+  const proposal = panel.getByRole('region', {
+    name: 'Prepared: new articles',
+  });
+  const rows = proposal.getByRole('listitem');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('HL-1');
+  await expect(rows.first()).toContainText('Purchase price: EUR 7.50');
+  await expect(rows.first()).toContainText('Supplier: L-1 (Beispiel GmbH)');
+  await expect(rows.last()).toContainText('Sales price: EUR 12.00');
+});
+
 test('fixture: a spreadsheet attached to the assistant is checked first and imported on Confirm', async ({
   page,
 }) => {

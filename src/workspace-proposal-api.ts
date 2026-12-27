@@ -66,6 +66,9 @@ export type ProposalFact =
   | 'received'
   | 'booking'
   | 'unitPrice'
+  | 'salesPrice'
+  | 'purchasePrice'
+  | 'supplier'
   | 'net'
   | 'number';
 // What a new article or partner takes over from its source (core#881), and
@@ -379,6 +382,9 @@ function line(value: unknown): ProposalLine | null {
   add('ready', quantity(value['ready']));
   add('open', quantity(value['open'] ?? value['outstanding']));
   add('unitPrice', amount(value['unit_price']));
+  add('salesPrice', amount(value['sales_price']));
+  add('purchasePrice', amount(value['purchase_price']));
+  add('supplier', text(value['supplier']));
   add('net', amount(value['net']));
   return facts.length ? facts : null;
 }
@@ -386,7 +392,7 @@ function line(value: unknown): ProposalLine | null {
 function lines(value: unknown): ProposalLine[] {
   if (!Array.isArray(value)) return [];
   return value
-    .slice(0, 64)
+    .slice(0, 100)
     .map(line)
     .filter((entry): entry is ProposalLine => entry !== null);
 }
@@ -725,7 +731,7 @@ export function decodeProposal(value: unknown): Proposal | null {
                     ? lines([details['article']])
                     : tagged
                       ? tagged.records
-                      : lines(details['lines']),
+                      : lines(details['articles'] ?? details['lines']),
           total: null,
           // The order date a delivery date proposal sets.
           expected:

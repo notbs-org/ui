@@ -67,6 +67,9 @@ const facts: Readonly<Record<ProposalFact, Message>> = {
   received: 'assistantFactReceived',
   booking: 'assistantFactBooking',
   unitPrice: 'assistantFactUnitPrice',
+  salesPrice: 'articleSalesPrice',
+  purchasePrice: 'articlePurchasePrice',
+  supplier: 'assistantDetailSupplier',
   net: 'assistantFactNet',
   number: 'assistantDetailCode',
 };
@@ -216,7 +219,15 @@ const outcomeLinks: Readonly<Record<string, Message>> = {
       [class.comparing]="item.comparisons.length > 0"
       [attr.aria-labelledby]="headingId"
     >
-      <h4 [id]="headingId">{{ t()(commandTitles[item.command]) }}</h4>
+      <h4 [id]="headingId">
+        {{
+          t()(
+            item.command === 'master_data_import' && item.groups.length
+              ? 'assistantProposalArticles'
+              : commandTitles[item.command]
+          )
+        }}
+      </h4>
       @if (process(); as bar) {
         <nabs-process-strip
           [label]="bar.label"
