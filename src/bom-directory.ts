@@ -29,7 +29,7 @@ import {
   type BomPage,
   type BomResult,
 } from './bom-explorer-api';
-import { validSku } from './bom-pin';
+import { pinName, validSku } from './bom-pin';
 import { FilterBar, type ActiveFilter } from './filter-bar';
 import { PageSearch } from './page-search';
 import { Term } from './master-data-glossary';
@@ -101,7 +101,7 @@ export class BomDirectory {
           label: t('bomRevision'),
           header: true,
           summary: 'reference',
-          value: (row) => row.identifier,
+          value: (row) => pinName(t, row),
           link: (row) => ({
             route: [this.base, row.sku, row.revision],
             queryParams: this.access.scopeQuery(),

@@ -20,7 +20,11 @@
     <section
       nabsListPanel
       headingId="bom-analysis-query"
-      [title]="part.sku + (part.revision ? '/' + part.revision : '')"
+      [title]="
+        part.revision
+          ? pinText({ sku: part.sku, revision: part.revision })
+          : part.sku
+      "
       aria-labelledby="bom-analysis-query"
     >
       <form class="filter-bar" (submit)="$event.preventDefault(); apply()">
@@ -94,7 +98,7 @@
                       'structure',
                     ]"
                     [queryParams]="access.scopeQuery()"
-                    >{{ part.sku }}/{{ candidate.revision }}</a
+                    >{{ part.sku }} {{ candidate.revision }}</a
                   >
                 </li>
               }
@@ -110,7 +114,7 @@
         [title]="
           t()('grossMaterials') +
           ' · ' +
-          structure.root.identifier +
+          pinText(structure.root) +
           ' × ' +
           structure.quantity
         "
@@ -130,7 +134,7 @@
               track assembly.sku + '/' + assembly.revision
             ) {
               <dt>
-                {{ assembly.sku }}/{{ assembly.revision }} · {{ assembly.name }}
+                {{ assembly.sku }} {{ assembly.revision }} · {{ assembly.name }}
               </dt>
               <dd>{{ assembly.quantity }} {{ assembly.unit | nabsUnit }}</dd>
             }
@@ -141,7 +145,7 @@
         <nabs-section [title]="t()('structure')">
           <nabs-bom-tree
             [nodes]="structure.tree"
-            [label]="t()('structure') + ' · ' + structure.root.identifier"
+            [label]="t()('structure') + ' · ' + pinText(structure.root)"
             [pieces]="structure.quantity"
             [inspectable]="true"
             (selected)="inspect($event)"
@@ -183,9 +187,8 @@
                     <a
                       [routerLink]="[base, node.sku, revision]"
                       [queryParams]="access.scopeQuery()"
-                      >{{ t()('bomRevision') }} · {{ node.sku }}/{{
-                        revision
-                      }}</a
+                      >{{ t()('bomRevision') }} ·
+                      {{ pinText({ sku: node.sku, revision }) }}</a
                     >
                   </li>
                 }
@@ -237,7 +240,7 @@
                     <a
                       [routerLink]="[base, row.parent.sku, row.parent.revision]"
                       [queryParams]="access.scopeQuery()"
-                      >{{ row.parent.identifier }} · {{ row.parent.name }}</a
+                      >{{ pinText(row.parent) }} · {{ row.parent.name }}</a
                     >
                     · {{ row.pieces }} {{ 'EA' | nabsUnit }}
                     {{ t()('bomPerParent') }}
@@ -245,9 +248,7 @@
                 }
                 @case ('paths') {
                   <li>
-                    <strong
-                      >{{ row.top.identifier }} · {{ row.top.name }}</strong
-                    >
+                    <strong>{{ pinText(row.top) }} · {{ row.top.name }}</strong>
                     ·
                     {{
                       t()(
@@ -264,7 +265,7 @@
                           <a
                             [routerLink]="[base, step.sku, step.revision]"
                             [queryParams]="access.scopeQuery()"
-                            >{{ step.identifier }} · {{ step.name }}</a
+                            >{{ pinText(step) }} · {{ step.name }}</a
                           >
                           · {{ step.pieces }} {{ 'EA' | nabsUnit }}
                           {{ t()('bomPerParent') }}
@@ -278,7 +279,7 @@
                     <a
                       [routerLink]="[base, row.top.sku, row.top.revision]"
                       [queryParams]="access.scopeQuery()"
-                      >{{ row.top.identifier }} · {{ row.top.name }}</a
+                      >{{ pinText(row.top) }} · {{ row.top.name }}</a
                     >
                     · {{ row.quantity }} {{ 'EA' | nabsUnit }}
                     {{ t()('bomPerRoot') }} · {{ t()('bomPathCount') }}:

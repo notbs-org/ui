@@ -17,7 +17,7 @@ import {
   type BomResult,
   type StructureIssue,
 } from './bom-explorer-api';
-import type { RevisionPin } from './bom-pin';
+import { draftRevision, validRevision } from './bom-pin';
 
 export function readBomArticle(owner: BomOwner, sku: string) {
   const filter = { kind: 'sku', value: sku } as const;
@@ -36,11 +36,8 @@ export function readBomArticle(owner: BomOwner, sku: string) {
   );
 }
 
-export function createDraft(
-  owner: BomOwner,
-  pin: RevisionPin,
-  basedOn?: string,
-) {
+export function createDraft(owner: BomOwner, sku: string, basedOn?: string) {
+  const pin = { sku, revision: draftRevision };
   return bomRequest(
     owner,
     bomsPath,
@@ -48,7 +45,7 @@ export function createDraft(
       const detail = decodeBomDetail(value, pin);
       return detail?.status === 'draft' ? detail : null;
     },
-    { method: 'POST', body: { ...pin, based_on: basedOn } },
+    { method: 'POST', body: { sku, based_on: basedOn } },
   );
 }
 
@@ -62,7 +59,7 @@ type VersionedChange =
       note: string | null;
     }
   | { kind: 'discard' }
-  | { kind: 'release' };
+  | { kind: 'release'; replaces_previous?: boolean };
 
 export function changeDraft(
   owner: BomOwner,
@@ -73,7 +70,14 @@ export function changeDraft(
   const expected_version = draft.version;
   const version = { expected_version };
   const decode = (value: unknown) => {
-    const updated = decodeBomDetail(value, draft);
+    const revision = object(value)?.['revision'];
+    // A release gives the draft its version.
+    const updated = decodeBomDetail(
+      value,
+      change.kind === 'release' && validRevision(revision)
+        ? { sku: draft.sku, revision }
+        : draft,
+    );
     return updated &&
       updated.version > draft.version &&
       updated.status === (change.kind === 'release' ? 'released' : 'draft')
@@ -133,7 +137,10 @@ export function changeDraft(
         owner,
         `${path}/release`,
         decode,
-        { method: 'POST', body: version },
+        {
+          method: 'POST',
+          body: { ...version, replaces_previous: change.replaces_previous },
+        },
         'bomReadMissing',
       );
   }

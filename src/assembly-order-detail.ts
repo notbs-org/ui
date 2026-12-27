@@ -342,7 +342,7 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
                 ><nabs-record-link kind="article" [ref]="row.sku">{{
                   row.sku
                 }}</nabs-record-link
-                >{{ row.revision ? ' / ' + row.revision : '' }}</span
+                >{{ row.revision ? ' ' + row.revision : '' }}</span
               >
             </ng-template>
           </nabs-record-list>
@@ -655,7 +655,7 @@ export class AssemblyOrderDetail {
           header: true,
           wrap: true,
           value: (row) =>
-            `${row.name} (${row.revision ? `${row.sku} / ${row.revision}` : row.sku})`,
+            `${row.name} (${row.revision ? `${row.sku} ${row.revision}` : row.sku})`,
           sort: (row) => row.sku,
         },
         figure('perUnit', 'assemblyPerUnit'),

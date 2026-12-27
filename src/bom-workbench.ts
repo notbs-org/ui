@@ -84,6 +84,7 @@ import {
 } from './bom-workbench-api';
 import { BuildReadiness, materialNeedsReader } from './material-needs';
 import type { NetStatus } from './material-needs-api';
+import { pinName, versionName, type RevisionPin } from './bom-pin';
 import type { Message } from './messages';
 import { PageSearch, type PageSearchContext } from './page-search';
 import { offerExport } from './table-export';
@@ -206,6 +207,9 @@ export class BomWorkbench {
   protected readonly reference = linkedSignal(() => this.detail().reference);
 
   protected readonly t = inject(Preferences).t;
+  protected readonly pinText = (pin: RevisionPin) => pinName(this.t(), pin);
+  protected readonly versionText = (revision: string) =>
+    versionName(this.t(), revision);
   protected readonly format = inject(Values).format;
   protected readonly api = inject(ArticleApi);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -567,7 +571,7 @@ export class BomWorkbench {
     this.explanation.set({ state: 'busy' });
     const question = this.t()('bwExplainQuestion').replace(
       '{identifier}',
-      detail.identifier,
+      this.pinText(detail),
     );
     const owner = this.connect()(new AbortController().signal);
     void askWorkspaceAssistant(
@@ -840,7 +844,7 @@ export class BomWorkbench {
   protected comparedWith(check: Plausibility) {
     return this.t()('bwComparedWith').replace(
       '{reference}',
-      check.reference?.identifier ?? '',
+      check.reference ? this.pinText(check.reference) : '',
     );
   }
 

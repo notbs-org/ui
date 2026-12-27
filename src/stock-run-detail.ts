@@ -73,7 +73,7 @@ interface Used {
       [title]="bom()?.name ?? completion()?.sku ?? t()('stockRun')"
       [subtitle]="
         completion()
-          ? completion()?.sku + ' / ' + completion()?.revision
+          ? completion()?.sku + ' ' + completion()?.revision
           : undefined
       "
       [crumbs]="crumbs()"
@@ -132,7 +132,7 @@ interface Used {
                       ><nabs-record-link kind="article" [ref]="part.sku">{{
                         part.sku
                       }}</nabs-record-link
-                      >{{ part.revision ? ' / ' + part.revision : '' }}</bdi
+                      >{{ part.revision ? ' ' + part.revision : '' }}</bdi
                     >: {{ lacks(part) }}
                   </li>
                 }
@@ -194,7 +194,7 @@ interface Used {
                   <a
                     [routerLink]="[bomRoute, run.sku, run.revision]"
                     [queryParams]="scope()"
-                    >{{ run.sku }}/{{ run.revision }}</a
+                    >{{ run.sku }} {{ run.revision }}</a
                   >
                 </dd>
               }
@@ -401,7 +401,7 @@ export class StockRunDetail {
         wrap: true,
         summary: 'title',
         value: (row) =>
-          `${row.name} · ${row.sku}${row.revision ? ` / ${row.revision}` : ''}`,
+          `${row.name} · ${row.sku}${row.revision ? ` ${row.revision}` : ''}`,
         link: (row) => articleLink(this.api.grant(), row.sku),
       },
       ...(this.bom()

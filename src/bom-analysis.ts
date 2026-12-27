@@ -29,7 +29,7 @@ import { bomExplorerAccess } from './bom-explorer-access';
 import { bomExplorerRoute } from './bom-explorer-api';
 import { BomTree, type BomNodeSelection } from './bom-tree';
 import { BomProcess } from './bom-process';
-import { validRevision, validSku } from './bom-pin';
+import { pinName, validRevision, validSku, type RevisionPin } from './bom-pin';
 import { offerExport } from './table-export';
 import { Preferences } from './preferences';
 import { recordLinkScope } from './record-links';
@@ -103,6 +103,7 @@ type AnalysisResult =
 export class BomAnalysis {
   private readonly route = inject(ActivatedRoute);
   protected readonly t = inject(Preferences).t;
+  protected readonly pinText = (pin: RevisionPin) => pinName(this.t(), pin);
   protected readonly base = bomExplorerRoute;
   protected readonly usageMode =
     this.route.snapshot.data['analysis'] === 'usage';
@@ -132,7 +133,7 @@ export class BomAnalysis {
       ...(part?.revision
         ? [
             {
-              text: `${part.sku}/${part.revision}`,
+              text: this.pinText({ sku: part.sku, revision: part.revision }),
               route: [this.base, part.sku, part.revision],
               queryParams,
             },

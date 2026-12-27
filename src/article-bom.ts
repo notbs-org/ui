@@ -36,7 +36,7 @@ import { bomExplorerRoute } from './bom-explorer-api';
 import { bomTrail, bomTrailState, type BomStep } from './bom-trail';
 import { BomTree, type BomTreeLink } from './bom-tree';
 import { BuildReadiness, materialNeedsReader } from './material-needs';
-import { buildPieces } from './bom-pin';
+import { buildPieces, versionName } from './bom-pin';
 import type { Message } from './messages';
 import { offerExport } from './table-export';
 import { Preferences } from './preferences';
@@ -188,11 +188,14 @@ const maxWays = 4;
                 </hlm-native-select>
               </span>
             } @else {
-              <span>{{
-                t()(
-                  draft() ? 'articleBomDraftOf' : 'articleBomRevision'
-                ).replace('{revision}', shown.value.root.revision)
-              }}</span>
+              @if (!draft()) {
+                <span>{{
+                  t()('articleBomRevision').replace(
+                    '{revision}',
+                    shown.value.root.revision
+                  )
+                }}</span>
+              }
             }
             @if (draft()) {
               <span class="flex flex-wrap items-center gap-2">
@@ -444,8 +447,8 @@ export class ArticleBom {
   protected choiceLabel({ revision, status, effective }: ArticleRevision) {
     const t = this.t();
     return [
-      revision,
-      t(status === 'draft' ? 'bomDraftStatus' : 'bomReleasedStatus'),
+      versionName(t, revision),
+      ...(status === 'draft' ? [] : [t('bomReleasedStatus')]),
       ...(effective ? [] : [t('articleBomNotEffective')]),
     ].join(' · ');
   }

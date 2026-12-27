@@ -1,5 +1,5 @@
 @let item = detail();
-<section class="bench" [attr.aria-label]="item.identifier">
+<section class="bench" [attr.aria-label]="pinText(item)">
   <!-- Revision strip: every revision of the article with its state at a glance. -->
   <div class="topline">
     <nav class="revisions" [attr.aria-label]="t()('bwRevisions')">
@@ -23,7 +23,7 @@
           <nabs-status-label
             [tone]="revision.status === 'released' ? 'success' : 'neutral'"
             [icon]="revision.status === 'released' ? 'done' : 'draft'"
-            >{{ revision.revision }}</nabs-status-label
+            >{{ versionText(revision.revision) }}</nabs-status-label
           >
           @if (marked(revision)) {
             <svg lucideStar class="star" aria-hidden="true"></svg>
@@ -335,7 +335,7 @@
               hlmTable
               role="treegrid"
               class="tree"
-              [attr.aria-label]="item.identifier"
+              [attr.aria-label]="pinText(item)"
               (keydown)="key($event)"
             >
               <thead hlmTHead>
@@ -462,7 +462,7 @@
                           >
                           @if (node.revision) {
                             <span hlmBadge variant="outline" class="rev">{{
-                              node.revision
+                              versionText(node.revision)
                             }}</span>
                           }
                           <span class="title">{{ node.name }}</span>
@@ -652,7 +652,7 @@
                             <a
                               [routerLink]="[base, parent.sku, parent.revision]"
                               [queryParams]="scope()"
-                              >{{ parent.identifier }}</a
+                              >{{ pinText(parent) }}</a
                             >
                             <span class="muted">{{ parent.name }}</span>
                             <span class="qty tabular-nums"
@@ -701,7 +701,7 @@
                   [value]="other.revision"
                   [selected]="other.revision === against()"
                 >
-                  {{ other.identifier }} ·
+                  {{ pinText(other) }} ·
                   {{
                     t()(
                       other.status === 'released'
@@ -744,7 +744,7 @@
                 <dd>{{ money(diff.before) || '–' }}</dd>
               </div>
               <div class="figure">
-                <dt>{{ t()('bwAfter') }} · {{ item.identifier }}</dt>
+                <dt>{{ t()('bwAfter') }} · {{ pinText(item) }}</dt>
                 <dd>{{ money(diff.after) || '–' }}</dd>
               </div>
               <div

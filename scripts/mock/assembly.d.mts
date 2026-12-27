@@ -11,7 +11,7 @@ export function assemblyPermission(
 export function createAssemblyScenario(
   actor: string,
   actorName?: string,
-  options?: { late?: boolean; assembly?: boolean; revisions?: string[] },
+  options?: { late?: boolean; assembly?: boolean },
 ): {
   entry: {
     order_number: string;

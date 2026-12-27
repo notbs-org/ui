@@ -32,7 +32,7 @@ export const assemblyEn = {
   assemblyRetry: 'Read again',
   assemblyMissing: 'There is no such assembly order in this company.',
   searchPlaceholderAssembly: 'Search assembly orders, e.g. AO-00000001',
-  assemblyBomRevision: 'BOM revision',
+  assemblyBomRevision: 'Version',
   assemblyQuantity: 'Pieces',
   assemblyDone: 'Finished',
   assemblyOrderOpen: 'Open assembly order',
@@ -87,10 +87,6 @@ export const assemblyEn = {
   assemblyCreateHelp:
     'Assemble {article} for order {order}. Inventory reserves the components; what is missing shows under "What is missing".',
   assemblyCreateQuantity: 'Pieces to assemble',
-  assemblyCreateRevision: 'Bill of materials',
-  assemblyRevisionNewest: 'Revision {revision} (newest)',
-  assemblyRevisionHelp:
-    'Several revisions are released. The newest is chosen; change it if the customer ordered another.',
   assemblyOff:
     'Own assembly is switched off for this company. An administrator switches it on under Administration → Companies.',
   assemblyCreated: 'Assembly order {number} created.',
@@ -141,7 +137,7 @@ export const assemblyDe: Record<keyof typeof assemblyEn, string> = {
   assemblyRetry: 'Erneut lesen',
   assemblyMissing: 'Diesen Montageauftrag gibt es in dieser Firma nicht.',
   searchPlaceholderAssembly: 'Montageaufträge suchen, z. B. AO-00000001',
-  assemblyBomRevision: 'Stücklisten-Revision',
+  assemblyBomRevision: 'Version',
   assemblyQuantity: 'Stück',
   assemblyDone: 'Fertig',
   assemblyOrderOpen: 'Montageauftrag öffnen',
@@ -197,10 +193,6 @@ export const assemblyDe: Record<keyof typeof assemblyEn, string> = {
   assemblyCreateHelp:
     '{article} für Auftrag {order} montieren. Das Lager reserviert die Komponenten; was fehlt, steht unter „Was fehlt“.',
   assemblyCreateQuantity: 'Zu montierende Stück',
-  assemblyCreateRevision: 'Stückliste',
-  assemblyRevisionNewest: 'Revision {revision} (neueste)',
-  assemblyRevisionHelp:
-    'Mehrere Revisionen sind freigegeben. Die neueste ist gewählt; ändere sie, wenn der Kunde eine andere bestellt hat.',
   assemblyOff:
     'Eigene Montage ist für diese Firma ausgeschaltet. Eine Administratorin oder ein Administrator schaltet sie unter Administration → Firmen ein.',
   assemblyCreated: 'Montageauftrag {number} angelegt.',

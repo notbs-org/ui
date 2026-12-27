@@ -1,7 +1,7 @@
 <section hlmCard>
   <div hlmCardHeader>
     <h2 hlmCardTitle>
-      {{ t()('bomDraftStatus') + ' · ' + draft().identifier }}
+      {{ t()('bomDraftStatus') + ' · ' + draft().sku }}
     </h2>
   </div>
   <div hlmCardContent class="stack">
@@ -52,7 +52,7 @@
                   pin
                     ? t()('bomOpenRevision').replace(
                         '{pin}',
-                        issue.sku + '/' + pin
+                        issue.sku + ' ' + versionText(pin)
                       )
                     : t()('bomOpenSubassembly').replace('{sku}', issue.sku)
                 }}</a
@@ -134,7 +134,7 @@
           (click)="decide({ kind: 'release' })"
         >
           <nabs-action-icon action="review" />
-          {{ t()('bomRelease') }}
+          {{ t()('bomRelease') }}…
         </button>
       }
       <button
@@ -149,11 +149,38 @@
       </button>
     </div>
     @if (review(); as decision) {
-      <div class="card">
-        <p>
-          {{ draft().identifier }} · {{ t()('bomVersion') }}
-          {{ draft().version }}
-        </p>
+      <div class="card grid gap-3">
+        @if (decision.kind === 'release' && asks()) {
+          <fieldset class="m-0 grid gap-2 border-0 p-0">
+            <legend class="mb-2 font-medium">
+              {{ t()('bomReleaseQuestion') }}
+            </legend>
+            <hlm-radio-group class="grid gap-2" [formControl]="answer">
+              <label hlmLabel class="flex items-start gap-2 leading-normal">
+                <hlm-radio value="yes" class="mt-0.5">
+                  <hlm-radio-indicator indicator />
+                </hlm-radio>
+                <span>
+                  {{ t()('bomReleaseYes') }}
+                  <span class="block font-normal text-muted-foreground">{{
+                    t()('bomReleaseYesResult')
+                  }}</span>
+                </span>
+              </label>
+              <label hlmLabel class="flex items-start gap-2 leading-normal">
+                <hlm-radio value="no" class="mt-0.5">
+                  <hlm-radio-indicator indicator />
+                </hlm-radio>
+                <span>
+                  {{ t()('bomReleaseNo') }}
+                  <span class="block font-normal text-muted-foreground">{{
+                    t()('bomReleaseNoResult')
+                  }}</span>
+                </span>
+              </label>
+            </hlm-radio-group>
+          </fieldset>
+        }
         <p>
           {{
             t()(
@@ -168,7 +195,11 @@
             hlmBtn
             type="button"
             (click)="change(decision)"
-            [disabled]="busy() || needsRead()"
+            [disabled]="
+              busy() ||
+              needsRead() ||
+              (decision.kind === 'release' && asks() && !answer.value)
+            "
           >
             <nabs-action-icon action="confirm" />
             {{ t()(decision.kind === 'release' ? 'bomRelease' : 'bomDiscard') }}
@@ -261,23 +292,29 @@
             required
           />
         </div>
-        <div class="field">
-          <label hlmLabel for="draft-line-revision">{{
-            t()('bomComponentRevision')
-          }}</label>
-          <input
-            hlmInput
-            id="draft-line-revision"
-            [formControl]="revision"
-            maxlength="32"
-          />
-        </div>
+        @if (versions()?.length) {
+          <div class="field">
+            <label hlmLabel for="draft-line-revision">{{
+              t()('bomComponentRevision')
+            }}</label>
+            <hlm-native-select
+              selectId="draft-line-revision"
+              [formControl]="revision"
+            >
+              @for (choice of versions(); track choice.revision) {
+                <option hlmNativeSelectOption [value]="choice.revision">
+                  {{ versionText(choice.revision) }}
+                </option>
+              }
+            </hlm-native-select>
+          </div>
+        }
       </div>
       <div class="actions items-center">
         <button
           hlmBtn
           type="submit"
-          [disabled]="!component() || busy() || needsRead()"
+          [disabled]="!component() || !versions() || busy() || needsRead()"
         >
           <nabs-action-icon [action]="known() ? 'save' : 'create'" />
           {{ t()(known() ? 'bomSaveLine' : 'bomAddLine') }}

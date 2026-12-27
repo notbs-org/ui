@@ -383,9 +383,6 @@ export function createAssemblyOrder(
     salesOrderId: string;
     lineId: string;
     quantity: number;
-    /** The BOM revision the person chose; none lets Manufacturing take the
-     * line's revision or the one effective today. */
-    bomRevision?: string;
   },
   headers: Headers,
   signal: AbortSignal,
@@ -397,7 +394,6 @@ export function createAssemblyOrder(
       sales_order_id: command.salesOrderId,
       line_id: command.lineId,
       quantity: ea(command.quantity),
-      ...(command.bomRevision ? { bom_revision: command.bomRevision } : {}),
     },
     { headers, signal },
     decodeAssemblyOrder,
@@ -471,7 +467,7 @@ export async function completeAssemblyOrder(
 }
 
 /** Which of up to 50 SKUs have a released BOM, so their lines are
- * assembled, not bought, with the released revisions effective today,
+ * assembled, not bought, with the released versions effective today,
  * newest first (manufacturing 1.11). Needs only the assembly read. */
 export function assemblableArticles(
   skus: readonly string[],

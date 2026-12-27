@@ -3,6 +3,7 @@ import { HlmCollapsibleImports } from '@spartan-ng/helm/collapsible';
 import { Component, computed, inject, input } from '@angular/core';
 import type { BomImportReport, BomOrigin } from './bom-explorer-api';
 import type { Message } from './messages';
+import { pinName } from './bom-pin';
 import { Preferences } from './preferences';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { StatusLabel } from './ui';
@@ -153,7 +154,7 @@ const fieldText: Readonly<Record<string, Message>> = {
                   ) {
                     <tr hlmTr>
                       <td hlmTd class="font-mono">
-                        <bdi>{{ revision.identifier }}</bdi>
+                        <bdi>{{ bomText(revision.identifier) }}</bdi>
                       </td>
                       <td hlmTd>{{ outcome(revision.outcome) }}</td>
                     </tr>
@@ -208,6 +209,11 @@ const fieldText: Readonly<Record<string, Message>> = {
 export class BomImportOrigin {
   private readonly preferences = inject(Preferences);
   readonly t = this.preferences.t;
+  /** "NM-PACKER v1.0" from "NM-PACKER/v1.0". */
+  protected bomText(identifier: string) {
+    const [sku, revision = ''] = identifier.split('/');
+    return pinName(this.t(), { sku, revision });
+  }
   readonly origin = input.required<BomOrigin>();
 
   readonly checkText = computed(() => {

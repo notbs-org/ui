@@ -90,7 +90,7 @@ const pieces = (value = '') =>
       <a
         [routerLink]="[bomRoute, pin().sku, pin().revision]"
         [queryParams]="scope()"
-        >{{ t()('bomRevision') }} · {{ pin().sku }}/{{ pin().revision }}</a
+        >{{ t()('bomRevision') }} · {{ pin().sku }} {{ pin().revision }}</a
       >
     </nabs-page-heading>
     @if (bom(); as item) {
@@ -178,7 +178,7 @@ const pieces = (value = '') =>
                         ><nabs-record-link kind="article" [ref]="line.sku">{{
                           line.sku
                         }}</nabs-record-link
-                        >{{ line.revision ? ' / ' + line.revision : '' }}</bdi
+                        >{{ line.revision ? ' ' + line.revision : '' }}</bdi
                       >
                     </div>
                     <div class="tabular-nums">

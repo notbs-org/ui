@@ -2,6 +2,8 @@ import { map, merge } from 'rxjs';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { HlmRadioGroupImports } from '@spartan-ng/helm/radio-group';
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
@@ -41,7 +43,8 @@ import {
   type BomResult,
   type StructureIssue,
 } from './bom-explorer-api';
-import { validRevision } from './bom-pin';
+import { BomArticles, type ArticleRevision } from './bom-articles';
+import { versionName } from './bom-pin';
 import type { Message } from './messages';
 import { Preferences } from './preferences';
 import { RecordCell, RecordList, type RecordColumn } from './record-list';
@@ -56,6 +59,8 @@ type DraftChange = Parameters<typeof changeDraft>[2];
     HlmAlertImports,
     HlmCardImports,
     HlmLabel,
+    HlmNativeSelectImports,
+    HlmRadioGroupImports,
     HlmTextarea,
     HlmInput,
     HlmButton,
@@ -114,6 +119,17 @@ export class BomDraftEditor {
   protected readonly known = computed(() =>
     this.draft().lines.some((line) => line.sku === this.component()?.sku),
   );
+  /** The versions of the chosen subassembly; empty for a bought part, null
+   * while they are read. */
+  protected readonly versions = signal<readonly ArticleRevision[] | null>([]);
+  private readonly bomArticles = inject(BomArticles);
+  protected readonly answer = new FormControl<'yes' | 'no' | null>(null);
+  /** From the second release on, one question gives the version. */
+  protected readonly asks = computed(() =>
+    this.draft().revisions?.some(({ status }) => status === 'released'),
+  );
+  protected readonly versionText = (revision: string) =>
+    versionName(this.t(), revision);
   protected readonly lineInvalid = signal(false);
   private readonly quantity =
     viewChild.required<ElementRef<HTMLInputElement>>('quantity');
@@ -130,7 +146,7 @@ export class BomDraftEditor {
         wrap: true,
         summary: 'title',
         value: (line) =>
-          `${line.name} · ${line.sku}${line.revision ? ` / ${line.revision}` : ''}`,
+          `${line.name} · ${line.sku}${line.revision ? ` ${versionName(t, line.revision)}` : ''}`,
       },
       {
         key: 'pieces',
@@ -220,6 +236,7 @@ export class BomDraftEditor {
   private resetLine() {
     this.lineInvalid.set(false);
     this.component.set(null);
+    this.versions.set([]);
     this.revision.reset();
     this.pieces.reset();
   }
@@ -250,6 +267,7 @@ export class BomDraftEditor {
   }
 
   protected decide(decision: DraftChange | null) {
+    this.answer.reset();
     this.review.set(decision);
     // The pressed button is gone; the keyboard goes on where it was.
     const next = decision ? this.decision : this.actions;
@@ -265,6 +283,25 @@ export class BomDraftEditor {
     this.component.set(article);
     this.revision.reset();
     this.pieces.reset();
+    void this.readComponentVersions(article?.sku);
+  }
+
+  /** A subassembly is used in its newest released version unless the person
+   * chooses another one. */
+  private async readComponentVersions(sku?: string, chosen?: string) {
+    this.versions.set(sku ? null : []);
+    if (!sku) return;
+    const owner = this.connect()(this.lifetime.signal);
+    const found = await this.bomArticles.read(owner, [sku]);
+    if (!owner.current() || this.component()?.sku !== sku) return;
+    // Unreadable: the owner still refuses a version that does not exist.
+    const versions = found?.get(sku) ?? [];
+    this.versions.set(versions);
+    if (!chosen && versions.length)
+      this.revision.setValue(
+        (versions.find(({ status }) => status === 'released') ?? versions[0])
+          .revision,
+      );
   }
 
   protected edit(line: BomLine, quantity: HTMLInputElement) {
@@ -272,20 +309,17 @@ export class BomDraftEditor {
     this.component.set(line);
     this.revision.setValue(line.revision ?? '');
     this.pieces.setValue(String(line.pieces));
+    void this.readComponentVersions(line.sku, line.revision);
     quantity.focus();
   }
 
   protected saveLine() {
     const component = this.component();
     const revision = this.revision.value;
-    if (!component || !this.canPick()) return;
+    if (!component || !this.canPick() || !this.versions()) return;
     // An empty required field is marked and counted by the form.
     const empty = blank(this.pieces.value);
-    this.lineInvalid.set(
-      !empty &&
-        (!validBomPieces(this.pieces.value) ||
-          (!!revision && !validRevision(revision))),
-    );
+    this.lineInvalid.set(!empty && !validBomPieces(this.pieces.value));
     // "Save changes" at the top also leads here, so go to the field.
     if (this.lineInvalid()) this.quantity().nativeElement.focus();
     if (empty || this.lineInvalid()) return;
@@ -350,6 +384,13 @@ export class BomDraftEditor {
         !this.report()?.valid)
     )
       return;
+    if (decision.kind === 'release' && this.asks()) {
+      if (!this.answer.value) return;
+      decision = {
+        kind: 'release',
+        replaces_previous: this.answer.value === 'yes',
+      };
+    }
     const owner = this.connect()(this.lifetime.signal);
     if (!owner.current()) return;
     this.resetEvidence();

@@ -16,7 +16,7 @@ import {
   type BomDetailRecord,
   type BomResult,
 } from './bom-explorer-api';
-import { validRevision, validSku } from './bom-pin';
+import { pinName, validRevision, validSku } from './bom-pin';
 import { Preferences } from './preferences';
 import { recordLinkScope, recordScopeQuery } from './record-links';
 import {
@@ -103,6 +103,10 @@ export class BomDetail {
     const result = this.result();
     return result && 'value' in result ? result.value : null;
   });
+  protected readonly subtitle = computed(() => {
+    const detail = this.detail();
+    return detail ? pinName(this.t(), detail) : undefined;
+  });
   protected readonly notice = computed(() => {
     const result = this.result();
     return (
@@ -118,7 +122,7 @@ export class BomDetail {
   };
 
   constructor() {
-    inject(DocumentTitle).record(() => this.detail()?.identifier);
+    inject(DocumentTitle).record(() => this.subtitle());
     effect((onCleanup) => {
       const pin = this.pin();
       this.refresh();
@@ -136,6 +140,14 @@ export class BomDetail {
 
   protected retry() {
     this.refresh.update((count) => count + 1);
+  }
+
+  /** A released draft goes on under its version. */
+  protected changed({ sku, revision }: BomDetailRecord) {
+    if (revision === this.pin()?.revision) return this.retry();
+    void this.router.navigate([this.base, sku, revision], {
+      queryParams: this.access.scopeQuery(),
+    });
   }
 
   protected discardCompleted() {

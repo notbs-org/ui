@@ -1,4 +1,3 @@
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import {
   Component,
   computed,
@@ -45,9 +44,6 @@ export type AssemblyLine = {
   toBuild: number;
   /** The person may create an assembly order for this line. */
   canCreate: boolean;
-  /** Released BOM revisions to choose from, newest first; empty when the
-   * line was sold at a revision, which is then built. */
-  revisions: readonly string[];
 };
 export type AssemblyNotice = {
   text: string;
@@ -62,7 +58,6 @@ type OrderLine = {
   name: string | null;
   unit: string;
   pieces: string;
-  product_revision?: string | null;
 };
 
 /** What assembly applies to an order: lines whose article has a released
@@ -125,7 +120,6 @@ export async function readOrderAssembly(
       assemblies: own,
       toBuild,
       canCreate: mayCreate && assemblable.has(line.sku) && !!stock,
-      revisions: line.product_revision ? [] : (assemblable.get(line.sku) ?? []),
     });
   }
   return result.length ? { kind: 'ok', lines: result } : null;
@@ -150,7 +144,6 @@ export function assemblySummary(
   selector: 'nabs-order-assembly',
   imports: [
     RecordLink,
-    HlmNativeSelectImports,
     RequiredFields,
     ActionIcon,
     Feedback,
@@ -273,33 +266,6 @@ export function assemblySummary(
               [formControl]="quantity"
             />
           </div>
-          @if (choices().length > 1) {
-            <div class="grid gap-1.5 sm:max-w-48">
-              <label hlmLabel for="order-assembly-revision">{{
-                t()('assemblyCreateRevision')
-              }}</label>
-              <hlm-native-select
-                selectId="order-assembly-revision"
-                [formControl]="revision"
-              >
-                @for (choice of choices(); track choice; let newest = $first) {
-                  <option hlmNativeSelectOption [value]="choice">
-                    {{
-                      newest
-                        ? t()('assemblyRevisionNewest').replace(
-                            '{revision}',
-                            choice
-                          )
-                        : choice
-                    }}
-                  </option>
-                }
-              </hlm-native-select>
-              <small class="text-muted-foreground">{{
-                t()('assemblyRevisionHelp')
-              }}</small>
-            </div>
-          }
           <nabs-feedback
             [tone]="dialogNotice() ? 'error' : 'neutral'"
             [message]="dialogNotice() ?? (busy() ? t()('busy') : '')"
@@ -351,8 +317,6 @@ export class OrderAssembly {
   );
   private readonly dialog = viewChild<HlmDialog>('dialog');
   protected readonly quantity = new FormControl('', { nonNullable: true });
-  protected readonly revision = new FormControl('', { nonNullable: true });
-  protected readonly choices = computed(() => this.target()?.revisions ?? []);
   protected readonly busy = signal(false);
   protected readonly dialogNotice = signal<string | null>(null);
   private readonly target = signal<AssemblyLine | null>(null);
@@ -395,8 +359,6 @@ export class OrderAssembly {
     if (!line) return;
     this.target.set(line);
     this.quantity.setValue(String(line.toBuild));
-    // The newest released revision is preselected.
-    this.revision.setValue(line.revisions[0] ?? '');
     this.dialogNotice.set(null);
     this.dialog()?.open();
   }
@@ -419,9 +381,7 @@ export class OrderAssembly {
       );
       return;
     }
-    const bomRevision =
-      line.revisions.length > 1 ? this.revision.value : undefined;
-    const key = JSON.stringify([line.lineId, count, bomRevision]);
+    const key = JSON.stringify([line.lineId, count]);
     if (this.command?.key !== key)
       this.command = { key, id: crypto.randomUUID() };
     this.busy.set(true);
@@ -432,7 +392,6 @@ export class OrderAssembly {
         salesOrderId: this.orderId(),
         lineId: line.lineId,
         quantity: count,
-        bomRevision,
       },
       this.api.requestHeaders(),
       this.abort.signal,

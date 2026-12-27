@@ -63,6 +63,7 @@ import {
 import type { Message } from './messages';
 import { openPdfBlob } from './owner-pdf';
 import type { OwnerWrite } from './owner-client';
+import { pinName } from './bom-pin';
 import { Preferences } from './preferences';
 import { RecordLayout } from './record-layout';
 import { TaskNavigator, type WorkTask } from './task-navigator';
@@ -751,10 +752,10 @@ type State =
                       <a
                         [routerLink]="[bomRoute, sku, revision]"
                         [queryParams]="scopeQuery()"
-                        >{{ sku }}/{{ revision }}</a
+                        >{{ versionText(sku, revision) }}</a
                       >
                     } @else {
-                      {{ sku }}/{{ revision }}
+                      {{ versionText(sku, revision) }}
                     }
                   }
                 }
@@ -901,6 +902,8 @@ export class QuotationCalculation {
   private readonly preferences = inject(Preferences);
   private readonly router = inject(Router);
   protected readonly t = this.preferences.t;
+  protected readonly versionText = (sku: string, revision: string) =>
+    pinName(this.t(), { sku, revision });
   private readonly format = inject(Values).format;
   private readonly german = computed(() =>
     this.preferences.locale().startsWith('de'),

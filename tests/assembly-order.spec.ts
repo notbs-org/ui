@@ -27,15 +27,10 @@ const visit = (page: Page, path: string) =>
 async function serve(
   page: Page,
   baseURL: string | undefined,
-  {
-    assembly = true,
-    more = [] as string[],
-    revisions = undefined as string[] | undefined,
-  } = {},
+  { assembly = true, more = [] as string[] } = {},
 ) {
   const scenario = createAssemblyScenario(actor, 'Sam Example', {
     assembly,
-    revisions,
   });
   const writes: string[] = [];
   await openFixtureWorkspace(
@@ -411,31 +406,8 @@ test('fixture: the shipment proposes the serial numbers of the assembled machine
   ).toContainText('recorded as done');
   await expect(main).not.toContainText('ready to ship');
   await expect(
-    main.getByRole('link', { name: 'A', exact: true }),
-  ).toHaveAttribute('href', /^\/manufacturing\/boms\/.+\/A\?/);
-});
-
-test('fixture: with several released revisions the newest is preselected', async ({
-  page,
-  baseURL,
-}) => {
-  await serve(page, baseURL, { revisions: ['B', 'A'] });
-  await visit(page, orderPage);
-  const section = page.getByRole('region', { name: 'Assembly' });
-  await expect(section).toContainText('2 to assemble');
-  await page
-    .getByRole('region', { name: /^Status/ })
-    .getByRole('button', { name: 'Create assembly' })
-    .click();
-  const dialog = page.getByRole('dialog');
-  const revision = dialog.getByLabel('Bill of materials');
-  await expect(revision).toHaveValue('B');
-  await expect(revision.locator('option')).toHaveText([
-    'Revision B (newest)',
-    'A',
-  ]);
-  await dialog.getByRole('button', { name: 'Create assembly' }).click();
-  await expect(section).toContainText('Assembly order AO-00000001 created.');
+    main.getByRole('link', { name: 'v1.0', exact: true }),
+  ).toHaveAttribute('href', /^\/manufacturing\/boms\/.+\/v1\.0\?/);
 });
 
 test('fixture: an order of trading goods shows nothing of assembly', async ({

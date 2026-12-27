@@ -1,6 +1,6 @@
 <nabs-page-heading
   [title]="detail()?.name || t()('bomExplorer')"
-  [subtitle]="detail()?.identifier"
+  [subtitle]="subtitle()"
   [crumbs]="crumbs()"
 >
   @if (!access.error() && access.canPick() && detail(); as item) {
@@ -54,7 +54,7 @@
             <a
               [routerLink]="[base, item.sku, from]"
               [queryParams]="access.scopeQuery()"
-              >{{ item.sku }}/{{ from }}</a
+              >{{ from }}</a
             >
           </dd>
         }
@@ -83,7 +83,7 @@
           [connect]="connectEditor"
           [canPick]="access.canPick()"
           [canRelease]="access.canRelease() && access.canPick()"
-          (refreshed)="retry()"
+          (refreshed)="changed($event)"
           (discarded)="discardCompleted()"
           (readCurrent)="retry()"
         />

@@ -18,7 +18,7 @@ const machine = { sku: 'NM-FILLER', name: 'Filling machine FM-200' };
 const ordered = 2;
 const bom = {
   sku: machine.sku,
-  revision: 'A',
+  revision: 'v1.0',
   name: machine.name,
   identifier: `${machine.sku}/A`,
   usage: 'top_level',
@@ -102,13 +102,11 @@ const day = (offset) => {
 
 /** With `late`, the assembly order exists and waits for one motor that the
  * supplier confirmed two days late (core: late supplier part). With
- * `assembly: false` the company has not switched own assembly on. With
- * `revisions` (newest first) several BOM revisions are released and the
- * line names none, so the person chooses. */
+ * `assembly: false` the company has not switched own assembly on. */
 export function createAssemblyScenario(
   actor,
   actorName,
-  { late = false, assembly: on = true, revisions = ['A'] } = {},
+  { late = false, assembly: on = true } = {},
 ) {
   const settings = { revision: 1, assembly: on, released_boms: true };
   const order = {
@@ -123,7 +121,7 @@ export function createAssemblyScenario(
         id: assemblyLineId,
         name: machine.name,
         sku: machine.sku,
-        ...(revisions.length > 1 ? {} : { product_revision: 'A' }),
+        product_revision: 'v1.0',
         quantity: ea(ordered),
         unit_price: { ...eur('38500'), per: ea(1) },
         net: eur('77000.00'),
@@ -191,7 +189,7 @@ export function createAssemblyScenario(
       line_id: assemblyLineId,
       sku: machine.sku,
       article_name: machine.name,
-      bom_revision: assembly.revision ?? 'A',
+      bom_revision: assembly.revision ?? 'v1.0',
       bom_version: 1,
       quantity: ea(assembly.quantity),
       completed: ea(assembly.completed),
@@ -215,7 +213,7 @@ export function createAssemblyScenario(
       sales_order_id: assemblyOrderId,
       line_id: assemblyLineId,
       sku: machine.sku,
-      product_revision: 'A',
+      product_revision: 'v1.0',
       quantity: ea(assembly.quantity),
       completed: ea(assembly.completed),
       open: ea(open),
@@ -273,12 +271,6 @@ export function createAssemblyScenario(
         'invalid_assembly_order',
         'Check the order line and the pieces',
       );
-    if (revisions.length > 1 && !revisions.includes(body.bom_revision))
-      return problem(
-        409,
-        'ambiguous_revision',
-        'Several released revisions apply; choose one',
-      );
     const left = ordered - assigned() - shipped;
     if (count > left)
       return problem(
@@ -289,7 +281,7 @@ export function createAssemblyScenario(
     const assembly = {
       id: body.id,
       number: `AO-${String(assemblies.length + 1).padStart(8, '0')}`,
-      revision: body.bom_revision ?? 'A',
+      revision: 'v1.0',
       quantity: count,
       completed: 0,
       completions: [],
@@ -432,7 +424,7 @@ export function createAssemblyScenario(
       {
         line_id: assemblyLineId,
         sku: machine.sku,
-        product_revision: 'A',
+        product_revision: 'v1.0',
         ordered: ea(ordered),
         shipped: ea(shipped),
         ready: ea(ready.length),
@@ -488,7 +480,7 @@ export function createAssemblyScenario(
         {
           line_id: assemblyLineId,
           sku: machine.sku,
-          product_revision: 'A',
+          product_revision: 'v1.0',
           quantity: ea(count),
           shipped_total: ea(shipped),
           ordered: ea(ordered),
@@ -519,7 +511,7 @@ export function createAssemblyScenario(
     const parts = [
       {
         sku: machine.sku,
-        product_revision: 'A',
+        product_revision: 'v1.0',
         line_ids: [assemblyLineId],
         needed: ea(ordered - shipped),
         in_stock: ea(ready.length),
@@ -635,8 +627,7 @@ export function createAssemblyScenario(
             .map((sku) => ({
               sku,
               assemblable: settings.assembly && sku === bom.sku,
-              revisions:
-                settings.assembly && sku === bom.sku ? [...revisions] : [],
+              revisions: settings.assembly && sku === bom.sku ? ['v1.0'] : [],
             })),
         },
       };
@@ -802,7 +793,7 @@ export function createAssemblyScenario(
       {
         line_id: assemblyLineId,
         sku: machine.sku,
-        product_revision: 'A',
+        product_revision: 'v1.0',
         name: machine.name,
         quantity: ea(ordered),
         delivery_date: lateDates.ready,

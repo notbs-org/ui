@@ -341,8 +341,7 @@ export class Products {
                   />
                 </dd>
                 <!-- The version (v1.0) in the heading names the article; the
-                     record's change counter is not shown (BOMs pin their own
-                     revision codes). -->
+                     record's change counter is not shown. -->
               </dl>
               @if (canRename() && editing()) {
                 <form

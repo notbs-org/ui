@@ -108,9 +108,9 @@ async function expectAccessible(page: Page) {
 test('the workbench shows the costed structure, keyboard first, and marks the reference', async ({
   page,
 }) => {
-  const writes = await openWorkbench(page, 'A');
+  const writes = await openWorkbench(page, 'v1.0');
   const main = page.getByRole('main');
-  const tree = main.getByRole('treegrid', { name: 'NM-PACKER/A' });
+  const tree = main.getByRole('treegrid', { name: 'NM-PACKER v1.0' });
   // Top-level assemblies start open; the rest opens at once.
   await expect(tree.getByRole('row')).toHaveCount(10);
   await main.getByRole('button', { name: 'Expand all' }).click();
@@ -145,17 +145,17 @@ test('the workbench shows the costed structure, keyboard first, and marks the re
   await main.getByRole('button', { name: 'Mark as reference' }).click();
   await expect(main.getByText('Saved as reference.')).toBeVisible();
   expect(writes).toEqual([
-    'DELETE /v1/manufacturing/boms/NM-PACKER/A/reference',
-    'PUT /v1/manufacturing/boms/NM-PACKER/A/reference',
+    'DELETE /v1/manufacturing/boms/NM-PACKER/v1.0/reference',
+    'PUT /v1/manufacturing/boms/NM-PACKER/v1.0/reference',
   ]);
 });
 
 test('without the right to purchase prices the tree shows no price and no cost', async ({
   page,
 }) => {
-  await openWorkbench(page, 'A', [], [], false);
+  await openWorkbench(page, 'v1.0', [], [], false);
   const main = page.getByRole('main');
-  const tree = main.getByRole('treegrid', { name: 'NM-PACKER/A' });
+  const tree = main.getByRole('treegrid', { name: 'NM-PACKER v1.0' });
   await expect(tree.getByRole('row', { name: /NM-DRIVE/ })).toBeVisible();
   await expect(main).not.toContainText('EUR');
   await expect(main).not.toContainText('Material cost');
@@ -167,11 +167,11 @@ test('without the right to purchase prices the tree shows no price and no cost',
 test('a draft is checked against its reference, compared and explained', async ({
   page,
 }) => {
-  const writes = await openWorkbench(page, 'B');
+  const writes = await openWorkbench(page, 'draft');
   const main = page.getByRole('main');
   await expect(main.getByRole('tab', { name: /Analysis/ })).toContainText('6');
   expect(writes).toEqual([
-    'POST /v1/manufacturing/boms/NM-PACKER/B/plausibility',
+    'POST /v1/manufacturing/boms/NM-PACKER/draft/plausibility',
   ]);
 
   await main.getByRole('tab', { name: /Analysis/ }).click();
@@ -202,7 +202,7 @@ test('a draft is checked against its reference, compared and explained', async (
 test('an imported draft shows where it came from and what the import did', async ({
   page,
 }) => {
-  await openWorkbench(page, 'B');
+  await openWorkbench(page, 'draft');
   const origin = page.getByRole('region', {
     name: 'Imported from another system',
   });
@@ -222,8 +222,8 @@ test('an imported draft shows where it came from and what the import did', async
   await expect(differences).toContainText('Wire end ferrule 1.5 mm²');
   await expect(
     origin
-      .getByRole('table', { name: 'Revisions' })
-      .getByRole('row', { name: /NM-PACKER\/B/ }),
+      .getByRole('table', { name: 'Bills of materials' })
+      .getByRole('row', { name: /NM-PACKER Draft/ }),
   ).toContainText('new draft');
   await expectAccessible(page);
 });
@@ -232,23 +232,23 @@ test('the draft editor saves the note', async ({ page }) => {
   const bodies: Record<string, unknown>[] = [];
   const writes = await openWorkbench(
     page,
-    'B',
+    'draft',
     ['manufacturing.bom-revision.draft'],
     bodies,
   );
   const main = page.getByRole('main');
-  await main.getByLabel('Revision note').fill('Synthetic change');
+  await main.getByLabel('What changed?').fill('Synthetic change');
   await main.getByRole('button', { name: 'Save dates and note' }).click();
   await expect
     .poll(() => writes)
-    .toContain('PATCH /v1/manufacturing/boms/NM-PACKER/B');
+    .toContain('PATCH /v1/manufacturing/boms/NM-PACKER/draft');
   expect(bodies.at(-1)).toMatchObject({ note: 'Synthetic change' });
 });
 
 test('the draft editor shows the edited article, finds one by name and never checks unsaved input', async ({
   page,
 }) => {
-  const writes = await openWorkbench(page, 'B', [
+  const writes = await openWorkbench(page, 'draft', [
     'manufacturing.bom-revision.draft',
   ]);
   const cable = {
@@ -269,21 +269,24 @@ test('the draft editor shows the edited article, finds one by name and never che
   await page.route(/\/v1\/articles[^?]*\?sku=NM-CABLE$/, (route) =>
     route.fulfill({ json: cable }),
   );
-  await page.route('**/v1/manufacturing/boms/NM-PACKER/B/validate', (route) =>
-    route.fulfill({
-      json: {
-        valid: false,
-        version: 1,
-        issues: [
-          {
-            severity: 'error',
-            code: 'missing_assembly',
-            sku: 'NM-DRIVE',
-            detail: 'Subassembly NM-DRIVE/A is still a draft; release it first',
-          },
-        ],
-      },
-    }),
+  await page.route(
+    '**/v1/manufacturing/boms/NM-PACKER/draft/validate',
+    (route) =>
+      route.fulfill({
+        json: {
+          valid: false,
+          version: 1,
+          issues: [
+            {
+              severity: 'error',
+              code: 'missing_assembly',
+              sku: 'NM-DRIVE',
+              detail:
+                'Subassembly NM-DRIVE/draft is still a draft; release it first',
+            },
+          ],
+        },
+      }),
   );
   const main = page.getByRole('main');
   const field = main.getByRole('combobox', { name: 'Choose article' });
@@ -307,22 +310,22 @@ test('the draft editor shows the edited article, finds one by name and never che
   await expect(field).toHaveValue('');
   await check.click();
   await expect(
-    main.getByRole('link', { name: 'Open BOM NM-DRIVE/A' }),
-  ).toHaveAttribute('href', `/manufacturing/boms/NM-DRIVE/A?${scope}`);
+    main.getByRole('link', { name: 'Open BOM NM-DRIVE Draft' }),
+  ).toHaveAttribute('href', `/manufacturing/boms/NM-DRIVE/draft?${scope}`);
 
   await main.getByRole('button', { name: 'Edit part · NM-FERRULE' }).click();
   await pieces.fill('98');
   await main.getByRole('button', { name: 'Save part · NM-FERRULE' }).click();
   await expect
     .poll(() => writes)
-    .toContain('PUT /v1/manufacturing/boms/NM-PACKER/B/lines/NM-FERRULE');
+    .toContain('PUT /v1/manufacturing/boms/NM-PACKER/draft/lines/NM-FERRULE');
 });
 
-test('a new draft revision is created for the article found by name', async ({
+test('a new draft is created for the article found by name', async ({
   page,
 }) => {
   const writes: unknown[] = [];
-  await openWorkbench(page, 'B', ['manufacturing.bom-revision.draft']);
+  await openWorkbench(page, 'draft', ['manufacturing.bom-revision.draft']);
   await page.route('**/v1/articles:search', (route) =>
     route.fulfill({
       json: { matches: [{ sku: 'NM-FRAME', name: 'Welded frame' }] },
@@ -346,7 +349,7 @@ test('a new draft revision is created for the article found by name', async ({
     writes.push(route.request().postDataJSON());
     return route.fulfill({
       status: 409,
-      json: { status: 409, code: 'pin_exists', detail: 'Synthetic conflict' },
+      json: { status: 409, code: 'draft_exists', detail: 'Synthetic conflict' },
     });
   });
   const main = page.getByRole('main');
@@ -354,15 +357,55 @@ test('a new draft revision is created for the article found by name', async ({
     history.pushState(null, '', path);
     dispatchEvent(new PopStateEvent('popstate'));
   }, `/manufacturing/boms?${scope}`);
-  await main.getByRole('button', { name: 'Create draft revision' }).click();
+  await main.getByRole('button', { name: 'Create draft' }).click();
   await main.getByRole('combobox', { name: 'Choose article' }).fill('frame');
   await page.getByRole('option', { name: /NM-FRAME/ }).click();
-  await main.getByLabel('New BOM revision').fill('A');
   await main
     .locator('form')
-    .getByRole('button', { name: 'Create draft revision' })
+    .getByRole('button', { name: 'Create draft' })
     .click();
-  await expect
-    .poll(() => writes)
-    .toEqual([expect.objectContaining({ sku: 'NM-FRAME', revision: 'A' })]);
+  await expect.poll(() => writes).toEqual([{ sku: 'NM-FRAME' }]);
+  await expect(
+    main.getByRole('link', { name: 'Open the draft of NM-FRAME' }),
+  ).toHaveAttribute('href', /NM-FRAME\/draft/);
+});
+
+test('releasing asks one question and opens the new version', async ({
+  page,
+}) => {
+  await openWorkbench(page, 'draft', ['manufacturing.bom-revision.draft']);
+  const base = '**/v1/manufacturing/boms/NM-PACKER';
+  await page.route(`${base}/draft/validate`, (route) =>
+    route.fulfill({ json: { valid: true, version: 1, issues: [] } }),
+  );
+  let released: Record<string, unknown> | undefined;
+  const detail = (revision: string) =>
+    simulateBom(
+      `/v1/manufacturing/boms/NM-PACKER/${revision}`,
+      new URLSearchParams(),
+      'GET',
+      '',
+    );
+  const next = {
+    revision: 'v1.1',
+    identifier: 'NM-PACKER/v1.1',
+    status: 'released',
+    version: 2,
+  };
+  await page.route(`${base}/draft/release`, (route) => {
+    released = route.request().postDataJSON() as Record<string, unknown>;
+    return route.fulfill({ json: { ...detail('draft'), ...next } });
+  });
+  await page.route(`${base}/v1.1`, (route) =>
+    route.fulfill({ json: { ...detail('draft'), ...next } }),
+  );
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Check draft' }).click();
+  await main.getByRole('button', { name: 'Release…' }).click();
+  const confirm = main.getByRole('button', { name: 'Release', exact: true });
+  await expect(confirm).toBeDisabled();
+  await main.getByText('Yes, it fits wherever').click();
+  await confirm.click();
+  await expect(page).toHaveURL(/\/NM-PACKER\/v1\.1\?/);
+  expect(released).toEqual({ expected_version: 1, replaces_previous: true });
 });

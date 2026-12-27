@@ -5,9 +5,9 @@ const released = 'released';
 const source = 'authored';
 const parent = {
   sku: 'NM-PACKER',
-  revision: 'A',
+  revision: 'v1.0',
   name: 'Packaging station',
-  identifier: 'NM-PACKER/A',
+  identifier: 'NM-PACKER/v1.0',
   usage: 'top_level',
   status: released,
   source,
@@ -22,24 +22,24 @@ const drive = {
   line_count: 4,
   sku: 'NM-DRIVE',
   name: 'Drive module',
-  identifier: 'NM-DRIVE/A',
+  identifier: 'NM-DRIVE/v1.0',
   usage: 'subassembly',
 };
 const gearbox = {
   ...drive,
   sku: 'NM-GEARBOX',
   name: 'Planetary gearbox 1:10',
-  identifier: 'NM-GEARBOX/A',
+  identifier: 'NM-GEARBOX/v1.0',
   line_count: 2,
 };
 const draft = {
   ...plain,
-  revision: 'B',
-  identifier: 'NM-PACKER/B',
+  revision: 'draft',
+  identifier: 'NM-PACKER/draft',
   status: 'draft',
   version: 1,
   line_count: 3,
-  based_on_revision: 'A',
+  based_on_revision: 'v1.0',
   valid_from: undefined,
   // Sent by an API access (core boms:import); a person releases it.
   origin: {
@@ -50,11 +50,11 @@ const draft = {
     drawing_number: 'ZN-4711',
     imported_at: '2026-12-18T14:32:00Z',
     report: {
-      key: 'NM-PACKER/B',
+      key: 'NM-PACKER/draft',
       dry_run: false,
       imported_at: '2026-12-18T14:32:00Z',
       actor_name: 'CAD-Import',
-      source: { sku: 'NM-PACKER', revision: 'B', cad_revision: 'B.2' },
+      source: { sku: 'NM-PACKER', revision: 'draft', cad_revision: 'B.2' },
       articles: {
         created: [
           {
@@ -69,15 +69,15 @@ const draft = {
       revisions: [
         {
           sku: 'NM-DRIVE',
-          revision: 'A',
-          identifier: 'NM-DRIVE/A',
+          revision: 'v1.0',
+          identifier: 'NM-DRIVE/v1.0',
           outcome: 'unchanged',
           status: released,
         },
         {
           sku: 'NM-PACKER',
-          revision: 'B',
-          identifier: 'NM-PACKER/B',
+          revision: 'draft',
+          identifier: 'NM-PACKER/draft',
           outcome: 'created',
           status: 'draft',
           version: 1,
@@ -85,8 +85,8 @@ const draft = {
       ],
       draft: {
         sku: 'NM-PACKER',
-        revision: 'B',
-        identifier: 'NM-PACKER/B',
+        revision: 'draft',
+        identifier: 'NM-PACKER/draft',
         outcome: 'created',
         status: 'draft',
         version: 1,
@@ -144,16 +144,16 @@ const lines = {
     partLine(2, 'NM-BEARING', 'Ball bearing 6204', 2),
   ],
   // Planning recipes for the exact products in the shared Sales catalog.
-  'NM-MOTOR-24/A': [
+  'NM-MOTOR-24/v1.0': [
     partLine(1, 'NM-ENDPLATE', 'Motor mounting end plate', 2),
     partLine(2, 'NM-TERMINAL', 'Terminal block', 1),
   ],
-  'NM-MOTOR-48/A': [
+  'NM-MOTOR-48/v1.0': [
     partLine(1, 'NM-ENDPLATE', 'Motor mounting end plate', 2),
     partLine(2, 'NM-SENSOR', 'Inductive sensor M12', 1),
     partLine(3, 'NM-WASHER', 'Lock washer M8', 4),
   ],
-  'NM-DRIVE/B': [
+  'NM-DRIVE/v1.1': [
     motorLine,
     assemblyLine(2, gearbox, 1),
     partLine(3, 'NM-FERRULE', 'Cable ferrule', 6),

@@ -63,10 +63,10 @@ test('shared BOM filters preserve the global search and reset owner pagination',
   await connectBomPlanner(page, 'synthetic-bom-fixture');
   await enterWorkspaceGoal(page, 'Find BOMs frame');
   const directory = page.getByRole('region', { name: 'BOM directory' });
-  await expect(directory.getByRole('link', { name: 'FRAME/A' })).toBeVisible();
+  await expect(directory.getByRole('link', { name: 'FRAME A' })).toBeVisible();
   // The directory lends its filters to the central search.
   const filters = await openPageFilters(page);
-  await filters.getByLabel('Revision status').selectOption('draft');
+  await filters.getByLabel('Status').selectOption('draft');
   await filters.getByLabel('Valid on').fill('2030-01-02');
   await filters.getByLabel('Sort by').selectOption('name');
   await applyPageFilters(page);
@@ -82,7 +82,7 @@ test('shared BOM filters preserve the global search and reset owner pagination',
   // The status is part of the address, for a reload and the way back.
   await expect(page).toHaveURL(/[?&]status=draft(?:&|$)/);
   await directory.getByRole('button', { name: 'Next page' }).click();
-  await expect(directory.getByRole('link', { name: 'FRAME/B' })).toBeVisible();
+  await expect(directory.getByRole('link', { name: 'FRAME B' })).toBeVisible();
   expect(reads.at(-1)).toEqual({
     ...filtered,
     after_key: 'frame',
@@ -91,9 +91,9 @@ test('shared BOM filters preserve the global search and reset owner pagination',
   });
 
   await directory
-    .getByRole('button', { name: /Remove filter: Revision status/ })
+    .getByRole('button', { name: /Remove filter: Status/ })
     .press('Enter');
-  await expect(directory.getByRole('link', { name: 'FRAME/A' })).toBeVisible();
+  await expect(directory.getByRole('link', { name: 'FRAME A' })).toBeVisible();
   expect(reads.at(-1)).toEqual({ ...filtered, status: 'all' });
   const clear = directory.getByRole('button', { name: 'Clear filters' });
   await expect(clear).toBeFocused();
@@ -235,13 +235,13 @@ test('BOM navigation respects scope and shows incomplete usage separately from a
 
   await connectBomPlanner(page, 'synthetic-bom-fixture');
   await enterWorkspaceGoal(page, 'Find BOMs frame');
-  await page.getByRole('link', { name: 'FRAME/A', exact: true }).press('Enter');
+  await page.getByRole('link', { name: 'FRAME A', exact: true }).press('Enter');
   await expect(
     page.getByRole('heading', { name: 'Frame', exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Create draft revision' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Create draft' })).toHaveCount(
+    0,
+  );
   await page
     .getByRole('link', { name: 'Where used', exact: true })
     .last()

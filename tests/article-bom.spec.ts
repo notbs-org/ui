@@ -271,7 +271,7 @@ test('fixture: an assembly shows its bill of materials as a tree a keyboard can 
     name: 'Bill of materials · REF-STATION',
   });
   const row = (path: string) => bom.locator(`[data-path="${path}"]`);
-  await expect(page.getByText('Revision A, released')).toBeVisible();
+  await expect(page.getByText('Version A, released')).toBeVisible();
   // First-level assemblies start open; deeper levels wait.
   await expect(row(drivePath)).toHaveAttribute('aria-expanded', 'true');
   await expect(row(`${drivePath}>REF-MOTOR`)).toHaveAttribute(
@@ -427,22 +427,22 @@ test('fixture: drafts are marked and chosen by those who may read them', async (
     held: [...permissions, 'manufacturing.bom-revision.draft'],
     known: {
       'REF-STATION': [
-        { revision: 'C', status: 'draft', effective: true },
-        { revision: 'B', status: 'draft', effective: true },
+        { revision: 'draft', status: 'draft', effective: true },
+        { revision: 'v1.0', status: 'released', effective: true },
       ],
     },
   });
   await expect(page.getByRole('tree')).toBeVisible();
   await expect(page.getByText('It can still change.')).toBeVisible();
-  const revision = page.getByLabel('Revision', { exact: true });
-  await expect(revision).toHaveValue('C');
-  await revision.selectOption('B');
-  await expect(page).toHaveURL(/#bom\/B$/);
+  const revision = page.getByLabel('Version', { exact: true });
+  await expect(revision).toHaveValue('draft');
+  await revision.selectOption('v1.0');
+  await expect(page).toHaveURL(/#bom\/v1\.0$/);
   await expect(
     page.getByRole('link', { name: 'Change in the BOM editor' }),
-  ).toHaveAttribute('href', /REF-STATION\/B/);
+  ).toHaveAttribute('href', /REF-STATION\/v1\.0/);
   await page.goBack();
-  await expect(revision).toHaveValue('C');
+  await expect(revision).toHaveValue('draft');
 });
 
 test('fixture: without the right to read drafts the page says so', async ({
