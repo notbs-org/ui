@@ -42,7 +42,12 @@ const scope = `tenant=${tenant}&organization=${organization}`;
 
 type Article = Record<string, unknown> & { revision: number };
 
-async function serve(page: Page, grants: string[], commercial?: object) {
+async function serve(
+  page: Page,
+  grants: string[],
+  commercial?: object,
+  renames: unknown[] = [],
+) {
   let article: Article = {
     ...scopeFields,
     id: articleId,
@@ -66,6 +71,16 @@ async function serve(page: Page, grants: string[], commercial?: object) {
   await page.route(`**/v1/articles/${articleId}`, (route) =>
     route.fulfill({ json: article }),
   );
+  await page.route(`**/v1/articles/${articleId}/rename`, (route) => {
+    const body = route.request().postDataJSON();
+    renames.push(body);
+    article = {
+      ...article,
+      name: body.name,
+      revision: article.revision + 1,
+    };
+    return route.fulfill({ json: article });
+  });
   await page.route(`**/v1/articles/${articleId}/set-commercial`, (route) => {
     const body = route.request().postDataJSON();
     writes.push(body);
@@ -438,6 +453,8 @@ test('Prices by quantity show from 1 EA on, are edited as rows and refused break
     .getByRole('main')
     .getByRole('button', { name: 'Edit', exact: true })
     .click();
+  // Only a change is sent.
+  await facts.getByLabel('VAT rate').selectOption('7');
   await save.click();
   await expect(
     facts.getByText(
@@ -476,5 +493,42 @@ test('The sales text is written, replaced and removed at the reviewed revision',
     { expected_revision: 4, text: 'Bracket for the **24 V drive**' },
     expect.objectContaining({ expected_revision: 5, kind: 'goods' }),
     { expected_revision: 6, text: null },
+  ]);
+});
+
+test('One form changes the name and the prices, and a new name alone leaves the prices', async ({
+  page,
+}) => {
+  const renames: unknown[] = [];
+  const writes = await serve(
+    page,
+    [...base, write, 'master-data.article.rename'],
+    { kind: 'goods', sales_price: eur('18.9') },
+    renames,
+  );
+  const main = page.getByRole('main');
+  const edit = main.getByRole('button', { name: 'Edit', exact: true });
+  const save = main.getByRole('button', { name: 'Save', exact: true });
+  await edit.click();
+  const name = main.getByLabel('Name', { exact: true });
+  await expect(name).toBeFocused();
+  await name.fill('Quiet motor');
+  await save.click();
+  await expect(main.getByText('Saved.')).toBeVisible();
+  await expect(
+    main.getByRole('heading', { name: /Quiet motor/, level: 1 }),
+  ).toBeVisible();
+  expect(renames).toEqual([{ name: 'Quiet motor', expectedRevision: 4 }]);
+  expect(writes).toEqual([]);
+
+  await edit.click();
+  await name.fill('Very quiet motor');
+  await main.getByLabel('Sales price in EUR per EA (optional)').fill('20');
+  await save.click();
+  await expect(main.getByText('Saved.')).toBeVisible();
+  expect(renames).toHaveLength(2);
+  // The prices are saved for the revision the new name made.
+  expect(writes).toMatchObject([
+    { expected_revision: 6, sales_price: eur('20') },
   ]);
 });

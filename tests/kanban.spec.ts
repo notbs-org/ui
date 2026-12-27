@@ -1,3 +1,4 @@
+import { navigateInApp } from './support/administration';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { createKanbanScenario, kanbanPoint } from '../scripts/mock/kanban.mjs';
@@ -30,6 +31,7 @@ async function open(page: Page, reader = false) {
   let rejectFulfillment = false;
   let denyRequests = false;
   let paused = false;
+  let versionless = false;
   const reads = [
     'inventory.kanban.read',
     'inventory.warehouse.read',
@@ -72,12 +74,14 @@ async function open(page: Page, reader = false) {
     if (path === `${inventory}/article-stock/revisions`)
       return route.fulfill({
         json: {
-          revisions: [
-            {
-              product_revision: 'A',
-              warehouses: [{ in_stock: { value: '4000', unit: 'EA' } }],
-            },
-          ],
+          revisions: versionless
+            ? []
+            : [
+                {
+                  product_revision: 'A',
+                  warehouses: [{ in_stock: { value: '4000', unit: 'EA' } }],
+                },
+              ],
         },
       });
     const body =
@@ -136,6 +140,9 @@ async function open(page: Page, reader = false) {
     },
     pausePoint: (value: boolean) => {
       paused = value;
+    },
+    stockWithoutVersion: () => {
+      versionless = true;
     },
     denyRequestList: () => {
       denyRequests = true;
@@ -345,4 +352,30 @@ test('fixture: scoped bookmarks, denied reads and a keyboard-readable mobile lis
     .analyze();
   expect(violations).toEqual([]);
   expect(fixture.writes).toHaveLength(0);
+});
+
+test('fixture: ordinary goods without a version get a replenishment point', async ({
+  page,
+}) => {
+  const fixture = await open(page);
+  fixture.stockWithoutVersion();
+  const { main, action } = kanbanActions(page);
+  await navigateInApp(page, `/warehouses/kanban?${query}`);
+  await reviewKanbanSetup(
+    page,
+    'NM-FERRULE',
+    {
+      warehouse: 'CENTRAL · Central stores',
+      bin: 'Ferrule rack · RACK-01',
+    },
+    {
+      warehouse: 'LINE · Assembly warehouse',
+      bin: 'Assembly refill bin · LINE-02',
+    },
+  );
+  await action('Save point').click();
+  await expect(main.getByLabel('Version', { exact: true })).toHaveCount(0);
+  expect(fixture.writes).toMatchObject([
+    { body: { terms: { sku: 'NM-FERRULE', revision: null } } },
+  ]);
 });

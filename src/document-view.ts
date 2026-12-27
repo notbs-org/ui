@@ -249,7 +249,10 @@ export class DocumentView {
         content.kind === 'pdf'
           ? {
               kind: 'pdf',
-              url: this.sanitizer.bypassSecurityTrustResourceUrl(this.url),
+              url: this.sanitizer.bypassSecurityTrustResourceUrl(
+                // Without the strip of small pages the page itself has room.
+                `${this.url}#navpanes=0`,
+              ),
             }
           : { kind: 'image', url: this.url },
       );

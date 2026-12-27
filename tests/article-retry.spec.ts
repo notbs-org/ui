@@ -85,7 +85,7 @@ test('retry a temporary failure by keyboard without re-entering the article ID',
     release();
     await expect(status(page)).toHaveText('');
     await expect(
-      page.getByRole('definition').filter({ hasText: article.sku }),
+      page.getByText(article.sku, { exact: true }).first(),
     ).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/products/${articleId}$`));
     await expect(
@@ -208,7 +208,7 @@ test('a late retry cannot replace a different article', async ({ page }) => {
   await expect(status(page)).toHaveText('Request in progress …');
   await visit(page, `/products/${other.id}`);
   await expect(
-    page.getByRole('definition').filter({ hasText: other.sku }),
+    page.getByText(other.sku, { exact: true }).first(),
   ).toBeVisible();
   await page.evaluate(
     () =>
@@ -220,10 +220,10 @@ test('a late retry cannot replace a different article', async ({ page }) => {
       }),
   );
   await expect(
-    page.getByRole('definition').filter({ hasText: other.sku }),
+    page.getByText(other.sku, { exact: true }).first(),
   ).toBeVisible();
   await expect(
-    page.getByRole('definition').filter({ hasText: article.sku }),
+    page.getByText(article.sku, { exact: true }).first(),
   ).toHaveCount(0);
 });
 
@@ -271,7 +271,7 @@ test('German retry stays available after another failure and is accessible on a 
     await retry.press('Enter');
     await expect(status(page)).toHaveText('');
     await expect(
-      page.getByRole('definition').filter({ hasText: article.sku }),
+      page.getByText(article.sku, { exact: true }).first(),
     ).toBeVisible();
     // Plus the commercial section's own read.
     await expect.poll(() => attempts).toBe(4);
@@ -307,7 +307,7 @@ test('a scope change clears the result until the article is read again in its or
   });
   await openArticle(page, true);
   await expect(
-    page.getByRole('definition').filter({ hasText: article.sku }),
+    page.getByText(article.sku, { exact: true }).first(),
   ).toBeVisible();
   await chooseScope(page, '1');
   await expect(page.getByRole('definition')).toHaveCount(0);
@@ -319,7 +319,7 @@ test('a scope change clears the result until the article is read again in its or
     .press('Enter');
   await expect(status(page)).toHaveText('');
   await expect(
-    page.getByRole('definition').filter({ hasText: article.sku }),
+    page.getByText(article.sku, { exact: true }).first(),
   ).toBeVisible();
   expect(scopes).not.toContain(second);
 });

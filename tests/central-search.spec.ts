@@ -61,6 +61,13 @@ const warehouse = {
   revision: 1,
   linked_existing: true,
 };
+// The only warehouse would open at once; the overview needs two.
+const secondWarehouse = {
+  ...warehouse,
+  id: '5b1f0a52-6f0e-4c1c-9d53-1d1a7f6a4c11',
+  code: 'B-SIDE',
+  name: 'Side store',
+};
 
 test('fixture: repeated directory visits and verified records are suggested once, and reset keeps recent records', async ({
   page,
@@ -144,7 +151,9 @@ test('fixture: stored preferences cannot suggest a denied area or an arbitrary r
     ['inventory.warehouse.read'],
     (route, url) =>
       url.pathname === '/v1/inventory/warehouses'
-        ? route.fulfill({ json: { rows: [warehouse], next_after: null } })
+        ? route.fulfill({
+            json: { rows: [warehouse, secondWarehouse], next_after: null },
+          })
         : undefined,
   );
   const input = await openWorkspaceSearch(page);
@@ -279,7 +288,9 @@ test('fixture: searching warehouses by name from the header keeps the scoped lin
         'GET /v1/inventory/warehouses'
       )
         return undefined;
-      return route.fulfill({ json: { rows: [warehouse], next_after: null } });
+      return route.fulfill({
+        json: { rows: [warehouse, secondWarehouse], next_after: null },
+      });
     },
   );
   await page
@@ -321,7 +332,9 @@ test('fixture: words typed while the next page loads stay in the search', async 
     ['inventory.warehouse.read'],
     (route, url) =>
       url.pathname === '/v1/inventory/warehouses'
-        ? route.fulfill({ json: { rows: [warehouse], next_after: null } })
+        ? route.fulfill({
+            json: { rows: [warehouse, secondWarehouse], next_after: null },
+          })
         : undefined,
   );
   // The code of the next page takes its time.

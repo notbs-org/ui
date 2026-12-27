@@ -403,6 +403,7 @@ test('A stock spreadsheet is checked, names the affected orders and is booked on
     return route.fulfill({ json: applies ? booked : checked });
   });
   await signIn(page, [read, write, 'sales.order.read']);
+  await page.getByRole('button', { name: 'Sub-areas of Master data' }).click();
   await page.getByRole('link', { name: 'Import', exact: true }).click();
   const main = page.getByRole('main');
   await expect(

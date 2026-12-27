@@ -60,7 +60,12 @@ async function open(
   await expect(
     modules.getByRole('link', { name: 'Material needs by weight' }),
   ).toHaveCount(0);
-  await navigateInApp(page, `/manufacturing/measured?${scope}`);
+  if (permissions.includes('manufacturing.measured-run.read')) {
+    await navigateInApp(page, '/manufacturing/measured');
+    await expect(
+      page.getByRole('heading', { name: 'Material needs by weight' }).first(),
+    ).toBeVisible();
+  }
   return {
     panel: page.getByRole('region', { name: 'Material needs by weight' }),
     unexpected,

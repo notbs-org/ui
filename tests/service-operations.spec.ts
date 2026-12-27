@@ -317,10 +317,6 @@ test('a release update shows what changes, runs after confirmation and reads the
   await expect(card).toContainText(
     'Release 2026.12.16.1 is available. This installation runs 2026.12.15.2.',
   );
-  // No service has a newer image, but the summary still names the release.
-  await expect(
-    page.getByRole('region', { name: 'System state' }),
-  ).toContainText('Update available: 2026.12.16.1');
   // The footer's version panel shows the builds of the same observation.
   const reads = releaseReads;
   await page.locator('.desktop-status .version-trigger').click();

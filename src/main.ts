@@ -1342,7 +1342,12 @@ const routes: Routes = [
     path: stockImportRoute.slice(1),
     loadComponent: () =>
       import('./master-data-import').then((page) => page.MasterDataImportPage),
-    data: { module: 'master-data', source: 'stock', panel: 'import-guide' },
+    data: {
+      module: 'master-data',
+      source: 'stock',
+      entry: importRoute,
+      panel: 'import-guide',
+    },
   },
   {
     // The assistant links a booked correction by its article.

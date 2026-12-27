@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { navigateInApp } from './support/administration';
 import { expect, test, type Page } from '@playwright/test';
 import {
   chooseScope,
@@ -920,7 +921,12 @@ test('fixture: a warehouse code may be typed in lower case, and a used one keeps
   const commands: Record<string, unknown>[] = [];
   await page.route(`**${root}**`, (route) => {
     if (route.request().method() === 'GET')
-      return route.fulfill({ json: { rows: [row], next_after: null } });
+      return route.fulfill({
+        json: {
+          rows: [row, { ...row, id: location, code: 'B-SIDE' }],
+          next_after: null,
+        },
+      });
     const command = route.request().postDataJSON();
     commands.push(command);
     return commands.length === 1
@@ -956,4 +962,30 @@ test('fixture: a warehouse code may be typed in lower case, and a used one keeps
     'A-MAIN',
     'NORTH',
   ]);
+});
+
+test('fixture: the only warehouse opens at once, the breadcrumb leads to the overview', async ({
+  page,
+}) => {
+  await page.route(`**${root}**`, (route) =>
+    route.fulfill({
+      json:
+        new URL(route.request().url()).pathname === root
+          ? { rows: [row], next_after: null }
+          : row,
+    }),
+  );
+  await page.goto('/warehouses');
+  await connect(page, [
+    'inventory.warehouse.read',
+    'inventory.warehouse.write',
+  ]);
+  await page
+    .getByRole('link', { name: 'Return to the requested view' })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/warehouses/${warehouse}`));
+  await navigateInApp(page, '/warehouses#all');
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Create warehouse' }),
+  ).toBeVisible();
 });

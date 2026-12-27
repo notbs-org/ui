@@ -1520,7 +1520,7 @@ const de: typeof en = {
   signInFailed: 'Anmeldung fehlgeschlagen. Starte erneut auf der Zugangsseite.',
   workspaceAccess: 'Arbeitsbereich-Zugang',
   workspaceSignInHint:
-    'Verwende das Konto deiner Organisation. Prüfe nach der Anmeldung Mandant und Organisation. Melde dich vor einem Kontowechsel ab.',
+    'Verwende das Konto deiner Organisation. Prüfe nach der Anmeldung Firma und Bereich. Melde dich vor einem Kontowechsel ab.',
   signInUnavailable:
     'Die Anmeldung ist nicht verfügbar. Wende dich an deine Administration.',
   signInUnreachable:

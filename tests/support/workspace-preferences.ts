@@ -8,7 +8,7 @@ export { openWorkspaceSearch } from './workspace-search';
  * the Menu drawer, so open that first. */
 export async function scopeSwitcher(page: Page) {
   const switcher = page.getByRole('button', {
-    name: /^(Company and organization|Mandant und Organisation): /,
+    name: /^(Company and organization|Firma und Bereich): /,
   });
   // The modal search covers the sidebar; leave it first.
   await closeWorkspaceSearch(page);
@@ -62,7 +62,7 @@ export async function expectScope(page: Page) {
   await inSidebar(page, () =>
     expect(
       page.getByRole('button', {
-        name: /^(Company and organization|Mandant und Organisation): /,
+        name: /^(Company and organization|Firma und Bereich): /,
       }),
     ).toBeVisible(),
   );

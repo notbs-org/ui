@@ -180,9 +180,11 @@ export class Shell {
     this.visible().find((module) => module.id === this.routeData()['module']),
   );
   // The module entry with the longest route that holds this page, so
-  // Kanban (/warehouses/kanban) does not also mark Warehouses.
+  // Kanban (/warehouses/kanban) does not also mark Warehouses. A page that
+  // shares an entry with another names its route as `entry`.
   readonly activeEntry = computed(() => {
-    const path = this.routePath();
+    const entry = this.routeData()['entry'];
+    const path = typeof entry === 'string' ? entry : this.routePath();
     let best: { id: string; length: number } | undefined;
     const visit = (entries: readonly NavEntry[]) => {
       for (const entry of entries) {

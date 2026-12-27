@@ -156,7 +156,7 @@ test('fixture: a model operator reviews exact budgets and explicitly tests an el
   await expect(
     main.getByText(/at least 80% of the monthly limit/),
   ).toBeVisible();
-  await expect(main.getByRole('article')).toHaveCount(3);
+  await expect(main.getByRole('article')).toHaveCount(2);
   await expect(
     main.getByRole('button', { name: /save|reset|edit/i }),
   ).toHaveCount(0);

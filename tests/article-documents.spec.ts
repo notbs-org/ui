@@ -306,9 +306,9 @@ test('fixture: a reader follows an empty page cursor; unsafe or corrupt download
   const downloads: string[] = [];
   page.on('download', (file) => downloads.push(file.suggestedFilename()));
   const button = page.getByRole('button', { name: /^Download · Version 1/ });
-  const failed = page.getByText('The file could not be downloaded.', {
-    exact: false,
-  });
+  const failed = page
+    .getByText('The file could not be downloaded.', { exact: false })
+    .first();
   await button.press('Enter');
   await expect(failed).toBeVisible();
   expect(requests).not.toContain(`POST ${redeemPath}`);
@@ -388,7 +388,10 @@ test('fixture: a competing release closes the stale upload and refreshes the his
           });
         case `GET ${documentPath}/versions/1`:
           return route.fulfill({ json: version });
+        case `GET ${documentPath}/versions/2`:
+          return route.fulfill({ json: latest });
         case `POST ${documentPath}/versions/1/download-grants`:
+        case `POST ${documentPath}/versions/2/download-grants`:
           return route.fulfill({ status: 404 });
         case `POST ${root}/uploads`:
           expect(route.request().postDataJSON()).toMatchObject({
