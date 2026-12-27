@@ -17,6 +17,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCollapsibleImports } from '@spartan-ng/helm/collapsible';
 import { HlmMessageImports } from '@spartan-ng/helm/message';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
+import { RecordIcon } from './record-icon';
 import { ActionGroup } from './action-group';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
@@ -65,6 +66,7 @@ const priorities: MailPriority[] = ['high', 'normal', 'low'];
 @Component({
   selector: 'nabs-mail-conversation',
   imports: [
+    RecordIcon,
     ActionGroup,
     ActionIcon,
     Feedback,
@@ -404,7 +406,10 @@ const priorities: MailPriority[] = ['high', 'normal', 'low'];
                             class="text-xs"
                             [routerLink]="target.route"
                             [queryParams]="target.queryParams"
-                            >{{ label(ref) }}</a
+                            ><nabs-record-icon
+                              class="me-1.5 align-[-0.15em]"
+                              [kind]="target.route[0]"
+                            />{{ label(ref) }}</a
                           >
                         }
                       }

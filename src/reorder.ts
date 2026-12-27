@@ -213,8 +213,8 @@ export class Reorder {
           route: [articleBySkuRoute, article.sku],
           queryParams: this.scopeQuery(),
         }),
-        value: (article) =>
-          `${article.sku}${article.revision ? ` / ${article.revision}` : ''} · ${article.name}`,
+        value: (article) => `${article.sku} · ${article.name}`,
+        version: (article) => article.revision,
       },
       figure('minimum', 'reorderMinimum'),
       figure('available', 'orderPurchasingAvailable', 'title'),

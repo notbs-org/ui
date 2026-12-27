@@ -1,3 +1,4 @@
+import { LineArticles } from './line-articles';
 import { isoDay } from './date-field';
 import { TagChips } from './record-tags';
 import { tagQuery } from './tag-values';
@@ -71,6 +72,7 @@ type Loaded =
 
 @Component({
   imports: [
+    LineArticles,
     TagChips,
     ActionIcon,
     Feedback,
@@ -190,6 +192,9 @@ type Loaded =
                 } @else {
                   {{ t()('quotationValidityOnIssue') }}
                 }
+              </ng-template>
+              <ng-template [nabsCellOf]="items" nabsCell="product" let-item>
+                <nabs-line-articles [lines]="item.offer.lines" />
               </ng-template>
               <ng-template [nabsCellOf]="items" nabsCell="tags" let-item>
                 <nabs-tag-chips [tags]="item.tags" />

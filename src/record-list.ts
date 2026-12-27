@@ -17,6 +17,7 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { ArticleVersionBadge, PartIcon } from './article-version';
 import { Preferences } from './preferences';
+import { RecordIcon, recordKind } from './record-icon';
 import { TableScroll } from './table-scroll';
 import { TableSort, type SortValue } from './table-sort';
 import { Feedback } from './ui';
@@ -108,6 +109,7 @@ export class RecordHeading {
     HlmTableImports,
     HlmSkeleton,
     NgTemplateOutlet,
+    RecordIcon,
     RouterLink,
     TableScroll,
   ],
@@ -352,6 +354,12 @@ export class RecordHeading {
           <nabs-part-icon [assembly]="column.part(row) === 'assembly'" />
         }
         @if (column.link?.(row); as target) {
+          @if (!column.part && kindOf(target.route[0]); as kind) {
+            <nabs-record-icon
+              class="me-1.5 align-[-0.15em] text-muted-foreground"
+              [kind]="kind"
+            />
+          }
           <a
             [routerLink]="target.route"
             [queryParams]="target.queryParams"
@@ -575,6 +583,7 @@ export class RecordHeading {
   `,
 })
 export class RecordList<T> {
+  protected readonly kindOf = recordKind;
   readonly caption = input.required<string>();
   readonly hideCaption = input(false);
   /** Short lists can drop the phone sort selector; headers still sort. */

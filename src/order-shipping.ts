@@ -1,4 +1,5 @@
 import { HlmLabel } from '@spartan-ng/helm/label';
+import { RecordIcon } from './record-icon';
 import { ArticleVersionBadge } from './article-version';
 import { ActionIcon } from './action-icon';
 import {
@@ -94,6 +95,7 @@ const maxSerials = 200;
 @Component({
   selector: 'nabs-order-shipping',
   imports: [
+    RecordIcon,
     ArticleVersionBadge,
     RecordLink,
     HlmLabel,
@@ -204,7 +206,11 @@ const maxSerials = 200;
                               <a
                                 [routerLink]="[deliveredUnits, serial]"
                                 [queryParams]="query"
-                                >{{ serial }}</a>{{ last ? '' : ', ' }}
+                                ><nabs-record-icon
+                                  class="me-1.5 align-[-0.15em]"
+                                  kind="delivered-unit"
+                                />{{ serial }}</a
+                              >{{ last ? '' : ', ' }}
                             }
                           </small>
                         } @else {

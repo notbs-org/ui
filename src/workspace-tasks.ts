@@ -241,7 +241,7 @@ export class TaskActions {
  * next permitted actions, e.g. a late part that puts an order at risk. */
 @Component({
   selector: 'nabs-task-exception',
-  imports: [ActionIcon, HlmButtonImports, RouterLink],
+  imports: [RecordIcon, ActionIcon, HlmButtonImports, RouterLink],
   template: `
     @if (exception(); as more) {
       <div
@@ -259,7 +259,10 @@ export class TaskActions {
                 class="font-medium"
                 [routerLink]="target.route"
                 [queryParams]="target.queryParams"
-                >{{ ref.label }}</a
+                ><nabs-record-icon
+                  class="me-1.5 align-[-0.15em]"
+                  [kind]="target.route[0]"
+                />{{ ref.label }}</a
               >
             } @else {
               <span>{{ ref.label }}</span>

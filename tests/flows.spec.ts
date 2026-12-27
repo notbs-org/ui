@@ -139,7 +139,7 @@ test('A guided flow follows the quotation it created, and no other', async ({
   const next = page.getByRole('button', { name: 'Next', exact: true });
   await next.click();
   await page
-    .getByRole('combobox', { name: 'Article and revision' })
+    .getByRole('combobox', { name: 'Article and version' })
     .fill('NM-DRIVE');
   await page.getByRole('option', { name: /NM-DRIVE/ }).click();
   await next.click();

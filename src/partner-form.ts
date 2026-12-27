@@ -28,6 +28,7 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { debounceTime } from 'rxjs';
+import { RecordIcon } from './record-icon';
 import { ActionIcon } from './action-icon';
 import { ArticleApi, isLoopback } from './article-api';
 import type { Message } from './messages';
@@ -88,6 +89,7 @@ const address = () =>
 @Component({
   selector: 'nabs-partner-form',
   imports: [
+    RecordIcon,
     CashDiscountFields,
     ActionIcon,
     Feedback,
@@ -156,7 +158,10 @@ const address = () =>
                   <a
                     [routerLink]="[partnersRoute, match.id]"
                     [queryParams]="scopeQuery()"
-                    ><bdi>{{ match.code }} · {{ match.name }}</bdi></a
+                    ><nabs-record-icon
+                      class="me-1.5 align-[-0.15em]"
+                      kind="partner"
+                    /><bdi>{{ match.code }} · {{ match.name }}</bdi></a
                   >
                 }
                 {{ last ? '' : ',' }}

@@ -1,9 +1,12 @@
+import { LineArticles } from './line-articles';
+import { RecordIcon } from './record-icon';
 import { InternalOrderNew } from './internal-order-new';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { tagQuery } from './tag-values';
 import { MailNewBlock } from './mail-new-block';
 import { ActionIcon, RowAction } from './action-icon';
+import { salesOrderFileSegment } from './sales-order-flow';
 import {
   Component,
   computed,
@@ -109,6 +112,8 @@ class SalesDirectoryHistory {
 
 @Component({
   imports: [
+    LineArticles,
+    RecordIcon,
     HlmLabel,
     HlmNativeSelectImports,
     TagChips,
@@ -255,12 +260,32 @@ class SalesDirectoryHistory {
                   ]"
                   [queryParams]="scope"
                   (click)="rememberDirectory()"
-                  >{{ orderReference(order) }}</a
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="sales-order"
+                  />{{ orderReference(order) }}</a
                 >
+                <a
+                  class="ms-1"
+                  nabsRowAction="open"
+                  [label]="t()('salesOrderFileOpen')"
+                  [routerLink]="[salesOrdersRoute, order.id, fileSegment]"
+                  [queryParams]="scope"
+                  (click)="rememberDirectory()"
+                ></a>
               } @else {
                 {{ orderReference(order) }}
               }
-              <nabs-tag-chips class="ms-1" [tags]="order.tags" />
+              @if (order.tags?.length) {
+                <nabs-tag-chips class="mt-1 flex!" [tags]="order.tags" />
+              }
+            </ng-template>
+            <ng-template
+              [nabsCellOf]="message === 'busy' ? null : orders().items"
+              nabsCell="product"
+              let-row
+            >
+              <nabs-line-articles [lines]="row.order.lines" />
             </ng-template>
             <ng-template
               [nabsCellOf]="message === 'busy' ? null : orders().items"
@@ -468,6 +493,7 @@ export class SalesOrders {
     () => this.api.freshCredential() && this.api.canReadSales(),
   );
   protected readonly salesOrdersRoute = salesOrdersRoute;
+  protected readonly fileSegment = salesOrderFileSegment;
   protected readonly salesStatus = status;
   protected readonly orderScope = computed(() =>
     recordScopeQuery(this.api.grant()),

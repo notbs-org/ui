@@ -8,6 +8,7 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -25,6 +26,8 @@ import {
   assistantMailGrant,
   dismissDuplicate,
   duplicateGrants,
+  assistantRequestRoute,
+  deleteAssistantRequest,
   finishAssistantRequest,
   listAssistantRequests,
   mergeDuplicate,
@@ -45,6 +48,7 @@ import {
   type Duplicates,
   type StorageStatus,
 } from './assistant-package-api';
+import { ConfirmDialog } from './confirm-dialog';
 import { DocumentsContext } from './documents-context';
 import { Lookup, type LookupHit, type LookupSearch } from './lookup';
 import type { Message } from './messages';
@@ -53,7 +57,7 @@ import { Preferences } from './preferences';
 import { RecordList, type RecordColumn } from './record-list';
 import { recordScopeQuery } from './record-links';
 import { SearchCenter } from './search-center';
-import { Feedback, PageHeading, Section } from './ui';
+import { Feedback, PageHeading, Section, StatusLabel } from './ui';
 import { Values } from './values';
 
 /** Loads once per company and grant; a new company or session starts over. */
@@ -590,11 +594,29 @@ export class DuplicatesPage extends ScopedPage {
   }
 }
 
-const requestStates: Readonly<Record<AssistantRequest['state'], Message>> = {
-  accepted: 'assistantRequestAccepted',
-  ignored: 'assistantRequestIgnored',
-  rejected: 'assistantRequestRejected',
-};
+const requestStates = {
+  open: { label: 'assistantRequestOpen', tone: 'warning', icon: 'pending' },
+  done: { label: 'assistantRequestDone', tone: 'success', icon: 'done' },
+  ignored: {
+    label: 'assistantRequestIgnored',
+    tone: 'neutral',
+    icon: 'stopped',
+  },
+  rejected: {
+    label: 'assistantRequestRejected',
+    tone: 'error',
+    icon: 'attention',
+  },
+} as const;
+
+const requestState = (request: AssistantRequest) =>
+  requestStates[
+    request.state === 'accepted'
+      ? request.doneAt
+        ? 'done'
+        : 'open'
+      : request.state
+  ];
 
 type SenderRow = { address: string; person: LookupHit<string> | null };
 
@@ -609,9 +631,12 @@ type SenderRow = { address: string; person: LookupHit<string> | null };
     HlmButtonImports,
     HlmInputImports,
     HlmTableImports,
+    ConfirmDialog,
     Lookup,
     PageHeading,
+    RouterLink,
     Section,
+    StatusLabel,
   ],
   template: `
     <nabs-page-heading
@@ -621,7 +646,7 @@ type SenderRow = { address: string; person: LookupHit<string> | null };
     <nabs-feedback
       [message]="notice() ? t()(notice()!) : ''"
       [tone]="
-        notice() === 'assistantSendersSaved'
+        notice() === 'assistantSendersSaved' || notice() === 'mwDeleted'
           ? 'success'
           : notice() === 'busy' || !notice()
             ? 'neutral'
@@ -703,6 +728,9 @@ type SenderRow = { address: string; person: LookupHit<string> | null };
                 <th hlmTh scope="col">{{ t()('assistantRequestState') }}</th>
                 <th hlmTh scope="col">{{ t()('assistantRequestPerson') }}</th>
                 <th hlmTh scope="col">{{ t()('assistantRequestReply') }}</th>
+                <th hlmTh scope="col">
+                  <span class="sr-only">{{ t()('mwDelete') }}</span>
+                </th>
               </tr>
             </thead>
             <tbody hlmTBody>
@@ -713,14 +741,27 @@ type SenderRow = { address: string; person: LookupHit<string> | null };
                     <bdi>{{ request.from }}</bdi>
                   </td>
                   <td hlmTd class="whitespace-normal">
-                    <bdi>{{ request.subject }}</bdi>
+                    @if (request.state === 'accepted') {
+                      <a
+                        [routerLink]="[requestRoute, request.id]"
+                        [queryParams]="scopeQuery()"
+                        ><bdi>{{ request.subject || '–' }}</bdi></a
+                      >
+                    } @else {
+                      <bdi>{{ request.subject }}</bdi>
+                    }
                   </td>
                   <td
                     hlmTd
                     class="whitespace-normal"
                     [title]="request.reason ?? ''"
                   >
-                    {{ t()(states[request.state]) }}
+                    @let state = stateOf(request);
+                    <nabs-status-label
+                      [tone]="state.tone"
+                      [icon]="state.icon"
+                      >{{ t()(state.label) }}</nabs-status-label
+                    >
                   </td>
                   <td hlmTd>{{ request.userName ?? '—' }}</td>
                   <td hlmTd>
@@ -734,10 +775,26 @@ type SenderRow = { address: string; person: LookupHit<string> | null };
                           )
                     }}
                   </td>
+                  <td hlmTd class="text-end">
+                    <button
+                      hlmBtn
+                      variant="ghost"
+                      size="icon-sm"
+                      type="button"
+                      aria-haspopup="dialog"
+                      [hlmTooltip]="t()('mwDelete')"
+                      [attr.aria-label]="
+                        t()('mwDelete') + ': ' + request.subject
+                      "
+                      (click)="askDelete(request)"
+                    >
+                      <nabs-action-icon action="delete" />
+                    </button>
+                  </td>
                 </tr>
               } @empty {
                 <tr hlmTr>
-                  <td hlmTd colspan="6">{{ t()('assistantRequestsEmpty') }}</td>
+                  <td hlmTd colspan="7">{{ t()('assistantRequestsEmpty') }}</td>
                 </tr>
               }
             </tbody>
@@ -745,6 +802,7 @@ type SenderRow = { address: string; person: LookupHit<string> | null };
         </div>
       </nabs-section>
     }
+    <nabs-confirm-dialog #confirm (confirmed)="deleteRequest($event)" />
   `,
   styles: `
     :host {
@@ -779,7 +837,10 @@ export class AssistantMailPage extends ScopedPage {
   protected readonly requests = signal<AssistantRequest[] | null>(null);
   protected readonly notice = signal<Message | null>(null);
   protected readonly saving = signal(false);
-  protected readonly states = requestStates;
+  protected readonly stateOf = requestState;
+  protected readonly requestRoute = assistantRequestRoute;
+  private readonly confirm =
+    viewChild.required<ConfirmDialog<AssistantRequest>>('confirm');
   private users: LookupHit<string>[] = [];
 
   // People of the company by name, user name or mail address.
@@ -840,6 +901,30 @@ export class AssistantMailPage extends ScopedPage {
         ? null
         : 'assistantMailFailed',
     );
+  }
+
+  protected askDelete(request: AssistantRequest) {
+    const t = this.t();
+    this.confirm().ask({
+      value: request,
+      title: t('mwDeleteTitle'),
+      text: `${request.subject}\n${t('assistantRequestDeleteHelp')}`.trim(),
+      action: t('mwDeleteConfirm'),
+      icon: 'delete',
+      destructive: true,
+    });
+  }
+
+  protected async deleteRequest(request: AssistantRequest) {
+    const signal = this.lifetime.signal;
+    const deleted = await deleteAssistantRequest(request.id, this.call());
+    if (signal.aborted) return;
+    if (deleted.kind === 'ok') {
+      this.requests.update(
+        (log) => log?.filter(({ id }) => id !== request.id) ?? null,
+      );
+      this.notice.set('mwDeleted');
+    } else this.notice.set('mwActionFailed');
   }
 
   protected add() {

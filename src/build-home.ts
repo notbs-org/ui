@@ -521,7 +521,8 @@ export class BuildHome {
           header: true,
           wrap: true,
           summary: 'reference',
-          value: (run) => `${run.sku} / ${run.revision}`,
+          value: (run) => run.sku,
+          version: (run) => run.revision,
           link: (run) => ({
             route: [stockRunsRoute, run.run_id],
             queryParams: this.scope(),

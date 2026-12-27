@@ -1,3 +1,4 @@
+import { RecordIcon } from './record-icon';
 import { ArticleVersionBadge } from './article-version';
 import { PurchaseDue } from './purchase-due';
 import { BusinessDocuments } from './business-documents';
@@ -77,6 +78,7 @@ function received(
  */
 @Component({
   imports: [
+    RecordIcon,
     ArticleVersionBadge,
     BusinessDocuments,
     RecordLink,
@@ -165,7 +167,10 @@ function received(
             <dd>
               @if (orderLink(); as link) {
                 <a [routerLink]="link.route" [queryParams]="link.queryParams"
-                  ><bdi>{{ order.number }}</bdi></a
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="purchase-order"
+                  /><bdi>{{ order.number }}</bdi></a
                 >
               } @else {
                 <bdi>{{ order.number }}</bdi>

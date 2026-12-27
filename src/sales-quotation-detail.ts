@@ -493,7 +493,7 @@ type Pending = 'issue' | 'accept' | 'decline' | 'convert' | null;
                     [queryParams]="scope"
                   >
                     <nabs-action-icon action="next" />
-                    {{ t()('salesOrderFileOrder') }}
+                    {{ t()('orderOpen') }}
                   </a>
                 }
                 <button

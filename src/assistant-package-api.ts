@@ -357,6 +357,14 @@ export function readAssistantRequest(id: string, call: OwnerCall) {
   );
 }
 
+export function deleteAssistantRequest(id: string, call: OwnerCall) {
+  return ownerDone(
+    `${assistantRoot}/requests/${encodeURIComponent(id)}`,
+    undefined,
+    { ...call, method: 'DELETE' },
+  );
+}
+
 export function finishAssistantRequest(id: string, call: OwnerCall) {
   return ownerDone(
     `${assistantRoot}/requests/${encodeURIComponent(id)}/done`,

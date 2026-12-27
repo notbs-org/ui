@@ -1,4 +1,5 @@
 import { HlmRadioGroupImports } from '@spartan-ng/helm/radio-group';
+import { RecordIcon } from './record-icon';
 import { ArticleVersionBadge } from './article-version';
 import { ActionIcon } from './action-icon';
 import { RequiredFields } from './required-fields';
@@ -65,6 +66,7 @@ function nextLabels(current: string | null) {
 @Component({
   selector: 'nabs-article-versions',
   imports: [
+    RecordIcon,
     ArticleVersionBadge,
     HlmRadioGroupImports,
     RequiredFields,
@@ -315,7 +317,10 @@ function nextLabels(current: string | null) {
                       <a
                         [routerLink]="[goodsReceiptRoute, line.purchaseOrderId]"
                         [queryParams]="scopeQuery()"
-                        >{{
+                        ><nabs-record-icon
+                          class="me-1.5 align-[-0.15em]"
+                          kind="purchase-order"
+                        />{{
                           line.number ?? t()('articleVersionPurchaseDraft')
                         }}</a
                       >

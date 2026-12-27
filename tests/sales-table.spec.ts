@@ -146,6 +146,8 @@ for (const scenario of [
       scenario.width,
     );
     await draftRow.getByRole('link', { name: scenario.draftNumber }).focus();
+    // The order file lies between the order and its actions.
+    await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     const reviewAction = draftRow.getByRole('button', {
       name: scenario.review,
@@ -355,9 +357,7 @@ test('fixture: combined Sales rows keep their filter and owner page through Back
     `${bookmark(second.order_number)}&kind=legacy`,
   );
   const results = page.getByRole('table', { name: 'Saved orders' });
-  await expect(results).toContainText(
-    'NM-1000 (A) · 10 EA + NM-2000 (A) · 3 EA',
-  );
+  await expect(results).toContainText('NM-1000 A · 10 EA + NM-2000 A · 3 EA');
   await secondLink.press('Enter');
   await expect(
     page.getByRole('heading', { name: second.order_number }),

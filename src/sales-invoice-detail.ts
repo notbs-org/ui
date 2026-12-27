@@ -744,7 +744,10 @@ const earliest = () => {
                 <a
                   [routerLink]="[salesOrdersRoute, saved.orderId]"
                   [queryParams]="orderScope()"
-                  >{{ t()('invoiceToOrder') }}</a
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="sales-order"
+                  />{{ t()('invoiceToOrder') }}</a
                 >
               }
             </p>
@@ -900,7 +903,10 @@ const earliest = () => {
                   <a
                     [routerLink]="[invoicesRoute, own.invoiceId]"
                     [queryParams]="scopeQuery()"
-                    >{{ deductionText(own) }}</a
+                    ><nabs-record-icon
+                      class="me-1.5 align-[-0.15em]"
+                      kind="invoice"
+                    />{{ deductionText(own) }}</a
                   >
                 </dt>
                 <dd>

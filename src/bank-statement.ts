@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmLabel } from '@spartan-ng/helm/label';
+import { RecordIcon } from './record-icon';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import { CompanyFunctionsSetting } from './company-functions';
@@ -65,6 +66,7 @@ const pickLimit = 20;
 // reads the same file again, so the list always shows what is recorded now.
 @Component({
   imports: [
+    RecordIcon,
     ActionIcon,
     Feedback,
     HlmButton,
@@ -178,7 +180,10 @@ const pickLimit = 20;
                         class="whitespace-nowrap"
                         [routerLink]="[invoicesRoute, invoice.id]"
                         [queryParams]="scopeQuery()"
-                        >{{ invoice.number }}</a
+                        ><nabs-record-icon
+                          class="me-1.5 align-[-0.15em]"
+                          kind="invoice"
+                        />{{ invoice.number }}</a
                       >
                       <small class="text-muted-foreground">
                         {{ invoice.customer }} · {{ balance(invoice) }}</small
@@ -212,7 +217,10 @@ const pickLimit = 20;
                         class="whitespace-nowrap"
                         [routerLink]="[invoicesRoute, proposal.invoice.id]"
                         [queryParams]="scopeQuery()"
-                        >{{ proposal.invoice.number }}</a
+                        ><nabs-record-icon
+                          class="me-1.5 align-[-0.15em]"
+                          kind="invoice"
+                        />{{ proposal.invoice.number }}</a
                       >
                       <small class="text-muted-foreground">
                         {{ proposal.invoice.customer }} ·

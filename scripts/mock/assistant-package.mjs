@@ -264,6 +264,10 @@ export function simulateAssistantPackage(state, method, path, query, body) {
   );
   const request = one && state.requests.find(({ id }) => id === one[1]);
   if (!request) return { status: 404, json: { error: 'not_found' } };
+  if (!one[2] && method === 'DELETE') {
+    state.requests = state.requests.filter(({ id }) => id !== one[1]);
+    return { status: 204 };
+  }
   if (one[2] && method === 'POST') {
     request.done_at ??= new Date().toISOString();
     return { status: 204 };

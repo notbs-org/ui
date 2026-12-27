@@ -192,7 +192,10 @@ type Read = 'busy' | 'denied' | 'missing' | 'failed' | File;
                 class="me-3"
                 [routerLink]="[partners, merged.id, 'file']"
                 queryParamsHandling="preserve"
-                >{{ merged.name }} ({{ merged.code }})</a
+                ><nabs-record-icon
+                  class="me-1.5 align-[-0.15em]"
+                  kind="partner"
+                />{{ merged.name }} ({{ merged.code }})</a
               >
             }
           </p>

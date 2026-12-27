@@ -14,6 +14,7 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { RecordIcon } from './record-icon';
 import { stepBy } from './actor-name';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
@@ -69,6 +70,7 @@ const today = () => new Date().toLocaleDateString('sv');
  * when it is due; several due periods are billed one after the other. */
 @Component({
   imports: [
+    RecordIcon,
     ActionIcon,
     DateField,
     Feedback,
@@ -258,7 +260,10 @@ const today = () => new Date().toLocaleDateString('sv');
                 <a
                   [routerLink]="[invoicesRoute, last.id]"
                   [queryParams]="scopeQuery()"
-                  >{{ last.number }}</a
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="invoice"
+                  />{{ last.number }}</a
                 >
               </dd>
             }

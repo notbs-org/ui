@@ -1,3 +1,5 @@
+import { HlmTooltip } from '@spartan-ng/helm/tooltip';
+import { MailDeleteDialog } from './mail-dialogs';
 import {
   Component,
   computed,
@@ -10,6 +12,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { RecordIcon } from './record-icon';
 import { ActionIcon } from './action-icon';
 import { formatBytes } from './administration-format';
 import { ArticleApi, isArticleId } from './article-api';
@@ -96,6 +99,8 @@ function attachmentText(
 // the intake filter's reason; nothing skipped was stored or opened.
 @Component({
   imports: [
+    HlmTooltip,
+    MailDeleteDialog,
     ActionIcon,
     Feedback,
     FilterBar,
@@ -181,9 +186,11 @@ function attachmentText(
               <ng-template [nabsCellOf]="items" nabsCell="work" let-mail>
                 @if (mail.work; as work) {
                   <span class="grid justify-items-start gap-0.5">
-                    <nabs-status-label [tone]="workTone[work.state]">{{
-                      t()(workLabel[work.state])
-                    }}</nabs-status-label>
+                    <nabs-status-label
+                      [tone]="workTone[work.state]"
+                      [icon]="workIcon[work.state]"
+                      >{{ t()(workLabel[work.state]) }}</nabs-status-label
+                    >
                     @if (work.state === 'deleted' && mail.trash; as trash) {
                       <span class="text-xs text-muted-foreground">{{
                         t()(trashLabel[trash.state])
@@ -220,6 +227,22 @@ function attachmentText(
                   }}</nabs-status-label>
                 }
               </ng-template>
+              <ng-template [nabsCellOf]="items" nabsCell="actions" let-mail>
+                @if (mail.work && mail.work.state !== 'deleted') {
+                  <button
+                    hlmBtn
+                    variant="ghost"
+                    size="icon-sm"
+                    type="button"
+                    aria-haspopup="dialog"
+                    [hlmTooltip]="t()('mwDelete')"
+                    [attr.aria-label]="t()('mwDelete') + ': ' + mail.subject"
+                    (click)="remove.open(mail)"
+                  >
+                    <nabs-action-icon action="delete" />
+                  </button>
+                }
+              </ng-template>
             </nabs-record-list>
           } @else {
             <nabs-feedback [message]="t()('inboxEmpty')" />
@@ -239,6 +262,7 @@ function attachmentText(
           }
         }
       </section>
+      <nabs-mail-delete-dialog #remove (changed)="reload()" />
     }
   `,
 })
@@ -271,6 +295,12 @@ export class InboundMail {
     assigned: 'neutral',
     done: 'success',
     deleted: 'neutral',
+  } as const;
+  protected readonly workIcon = {
+    new: 'attention',
+    assigned: 'pending',
+    done: 'done',
+    deleted: 'stopped',
   } as const;
   protected readonly trashLabel = {
     pending: 'inboxTrashPending',
@@ -376,6 +406,9 @@ export class InboundMail {
       { key: 'attachments', label: t('inboxAttachments') },
       { key: 'work', label: t('inboxWork') },
       { key: 'status', summary: 'status', label: t('inboxStatus') },
+      ...(this.api.grant()?.permissions.includes(mailWorkGrants.process)
+        ? [{ key: 'actions', label: t('mwDelete'), hiddenLabel: true }]
+        : []),
     ];
   });
 
@@ -461,6 +494,7 @@ type Row = MailAttachment & { index: number };
 // be checked as a supplier invoice.
 @Component({
   imports: [
+    RecordIcon,
     ActionIcon,
     Feedback,
     HlmButton,
@@ -583,7 +617,10 @@ type Row = MailAttachment & { index: number };
                   <a
                     [routerLink]="record.route"
                     [queryParams]="record.queryParams"
-                    >{{ record.label }}</a
+                    ><nabs-record-icon
+                      class="me-1.5 align-[-0.15em]"
+                      [kind]="record.route[0]"
+                    />{{ record.label }}</a
                   >
                 }
               </dd>

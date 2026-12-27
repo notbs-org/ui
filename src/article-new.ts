@@ -31,6 +31,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { debounceTime, map } from 'rxjs';
+import { RecordIcon } from './record-icon';
 import { ActionIcon } from './action-icon';
 import { ArticleApi, isLoopback, type Article } from './article-api';
 import { ArticleNewUnits } from './article-new-units';
@@ -137,6 +138,7 @@ type ClassChoice = { id: string; revision: number; name: string };
  * prices, attributes, tags, images and files follow in the same save. */
 @Component({
   imports: [
+    RecordIcon,
     HlmTooltip,
     ActionIcon,
     ArticleNewUnits,
@@ -258,7 +260,10 @@ type ClassChoice = { id: string; revision: number; name: string };
                       <a
                         [routerLink]="['/products', match.id]"
                         [queryParams]="scopeQuery()"
-                        ><bdi>{{ match.sku }} · {{ match.name }}</bdi></a
+                        ><nabs-record-icon
+                          class="me-1.5 align-[-0.15em]"
+                          kind="article"
+                        /><bdi>{{ match.sku }} · {{ match.name }}</bdi></a
                       >{{ last ? '' : ',' }}
                     }
                     – {{ t()('articleNewSimilarHint') }}

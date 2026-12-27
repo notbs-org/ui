@@ -14,6 +14,7 @@ import {
   LucideTriangleExclamationPoint,
 } from '@lucide/angular';
 import { HlmBadge } from '@spartan-ng/helm/badge';
+import { RecordIcon } from './record-icon';
 import { ArticleApi, salesOrderRead } from './article-api';
 import { assemblyOrdersRoute } from './assembly-order-api';
 import { mailRecordLabel, mailRecordLink } from './mail-work-links';
@@ -71,6 +72,7 @@ const areaLabels: Record<string, Message> = {
 @Component({
   selector: 'nabs-order-risk',
   imports: [
+    RecordIcon,
     HlmBadge,
     LucideOctagonExclamationPoint,
     LucideTriangleExclamationPoint,
@@ -122,7 +124,10 @@ const areaLabels: Record<string, Message> = {
                     class="font-medium"
                     [routerLink]="link.route"
                     [queryParams]="link.queryParams"
-                    >{{ ref.label }}</a
+                    ><nabs-record-icon
+                      class="me-1.5 align-[-0.15em]"
+                      [kind]="link.route[0]"
+                    />{{ ref.label }}</a
                   >
                 } @else {
                   <span>{{ ref.label }}</span>

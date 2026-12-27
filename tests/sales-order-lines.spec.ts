@@ -157,7 +157,7 @@ test('fixture: multi-line and cancelled orders read with lines, totals, delivery
   await page.getByRole('link', { name: 'Sales', exact: true }).click();
   const multiRow = main.getByRole('row', { name: /SO-00000101/ });
   await expect(multiRow).toContainText(
-    'NM-1000 (A) · 2 EA + NM-2000 (A) · 1,500 EA',
+    'NM-1000 A · 2 EA + NM-2000 A · 1,500 EA',
   );
   await expect(multiRow).toContainText('Confirmed');
   // A multi-line order has no single reservation link in the list.

@@ -503,7 +503,7 @@ test('fixture: a customer request opens a quotation with its customer, articles 
   );
   await expect(main.getByRole('textbox', { name: 'Pieces' })).toHaveValue('20');
   await expect(
-    main.getByRole('combobox', { name: 'Article and revision' }),
+    main.getByRole('combobox', { name: 'Article and version' }),
   ).toHaveValue(/^NM-MOTOR-48 · Drive motor 48 V/);
   // Nothing is saved until the person checks and saves it.
   expect(writes).toEqual([]);

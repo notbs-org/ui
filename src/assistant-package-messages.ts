@@ -58,7 +58,9 @@ export const assistantPackageEn = {
   assistantRequestIsDone: 'Done on {date}.',
   assistantRequestMissing: 'This request does not exist or is not yours.',
   assistantRequestFailed: 'The request could not be loaded. Try again.',
-  assistantRequestAccepted: 'Accepted',
+  assistantRequestOpen: 'Open',
+  assistantRequestDeleteHelp:
+    'The mail disappears here and moves to the trash folder of the mailbox. Its files stay under Documents.',
   assistantRequestIgnored: 'Ignored: unknown sender',
   assistantRequestRejected: 'Rejected',
   assistantRequestSent: 'sent',
@@ -205,7 +207,9 @@ export const assistantPackageDe: Record<
     'Diese Anfrage gibt es nicht oder sie ist nicht deine.',
   assistantRequestFailed:
     'Die Anfrage konnte nicht geladen werden. Versuch es noch einmal.',
-  assistantRequestAccepted: 'Angenommen',
+  assistantRequestOpen: 'Offen',
+  assistantRequestDeleteHelp:
+    'Die Mail verschwindet hier und kommt in den Papierkorb des Postfachs. Ihre Dateien bleiben unter Dokumente.',
   assistantRequestIgnored: 'Ignoriert: unbekannter Absender',
   assistantRequestRejected: 'Abgelehnt',
   assistantRequestSent: 'gesendet',

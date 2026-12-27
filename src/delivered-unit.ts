@@ -356,7 +356,10 @@ const localDay = (at: string) => {
                           <a
                             [routerLink]="link.route"
                             [queryParams]="scopeQuery()"
-                            >{{ link.text }}</a
+                            ><nabs-record-icon
+                              class="me-1.5 align-[-0.15em]"
+                              [kind]="link.route[0]"
+                            />{{ link.text }}</a
                           >
                         }
                       </p>
@@ -491,7 +494,10 @@ const localDay = (at: string) => {
                             <a
                               [routerLink]="[deliveredUnits, own.serial]"
                               [queryParams]="unitQuery(own.id)"
-                              >{{ serialText(row.serial) }}</a
+                              ><nabs-record-icon
+                                class="me-1.5 align-[-0.15em]"
+                                kind="delivered-unit"
+                              />{{ serialText(row.serial) }}</a
                             >
                           } @else {
                             {{ serialText(row.serial) }}
@@ -613,7 +619,10 @@ const localDay = (at: string) => {
                     <a
                       [routerLink]="[partners, customer]"
                       [queryParams]="scopeQuery()"
-                      >{{ name }}</a
+                      ><nabs-record-icon
+                        class="me-1.5 align-[-0.15em]"
+                        kind="partner"
+                      />{{ name }}</a
                     >
                   } @else {
                     {{ t()('unitCustomerUnread') }}

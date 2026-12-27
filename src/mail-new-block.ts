@@ -12,6 +12,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { RecordIcon } from './record-icon';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import { inboundMailRoute } from './mail-api';
@@ -45,6 +46,7 @@ const rank: Record<MailPriority, number> = { high: 0, normal: 1, low: 2 };
 @Component({
   selector: 'nabs-mail-new',
   imports: [
+    RecordIcon,
     HlmTooltip,
     ActionIcon,
     Feedback,
@@ -140,7 +142,10 @@ const rank: Record<MailPriority, number> = { high: 0, normal: 1, low: 2 };
                       <a
                         [routerLink]="target.route"
                         [queryParams]="target.queryParams"
-                        >{{ label(ref) }}</a
+                        ><nabs-record-icon
+                          class="me-1.5 align-[-0.15em]"
+                          [kind]="target.route[0]"
+                        />{{ label(ref) }}</a
                       >
                     } @else {
                       <span>{{ label(ref) }}</span>
@@ -159,7 +164,10 @@ const rank: Record<MailPriority, number> = { high: 0, normal: 1, low: 2 };
                           class="text-xs"
                           [routerLink]="target.route"
                           [queryParams]="target.queryParams"
-                          >{{ label(partner) }}</a
+                          ><nabs-record-icon
+                            class="me-1.5 align-[-0.15em]"
+                            [kind]="target.route[0]"
+                          />{{ label(partner) }}</a
                         >
                       }
                     }

@@ -1,5 +1,5 @@
 import { HlmButton } from '@spartan-ng/helm/button';
-import { NgTemplateOutlet } from '@angular/common';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -7,10 +7,13 @@ import {
   input,
   output,
   type TemplateRef,
+  type Type,
 } from '@angular/core';
 import { RouterLink, type Params } from '@angular/router';
 import {
   LucideArrowUpRight,
+  LucideCircleArrowRight,
+  LucideHistory,
   LucideOctagonExclamationPoint,
   LucidePaperclip,
   LucideTriangleExclamationPoint,
@@ -19,6 +22,7 @@ import { HlmAvatarImports } from '@spartan-ng/helm/avatar';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 import { Preferences } from './preferences';
+import { RecordIcon } from './record-icon';
 import { RecordLink } from './record-link';
 import { ProcessStrip, type ProcessStage } from './process-strip';
 import type { StageSeverity, TimelineAttachment } from './record-file-api';
@@ -29,6 +33,10 @@ import { incompleteNotice } from './record-incomplete';
 
 export interface FileLink {
   readonly key: string;
+  /** The record's kind, for its symbol. */
+  readonly kind?: string;
+  /** Instead of the kind's symbol. */
+  readonly icon?: Type<unknown>;
   readonly label: string;
   /** The kind and the owner's state word, translated where known. */
   readonly detail?: string;
@@ -38,6 +46,7 @@ export interface FileLink {
 
 export interface FileFact {
   readonly label: string;
+  readonly icon?: Type<unknown>;
   readonly value: string;
   /** Shows the value with the person's initials. */
   readonly person?: boolean;
@@ -63,6 +72,7 @@ export interface FileNextStep {
 export interface FileTab {
   readonly id: string;
   readonly label: string;
+  readonly icon?: Type<unknown>;
   readonly count?: number;
   readonly template: TemplateRef<unknown>;
 }
@@ -92,12 +102,16 @@ const initials = (name: string) =>
     HlmBadge,
     HlmTabsImports,
     LucideArrowUpRight,
+    LucideCircleArrowRight,
+    LucideHistory,
     LucideOctagonExclamationPoint,
     LucidePaperclip,
     LucideTriangleExclamationPoint,
+    NgComponentOutlet,
     NgTemplateOutlet,
     PageHeading,
     ProcessStrip,
+    RecordIcon,
     RecordTimeline,
     RouterLink,
   ],
@@ -127,6 +141,7 @@ const initials = (name: string) =>
       }
       <ng-content select="[actions]" />
     </nabs-page-heading>
+    <ng-content select="[views]" />
     @if (stages().length) {
       <nabs-process-strip
         [label]="processLabel()"
@@ -144,7 +159,19 @@ const initials = (name: string) =>
             </h2>
             <ul class="m-0 grid list-none gap-3 p-0">
               @for (link of links(); track link.key) {
-                <li class="grid gap-0.5">
+                <li
+                  class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-0.5"
+                >
+                  <span
+                    class="row-span-2 inline-flex size-8 items-center justify-center rounded-md bg-primary/10 text-primary [&_svg]:size-4"
+                    aria-hidden="true"
+                  >
+                    @if (link.icon) {
+                      <ng-container *ngComponentOutlet="link.icon" />
+                    } @else {
+                      <nabs-record-icon [kind]="link.kind" />
+                    }
+                  </span>
                   @if (link.route) {
                     <a
                       class="inline-flex items-center gap-1 font-mono text-sm font-semibold whitespace-nowrap"
@@ -181,8 +208,9 @@ const initials = (name: string) =>
           <div hlmTabsList variant="line" class="w-full justify-start border-b">
             <button
               hlmTabsTrigger="timeline"
-              class="flex-none px-3 text-muted-foreground"
+              class="flex-none gap-2 px-3 text-muted-foreground"
             >
+              <svg lucideHistory aria-hidden="true"></svg>
               {{ t()('recordTimeline') }}
             </button>
             @for (tab of tabs(); track tab.id) {
@@ -190,6 +218,11 @@ const initials = (name: string) =>
                 [hlmTabsTrigger]="tab.id"
                 class="flex-none gap-2 px-3 text-muted-foreground"
               >
+                @if (tab.icon) {
+                  <span class="inline-flex [&_svg]:size-4" aria-hidden="true"
+                    ><ng-container *ngComponentOutlet="tab.icon"
+                  /></span>
+                }
                 {{ tab.label }}
                 @if (tab.count !== undefined) {
                   <span hlmBadge variant="secondary" class="tabular-nums">{{
@@ -202,6 +235,7 @@ const initials = (name: string) =>
               hlmTabsTrigger="documents"
               class="flex-none gap-2 px-3 text-muted-foreground"
             >
+              <svg lucidePaperclip aria-hidden="true"></svg>
               {{ t()('recordDocuments') }}
               <span hlmBadge variant="secondary" class="tabular-nums">{{
                 documents().length
@@ -285,7 +319,14 @@ const initials = (name: string) =>
                 <div
                   class="flex items-center justify-between gap-3 border-b py-2.5 last:border-b-0"
                 >
-                  <dt class="text-sm wrap-normal text-muted-foreground">
+                  <dt
+                    class="inline-flex items-center gap-2 text-sm wrap-normal text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0"
+                  >
+                    @if (fact.icon) {
+                      <span class="inline-flex" aria-hidden="true"
+                        ><ng-container *ngComponentOutlet="fact.icon"
+                      /></span>
+                    }
                     {{ fact.label }}
                   </dt>
                   <dd
@@ -300,9 +341,12 @@ const initials = (name: string) =>
                         >
                       </span>
                     }
-                    <nabs-record-link kind="partner" [ref]="fact.partnerId">{{
-                      fact.value
-                    }}</nabs-record-link>
+                    <nabs-record-link
+                      kind="partner"
+                      [symbol]="!fact.icon"
+                      [ref]="fact.partnerId"
+                      >{{ fact.value }}</nabs-record-link
+                    >
                   </dd>
                 </div>
               }
@@ -350,7 +394,15 @@ const initials = (name: string) =>
             class="rounded-lg border bg-card p-4 text-card-foreground"
             [attr.aria-labelledby]="ids + 'next'"
           >
-            <h2 class="mt-0 mb-2 text-base font-semibold" [id]="ids + 'next'">
+            <h2
+              class="mt-0 mb-2 flex items-center gap-2 text-base font-semibold"
+              [id]="ids + 'next'"
+            >
+              <svg
+                lucideCircleArrowRight
+                class="size-5 text-primary"
+                aria-hidden="true"
+              ></svg>
               {{ t()('recordNextStep') }}
             </h2>
             <ng-container *ngTemplateOutlet="steps" />

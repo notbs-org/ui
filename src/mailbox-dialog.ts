@@ -29,6 +29,8 @@ import {
 import { mailErrorText } from './mail-errors';
 import type { Message } from './messages';
 import { Preferences } from './preferences';
+import { RouterLink } from '@angular/router';
+import { assistantMailRoute } from './assistant-package-api';
 import { Feedback } from './ui';
 
 const endpoint = (port: number, tls: MailSecurity) =>
@@ -56,6 +58,7 @@ const endpoint = (port: number, tls: MailSecurity) =>
     HlmLabelImports,
     HlmNativeSelectImports,
     ReactiveFormsModule,
+    RouterLink,
   ],
   template: `
     <hlm-dialog #dialog (closed)="notice.set(null)">
@@ -111,6 +114,18 @@ const endpoint = (port: number, tls: MailSecurity) =>
             <p class="m-0 text-xs text-muted-foreground">
               {{ t()(sendsOnly() ? 'mbSystemHelp' : 'mbPurposesHelp') }}
             </p>
+            @if (chosen().includes('assistant')) {
+              <p class="m-0 text-xs text-muted-foreground">
+                {{ t()('mbAssistantHelp') }}
+                <a
+                  class="text-primary underline"
+                  [routerLink]="assistantMail"
+                  queryParamsHandling="preserve"
+                  (click)="ctx.close()"
+                  >{{ t()('assistantSenders') }}</a
+                >
+              </p>
+            }
           </fieldset>
           <div class="grid gap-4" [class.sm:grid-cols-2]="!sendsOnly()">
             @for (side of sides(); track side.key) {
@@ -271,6 +286,7 @@ export class MailboxDialog {
   private readonly dialog = viewChild<HlmDialog>('dialog');
   readonly saved = output<MailboxEntry>();
   protected readonly purposes = mailboxPurposes;
+  protected readonly assistantMail = assistantMailRoute;
   protected readonly securities: MailSecurity[] = ['tls', 'starttls', 'none'];
   private readonly inbox = { key: 'imap', label: 'mbInbox' } as const;
   private readonly outbox = { key: 'smtp', label: 'mbOutbox' } as const;

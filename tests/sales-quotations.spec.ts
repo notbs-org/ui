@@ -808,7 +808,7 @@ test('Multi-line quotations show lines and totals and convert as a whole', async
   const directory = main.getByRole('table', { name: 'Sales quotations' });
   await expect(
     directory.getByRole('row', { name: /SQ-00000011/ }),
-  ).toContainText('NM-1000 (A) · 3 EA + 2 more lines');
+  ).toContainText('NM-1000 A · 3 EA + 2 more lines');
 
   await visit(page, `/sales/quotations/${multiLine.draft}?${scope}`);
   const lines = main.getByRole('table', { name: 'Lines' });
@@ -1144,7 +1144,7 @@ test('A Master Data article is found by number or name and quoted without a prod
   await main.getByRole('link', { name: 'New quotation' }).click();
   await chooseCustomer(page);
   const first = main.getByRole('group', { name: 'Line 1' });
-  const product = first.getByRole('combobox', { name: 'Article and revision' });
+  const product = first.getByRole('combobox', { name: 'Article and version' });
   const option = page
     .getByRole('listbox')
     .getByRole('option', { name: 'PRT-3028 · Synthetic cable tie' });
@@ -1270,7 +1270,7 @@ test('Lines take own prices, a flat rate and formatted texts, and keep them when
   await chooseCustomer(page);
   const choose = async (line: Locator, name: string, option: RegExp) => {
     await line
-      .getByRole('combobox', { name: 'Article and revision' })
+      .getByRole('combobox', { name: 'Article and version' })
       .fill(name);
     await page
       .getByRole('listbox')
@@ -1430,7 +1430,7 @@ test('The standard sales role quotes a catalog article without planning read', a
   await main.getByRole('link', { name: 'New quotation' }).click();
   await chooseCustomer(page);
   const first = main.getByRole('group', { name: 'Line 1' });
-  const product = first.getByRole('combobox', { name: 'Article and revision' });
+  const product = first.getByRole('combobox', { name: 'Article and version' });
   await expect(product).toHaveAttribute('placeholder', 'Article no. or name');
   // A lower-case entry finds the same article number.
   await product.fill('nm-sensor');
@@ -1517,7 +1517,7 @@ test('A Master Data service is quoted in hours with decimals', async ({
   await chooseCustomer(page);
   const first = main.getByRole('group', { name: 'Line 1' });
   await first
-    .getByRole('combobox', { name: 'Article and revision' })
+    .getByRole('combobox', { name: 'Article and version' })
     .fill('SRV-COMM');
   await page
     .getByRole('listbox')
@@ -1749,7 +1749,7 @@ async function chooseProduct(
   option: RegExp,
 ) {
   await line
-    .getByRole('combobox', { name: 'Article and revision' })
+    .getByRole('combobox', { name: 'Article and version' })
     .fill(search);
   await page.getByRole('option', { name: option }).click();
 }

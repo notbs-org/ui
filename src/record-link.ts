@@ -61,7 +61,7 @@ export function articleLink(
   imports: [NgTemplateOutlet, RecordIcon, RouterLink],
   template: `
     <ng-template #text>
-      @if (kind() !== 'article' && ref()) {
+      @if (symbol() && kind() !== 'article' && ref()) {
         <nabs-record-icon class="me-1.5 align-[-0.15em]" [kind]="kind()" />
       }
       <ng-content
@@ -83,6 +83,8 @@ export function articleLink(
 export class RecordLink {
   readonly kind = input.required<keyof typeof targets>();
   readonly ref = input.required<string | null | undefined>();
+  /** Off where the place already shows it. */
+  readonly symbol = input(true);
   private readonly api = inject(ArticleApi);
   protected readonly link = computed(() => {
     const ref = this.ref();

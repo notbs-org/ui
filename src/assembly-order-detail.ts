@@ -373,7 +373,10 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
                       <a
                         [routerLink]="[unitsRoute, unit.serial]"
                         [queryParams]="unitQuery(unit.id)"
-                        >{{ unit.serial }}</a
+                        ><nabs-record-icon
+                          class="me-1.5 align-[-0.15em]"
+                          kind="delivered-unit"
+                        />{{ unit.serial }}</a
                       >
                     } @else {
                       <bdi>{{ unit.serial }}</bdi>

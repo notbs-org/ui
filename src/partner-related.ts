@@ -8,6 +8,7 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { RecordIcon } from './record-icon';
 import { ArticleApi, purchaseOrderRead, salesOrderRead } from './article-api';
 import type { Message } from './messages';
 import type { PartnerRecord } from './partner-api';
@@ -40,7 +41,7 @@ type Group =
  */
 @Component({
   selector: 'nabs-partner-related',
-  imports: [Feedback, RouterLink, StatusLabel],
+  imports: [RecordIcon, Feedback, RouterLink, StatusLabel],
   template: `
     <section class="card" [attr.aria-labelledby]="headingId">
       <h2 [id]="headingId">{{ t()('partnerRelated') }}</h2>
@@ -68,8 +69,11 @@ type Group =
               <ul role="list">
                 @for (row of state.rows; track row.id) {
                   <li>
-                    <a [routerLink]="row.route" [queryParams]="scope()">
-                      <bdi class="reference">{{ row.label }}</bdi>
+                    <a [routerLink]="row.route" [queryParams]="scope()"
+                      ><nabs-record-icon
+                        class="me-1.5 align-[-0.15em]"
+                        [kind]="row.route[0]"
+                      /><bdi class="reference">{{ row.label }}</bdi>
                     </a>
                     <span>{{ row.detail }}</span>
                     @if (row.status) {

@@ -1,4 +1,5 @@
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
+import { RecordIcon } from './record-icon';
 import { ActionIcon } from './action-icon';
 import { RequiredFields } from './required-fields';
 import {
@@ -90,6 +91,7 @@ const breakDetails: Record<string, Message> = {
 @Component({
   selector: 'nabs-article-commercial',
   imports: [
+    RecordIcon,
     HlmCollapsibleImports,
     LucideChevronRight,
     UnitPipe,
@@ -157,7 +159,10 @@ const breakDetails: Record<string, Message> = {
                 <a
                   [routerLink]="[partnersRoute, named.id]"
                   [queryParams]="scopeQuery()"
-                  ><bdi>{{ named.code }}</bdi> · <bdi>{{ named.name }}</bdi></a
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="partner"
+                  /><bdi>{{ named.code }}</bdi> · <bdi>{{ named.name }}</bdi></a
                 >
               } @else {
                 {{ t()('articleSupplierRecorded') }}

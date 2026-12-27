@@ -1,3 +1,4 @@
+import { RecordIcon } from './record-icon';
 import { ArticleVersionBadge } from './article-version';
 import { LinePicture } from './line-picture';
 import { AssistantPanel } from './assistant-panel';
@@ -33,7 +34,6 @@ import {
   LucideBan,
   LucideCalendarCheck,
   LucideWrench,
-  LucideFolderOpen,
   LucideTriangleExclamationPoint,
 } from '@lucide/angular';
 import { ArticleApi, isArticleId, salesOrderRead } from './article-api';
@@ -107,12 +107,14 @@ import { stepBy } from './actor-name';
 import { orderPurchasingGrants } from './order-purchasing-api';
 import { Feedback, PageHeading, parentCrumbs, StatusLabel } from './ui';
 import { DocumentTitle } from './document-title';
+import { OrderViews } from './order-views';
 import { salesOrderFileSegment } from './sales-order-flow';
 
 type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
 
 @Component({
   imports: [
+    RecordIcon,
     ArticleVersionBadge,
     DeliveryAbroadNote,
     WorkingTimeButton,
@@ -121,7 +123,6 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
     RecordTags,
     OrderRisk,
     MailConversation,
-    LucideFolderOpen,
     LucideTriangleExclamationPoint,
     ActionIcon,
     PriceBreakNote,
@@ -146,6 +147,7 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
     StatusLabel,
     OrderPurchasing,
     OrderShipping,
+    OrderViews,
     OrderChangeHeld,
     SalesOrderActions,
     SalesOrderConfirm,
@@ -161,19 +163,12 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
       [subtitle]="subtitle()"
     >
       @if (order(); as saved) {
-        <a
-          hlmBtn
-          variant="outline"
-          class="no-underline"
-          [routerLink]="[salesOrdersRoute, saved.id, fileSegment]"
-          [queryParams]="scopeQuery()"
-        >
-          <svg lucideFolderOpen aria-hidden="true"></svg>
-          {{ t()('salesOrderFileOpen') }}
-        </a>
         <nabs-working-time-button kind="sales_order" [record]="saved.id" />
       }
     </nabs-page-heading>
+    @if (order(); as saved) {
+      <nabs-order-views [orderId]="saved.id" current="order" />
+    }
     @if (!order()?.internal) {
       <nabs-process-strip
         [label]="t()('salesNavigation')"
@@ -905,7 +900,10 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
               class="block"
               [routerLink]="[assemblyRoute, order.id]"
               [queryParams]="scopeQuery()"
-              >{{ order.number }}</a
+              ><nabs-record-icon
+                class="me-1.5 align-[-0.15em]"
+                kind="assembly-order"
+              />{{ order.number }}</a
             >
             <span class="block text-xs text-muted-foreground">{{
               summary(order)
@@ -1093,7 +1091,6 @@ export class SalesOrderDetail {
   });
   protected readonly salesStatus = status;
   protected readonly salesOrdersRoute = salesOrdersRoute;
-  protected readonly fileSegment = salesOrderFileSegment;
   protected readonly pdfBusy = signal(false);
   protected readonly pdfMessage = signal<Message | null>(null);
   private pdfController: AbortController | null = null;

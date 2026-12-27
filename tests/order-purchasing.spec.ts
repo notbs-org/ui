@@ -1384,7 +1384,7 @@ test('fixture: reorder to the minimum stock drafts, issues and mails a purchase 
   ).toHaveText('4');
   const scopeQuery = `tenant=${scope.tenant_id}&organization=${scope.organization_id}`;
   await expect(
-    below.getByRole('link', { name: 'NM-1000 / A · Linear module' }),
+    below.getByRole('link', { name: /NM-1000 · Linear module/ }),
   ).toHaveAttribute('href', `/products/sku/NM-1000?${scopeQuery}`);
   await expect(main).toContainText(
     'There are more articles with a minimum stock that were not checked yet.',

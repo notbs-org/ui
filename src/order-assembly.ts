@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { RecordIcon } from './record-icon';
 import { RecordLink } from './record-link';
 import { RequiredFields } from './required-fields';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -143,6 +144,7 @@ export function assemblySummary(
 @Component({
   selector: 'nabs-order-assembly',
   imports: [
+    RecordIcon,
     RecordLink,
     RequiredFields,
     ActionIcon,
@@ -195,7 +197,10 @@ export function assemblySummary(
                     <a
                       [routerLink]="[assemblyRoute, order.id]"
                       [queryParams]="scopeQuery()"
-                      >{{ order.number }}</a
+                      ><nabs-record-icon
+                        class="me-1.5 align-[-0.15em]"
+                        kind="assembly-order"
+                      />{{ order.number }}</a
                     >
                     <nabs-status-label
                       [tone]="

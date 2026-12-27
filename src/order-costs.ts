@@ -1,13 +1,25 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { NgComponentOutlet } from '@angular/common';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  type Type,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   LucideCalculator,
   LucideClock,
+  LucideInfo,
   LucidePackage,
+  LucideReceiptText,
+  LucideShapes,
   LucideTrendingUp,
 } from '@lucide/angular';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { RecordIcon } from './record-icon';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import type { FigureTile } from './figure-tiles';
@@ -87,6 +99,11 @@ function costRows(costs: OrderCosts, format: Format, t: Texts) {
       plannedHours: field === 'labour' ? hours(planned) : null,
       soFarHours: field === 'labour' ? hours(soFar) : null,
       over: difference?.sign === 1,
+      /** How much of the plan is used, for the bar. */
+      share:
+        Number(plan) > 0 && spent
+          ? Math.min(100, (Number(spent) / Number(plan)) * 100)
+          : null,
       difference: difference
         ? t(text).replace('{amount}', money(difference.amount))
         : '–',
@@ -97,6 +114,7 @@ function costRows(costs: OrderCosts, format: Format, t: Texts) {
 const tileIcons = {
   orderCostsMaterial: LucidePackage,
   orderCostsLabour: LucideClock,
+  orderCostsOther: LucideShapes,
   orderCostsSum: LucideCalculator,
 } as const;
 
@@ -173,10 +191,15 @@ export function costTiles(
 @Component({
   selector: 'nabs-order-costs',
   imports: [
+    RecordIcon,
     ActionIcon,
     Feedback,
     HlmButton,
     HlmTableImports,
+    LucideInfo,
+    LucideReceiptText,
+    LucideTrendingUp,
+    NgComponentOutlet,
     RecordCell,
     RecordLink,
     RecordList,
@@ -200,6 +223,8 @@ export function costTiles(
       <div class="grid gap-4">
         <div
           hlmTableContainer
+          class="rounded-lg border [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_tbody_th]:py-3 [&_tbody_svg]:size-4"
+          [class.max-w-2xl]="!known.planned"
           role="group"
           tabindex="0"
           [attr.aria-label]="t()('orderCosts')"
@@ -210,7 +235,10 @@ export function costTiles(
                 t()('orderCosts')
               }}
             </caption>
-            <thead hlmTHead>
+            <thead
+              hlmTHead
+              class="bg-muted/50 text-xs [&_th]:text-muted-foreground"
+            >
               <tr hlmTr>
                 <th hlmTh scope="col">
                   <span class="sr-only">{{ t()('orderCostsKind') }}</span>
@@ -232,14 +260,35 @@ export function costTiles(
             </thead>
             <tbody hlmTBody>
               @for (row of rows(); track row.label) {
-                <tr hlmTr [class.font-semibold]="row.sum">
+                <tr
+                  hlmTr
+                  [class.font-semibold]="row.sum"
+                  [class.bg-muted/50]="row.sum"
+                >
                   <th
                     hlmTd
                     scope="row"
                     class="text-left"
                     [class.font-normal]="!row.sum"
                   >
-                    {{ t()(row.label) }}
+                    <span class="flex items-center gap-2.5">
+                      <span class="inline-flex text-primary" aria-hidden="true"
+                        ><ng-container *ngComponentOutlet="icons[row.label]"
+                      /></span>
+                      {{ t()(row.label) }}
+                    </span>
+                    @if (row.share !== null) {
+                      <span
+                        class="mt-2 block h-1.5 w-full max-w-56 overflow-hidden rounded-full bg-muted"
+                        aria-hidden="true"
+                        ><span
+                          class="block h-full rounded-full"
+                          [class.bg-primary]="!row.over"
+                          [class.bg-destructive]="row.over"
+                          [style.inline-size.%]="row.share"
+                        ></span
+                      ></span>
+                    }
                   </th>
                   @if (known.planned) {
                     <td hlmTd class="text-end tabular-nums">
@@ -285,78 +334,123 @@ export function costTiles(
                   }
                 </tr>
               }
+              @if (sold()) {
+                <tr hlmTr>
+                  <th hlmTd scope="row" class="text-left font-normal">
+                    <span class="flex items-center gap-2.5">
+                      <svg
+                        lucideReceiptText
+                        class="text-primary"
+                        aria-hidden="true"
+                      ></svg>
+                      {{ t()('orderCostsRevenue') }}
+                    </span>
+                  </th>
+                  @if (known.planned) {
+                    <td hlmTd class="text-end tabular-nums">
+                      {{ format().money(known.net) }}
+                    </td>
+                  }
+                  <td hlmTd class="text-end tabular-nums">
+                    {{ format().money(known.net) }}
+                  </td>
+                  @if (known.planned) {
+                    <td hlmTd class="max-sm:hidden"></td>
+                  }
+                </tr>
+                <tr hlmTr class="bg-muted/50 font-semibold">
+                  <th hlmTd scope="row" class="text-left">
+                    <span class="flex items-center gap-2.5">
+                      <svg
+                        lucideTrendingUp
+                        class="text-primary"
+                        aria-hidden="true"
+                      ></svg>
+                      {{ t()('orderCostsMargin') }}
+                    </span>
+                  </th>
+                  @if (known.planned; as planned) {
+                    <td hlmTd class="text-end tabular-nums">
+                      {{
+                        planned.margin
+                          ? marginText(planned.margin, planned.marginPercent)
+                          : '–'
+                      }}
+                    </td>
+                  }
+                  <td
+                    hlmTd
+                    class="text-end whitespace-normal tabular-nums"
+                    [attr.colspan]="
+                      known.planned && !known.soFar.margin ? 2 : null
+                    "
+                    [class.text-destructive]="
+                      known.soFar.margin?.startsWith('-')
+                    "
+                  >
+                    @if (known.soFar.margin; as margin) {
+                      {{ marginText(margin, known.soFar.marginPercent) }}
+                    } @else {
+                      <span class="text-sm font-normal text-muted-foreground">{{
+                        t()(
+                          known.complete
+                            ? 'orderCostsUnknown'
+                            : 'orderCostsMarginLater'
+                        )
+                      }}</span>
+                    }
+                  </td>
+                  @if (known.planned && known.soFar.margin) {
+                    <td hlmTd class="max-sm:hidden"></td>
+                  }
+                </tr>
+              }
             </tbody>
           </table>
         </div>
-        @if (sold()) {
-          <dl class="m-0 flex flex-wrap gap-x-8 gap-y-2 [&_dd]:m-0">
-            <div>
-              <dt class="text-xs text-muted-foreground">
-                {{ t()('orderCostsRevenue') }}
-              </dt>
-              <dd class="font-semibold tabular-nums">
-                {{ format().money(known.net) }}
-              </dd>
-            </div>
-            @if (known.planned?.margin; as margin) {
-              <div>
-                <dt class="text-xs text-muted-foreground">
-                  {{ t()('orderCostsMargin') }} · {{ t()('orderCostsPlanned') }}
-                </dt>
-                <dd class="font-semibold tabular-nums">
-                  {{ marginText(margin, known.planned!.marginPercent) }}
-                </dd>
-              </div>
-            }
-            <div>
-              <dt class="text-xs text-muted-foreground">
-                {{ t()('orderCostsMargin') }}
-              </dt>
-              @if (known.soFar.margin; as margin) {
-                <dd
-                  class="font-semibold tabular-nums"
-                  [class.text-destructive]="margin.startsWith('-')"
-                >
-                  {{ marginText(margin, known.soFar.marginPercent) }}
-                </dd>
-              } @else {
-                <dd class="text-muted-foreground">
-                  {{
-                    t()(
-                      known.complete
-                        ? 'orderCostsUnknown'
-                        : 'orderCostsMarginLater'
-                    )
-                  }}
-                </dd>
+        @if (known.missing.length || !known.planned || known.otherAsPlanned) {
+          <div
+            role="note"
+            class="flex gap-2.5 rounded-lg bg-muted/50 px-4 py-3 text-sm"
+          >
+            <svg
+              lucideInfo
+              class="mt-0.5 size-4 shrink-0 text-primary"
+              aria-hidden="true"
+            ></svg>
+            <div class="grid gap-1">
+              @if (known.missing.length) {
+                <p class="m-0 font-medium">{{ t()('orderCostsGaps') }}</p>
+                @for (gap of known.missing; track gap) {
+                  <p class="m-0">{{ t()(gapTexts[gap]) }}</p>
+                }
+              }
+              @if (!known.quotation && !known.planned) {
+                <p class="m-0 text-muted-foreground">
+                  {{ t()('orderCostsNoPlan') }}
+                </p>
+              }
+              @if (known.otherAsPlanned) {
+                <p class="m-0 text-muted-foreground">
+                  {{ t()('orderCostsOtherAsPlanned') }}
+                </p>
               }
             </div>
-          </dl>
-        }
-        @if (known.missing.length) {
-          <div role="note" class="grid gap-1 text-sm">
-            <p class="m-0 font-medium">{{ t()('orderCostsGaps') }}</p>
-            <ul class="m-0 ps-5">
-              @for (gap of known.missing; track gap) {
-                <li>{{ t()(gapTexts[gap]) }}</li>
-              }
-            </ul>
           </div>
         }
-        <p class="m-0 text-sm text-muted-foreground">
-          @if (known.quotation; as quotation) {
+        @if (known.quotation; as quotation) {
+          <p class="m-0 text-sm text-muted-foreground">
             {{ t()('orderCostsPlanFrom') }}
             <a
               [routerLink]="[quotationsRoute, quotation.id]"
               [queryParams]="scopeQuery()"
-              >{{ quotation.number }}</a>.
-          } @else if (!known.planned) {
-            {{ t()('orderCostsNoPlan') }}
-          }
-          @if (known.otherAsPlanned) {
-            {{ t()('orderCostsOtherAsPlanned') }}
-          }
-        </p>
+              ><nabs-record-icon
+                class="me-1.5 align-[-0.15em]"
+                kind="quotation"
+              />{{ quotation.number }}</a
+            >.
+          </p>
+        }
         @if (known.bought.length) {
           <section aria-labelledby="order-costs-parts" class="min-w-0">
             <h2 id="order-costs-parts" class="mt-0 mb-2 text-sm font-semibold">
@@ -426,6 +520,8 @@ export class OrderCostsTable {
   protected readonly t = inject(Preferences).t;
   protected readonly format = inject(Values).format;
   protected readonly gapTexts = gapTexts;
+  protected readonly icons: Record<keyof typeof tileIcons, Type<unknown>> =
+    tileIcons;
   protected readonly partStates = partStates;
   protected readonly quotationsRoute = salesQuotationsRoute;
   protected readonly scopeQuery = computed(() =>

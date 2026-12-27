@@ -764,8 +764,8 @@ export class OrderPurchasing {
           label: t('orderPurchasingPart'),
           header: true,
           wrap: true,
-          value: (part) =>
-            part.revision ? `${part.sku} / ${part.revision}` : part.sku,
+          value: (part) => part.sku,
+          version: (part) => part.revision,
         },
         figure('needed', 'orderPurchasingNeeded', (p) => quantity(p.needed)),
         figure('missing', 'orderPurchasingMissing', (p) => quantity(p.missing)),

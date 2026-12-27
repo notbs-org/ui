@@ -1,3 +1,4 @@
+import { RecordIcon } from './record-icon';
 import { DateField } from './date-field';
 import { AssistantPanel } from './assistant-panel';
 import { MailConversation } from './mail-conversation';
@@ -150,6 +151,7 @@ const marks: Record<string, readonly string[]> = {
 // commands at the invoice's revision; nothing is posted.
 @Component({
   imports: [
+    RecordIcon,
     RecordLayout,
     RecordLink,
     TaskNavigator,
@@ -290,7 +292,10 @@ const marks: Record<string, readonly string[]> = {
                   <a
                     [routerLink]="[purchaseOrders, order.number]"
                     [queryParams]="scopeQuery()"
-                    >{{ order.number }}</a
+                    ><nabs-record-icon
+                      class="me-1.5 align-[-0.15em]"
+                      kind="purchase-order"
+                    />{{ order.number }}</a
                   >
                 } @else {
                   {{ order.number }}

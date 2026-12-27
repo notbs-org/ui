@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { RecordIcon } from './record-icon';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import {
@@ -34,6 +35,7 @@ import { Feedback } from './ui';
 @Component({
   selector: 'nabs-quotation-customer',
   imports: [
+    RecordIcon,
     ActionIcon,
     Feedback,
     HlmButtonImports,
@@ -82,7 +84,10 @@ import { Feedback } from './ui';
               <a
                 [routerLink]="[partnersRoute, customer.id, 'file']"
                 [queryParams]="scope"
-                ><bdi>{{ customer.name }}</bdi></a
+                ><nabs-record-icon
+                  class="me-1.5 align-[-0.15em]"
+                  kind="partner"
+                /><bdi>{{ customer.name }}</bdi></a
               >
             } @else {
               <bdi>{{ customer.name }}</bdi>

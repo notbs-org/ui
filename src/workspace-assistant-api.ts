@@ -654,7 +654,7 @@ export async function askWorkspaceAssistant(
       ? {
           text: question,
           mode: 'assistant_v1',
-          allow_model: false,
+          allow_model: true,
           ...about,
         }
       : importId

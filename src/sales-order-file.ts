@@ -9,8 +9,17 @@ import {
 } from '@angular/core';
 import { AssistantPanel } from './assistant-panel';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { LucideArrowRight } from '@lucide/angular';
+import { ActivatedRoute } from '@angular/router';
+import {
+  LucideBanknote,
+  LucideBoxes,
+  LucideBuilding2,
+  LucideCalculator,
+  LucideCalendarClock,
+  LucideCoins,
+  LucideList,
+  LucideUser,
+} from '@lucide/angular';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ActionIcon } from './action-icon';
@@ -32,6 +41,7 @@ import {
   readOrderCosts,
   type OrderCosts,
 } from './order-costs-api';
+import { OrderViews } from './order-views';
 import { Preferences } from './preferences';
 import type { ProcessStage } from './process-strip';
 import {
@@ -91,10 +101,9 @@ const failure = (kind: string) =>
     FigureTiles,
     HlmButton,
     HlmTableImports,
-    LucideArrowRight,
     OrderCostsTable,
+    OrderViews,
     RecordFile,
-    RouterLink,
   ],
   template: `
     @let file = timeline();
@@ -131,16 +140,7 @@ const failure = (kind: string) =>
         [tabs]="tabs()"
         (attachment)="open($event)"
       >
-        <a
-          actions
-          hlmBtn
-          class="no-underline"
-          [routerLink]="[orders, file.record.id]"
-          [queryParams]="scopeQuery()"
-        >
-          <svg lucideArrowRight aria-hidden="true"></svg>
-          {{ t()('salesOrderFileOrder') }}
-        </a>
+        <nabs-order-views views [orderId]="file.record.id" current="file" />
         @if (pdfProblem(); as message) {
           <nabs-feedback notice tone="error" [message]="t()(message)" />
         }
@@ -533,6 +533,7 @@ export class SalesOrderFile {
       typeof costs === 'object' && costs.planned && costs.quotation;
     const links: FileLink[] = file.links.map((link) => ({
       key: `${link.record.kind}:${link.record.id}`,
+      kind: link.record.kind,
       label:
         link.record.number ??
         mailRecordLabel(t, { kind: link.record.kind, number: null }),
@@ -553,6 +554,7 @@ export class SalesOrderFile {
       ? [
           {
             key: 'calculation',
+            icon: LucideCalculator,
             label: t('calculation'),
             detail: calculation.number ?? undefined,
             route: [calculationsRoute, calculation.id],
@@ -576,18 +578,26 @@ export class SalesOrderFile {
         ? [
             {
               label: t('customer'),
+              icon: LucideBuilding2,
               value: order.customer.name,
               partnerId: order.customer.id,
             },
           ]
         : []),
       ...(due
-        ? [{ label: t('salesOrderFileDelivery'), value: format.date(due) }]
+        ? [
+            {
+              label: t('salesOrderFileDelivery'),
+              icon: LucideCalendarClock,
+              value: format.date(due),
+            },
+          ]
         : []),
       ...(pieces !== null
         ? [
             {
               label: t('salesOrderFileQuantity'),
+              icon: LucideBoxes,
               value: format.quantity(String(pieces), 'EA'),
             },
           ]
@@ -599,6 +609,7 @@ export class SalesOrderFile {
                 'salesOrderFileValue',
                 order.pricesIncludeVat,
               ),
+              icon: LucideBanknote,
               value: format.money(order.total, order.currency),
             },
           ]
@@ -607,6 +618,7 @@ export class SalesOrderFile {
         ? [
             {
               label: t('recordAssignee'),
+              icon: LucideUser,
               value: item.assignee.name,
               person: true,
             },
@@ -658,13 +670,21 @@ export class SalesOrderFile {
             {
               id: 'lines',
               label: this.t()('salesOrderFileLines'),
+              icon: LucideList,
               count: order.lines.length,
               template,
             },
           ]
         : []),
       ...(costs && this.showsCosts()
-        ? [{ id: 'costs', label: this.t()('orderCosts'), template: costs }]
+        ? [
+            {
+              id: 'costs',
+              label: this.t()('orderCosts'),
+              icon: LucideCoins,
+              template: costs,
+            },
+          ]
         : []),
     ];
   });
