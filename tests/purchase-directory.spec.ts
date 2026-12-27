@@ -418,7 +418,7 @@ test('Purchase directory distinguishes missing, denied, unavailable and stale co
   await selectCompanyScope(page, tenant, otherOrganization);
   await expect(page.getByText('Historic Supplier')).toHaveCount(0);
   await expect(
-    page.getByText(/select.*company and organization/i).first(),
+    page.getByText('belongs to another company').first(),
   ).toBeVisible();
   await selectCompanyScope(page, tenant, organization);
   await open('PO-00000009');

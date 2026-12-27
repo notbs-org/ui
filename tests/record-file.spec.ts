@@ -485,7 +485,7 @@ test('texts: reasons and next steps read in whole sentences, singular and plural
   );
   const own = late({ own_build: '1', purchase_order: '' });
   expect(recordTitle('de', own)).toBe(
-    'Montageauftrag AO-00000012 ist erst am 06.01. fertig, nach dem Liefertermin 05.01.: SPR-2005 ist Eigenfertigung, Termin offen, dazu 2 Tage Montage.',
+    'Montageauftrag AO-00000012 ist frühestens am 06.01. fertig, nach dem Liefertermin 05.01.: SPR-2005 ist Eigenfertigung, Termin offen, dazu 2 Tage Montage.',
   );
   expect(recordVariant('de', own, 'short')).toBe('Termin offen');
   expect(recordVariant('de', late({}), 'short')).toBe('Teil verspätet');

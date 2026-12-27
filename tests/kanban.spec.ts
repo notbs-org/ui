@@ -333,9 +333,7 @@ test('fixture: scoped bookmarks, denied reads and a keyboard-readable mobile lis
   await expect(
     main.getByRole('heading', { name: 'Replenishment point · NM-FERRULE' }),
   ).toHaveCount(0);
-  await expect(
-    main.getByText(/select.*scope|select.*organization|select.*company/i),
-  ).toBeVisible();
+  await expect(main.getByText('belongs to another company')).toBeVisible();
   await chooseScope(page, { label: 'NovaMotion / Operations' });
   await setWorkspaceLanguage(page, 'de');
   await expect(

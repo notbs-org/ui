@@ -87,7 +87,7 @@ test('fixture: the article says what is still to come, not what was once ordered
   // A partly received order counts with what has not arrived.
   orders.push(purchase(7, 'partly_received', '5', '2'));
   await page
-    .getByRole('navigation', { name: 'Modules' })
+    .getByRole('navigation', { name: 'Breadcrumbs' })
     .getByRole('link', { name: 'Master data', exact: true })
     .click();
   await page.getByRole('link', { name: article.sku, exact: true }).click();

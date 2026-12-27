@@ -535,8 +535,12 @@ test('A company from another system continues its invoice numbers before the fir
 
   // Once there is an invoice, nothing asks for it any more.
   changeable = false;
+  await page
+    .getByRole('navigation', { name: 'Breadcrumbs' })
+    .getByRole('link', { name: 'Administration' })
+    .click();
   const answered = page.waitForResponse('**/v1/sales/invoice-numbers');
-  await openCompany(page);
+  await page.getByRole('link', { name: 'Letterhead', exact: true }).click();
   await answered;
   await expect(numbers).toHaveCount(0);
 });

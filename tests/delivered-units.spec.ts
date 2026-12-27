@@ -569,7 +569,10 @@ test('fixture: Service lists what is due first; finishing the commissioning star
   await main.getByRole('link', { name: 'SF-00000003' }).click();
   const chosen = main.getByRole('listitem').filter({ hasText: 'SF-00000003' });
   await expect(chosen).toBeFocused();
-  await sidebar.getByRole('link', { name: 'Service', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Breadcrumbs' })
+    .getByRole('link', { name: 'Service', exact: true })
+    .click();
   await openWorkspaceSearch(page);
   await page.keyboard.type('SF-3');
   await expect(page.getByRole('option', { name: /SF-00000003/ })).toBeVisible();
