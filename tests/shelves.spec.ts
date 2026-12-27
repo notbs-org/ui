@@ -305,37 +305,30 @@ test('A goods receipt is booked with the open quantity onto the shelf where the 
   // The date we ordered for keeps its origin.
   await expect(main).toContainText('Ordered for');
   await main.getByRole('link', { name: 'Book goods receipt' }).click();
-  await expect(main.getByLabel('Received now of Der stille Hafen')).toHaveValue(
-    '3',
-  );
-  const onto = main.getByLabel('Onto shelf for Der stille Hafen');
-  await expect(onto).toHaveValue(novels.location_id);
-  await expect(onto.getByRole('option')).toHaveCount(4);
+  await expect(main).toContainText('already lies in LADEN · VR-ROMANE');
+  const shelve = main.getByRole('button', {
+    name: 'Put away Der stille Hafen',
+  });
+  await shelve.click();
+  const dialog = page.getByRole('dialog');
   await expect(
-    onto.getByRole('option', { name: 'LADEN · LAGER · Lager hinten' }),
-  ).toHaveCount(1);
-  // Cancel discards what was typed: reopening shows the proposal again.
-  await main.getByLabel('Received now of Der stille Hafen').fill('1');
-  await main.getByLabel('Onto shelf for Der stille Hafen').selectOption('');
-  page.once('dialog', (dialog) => void dialog.accept());
+    dialog
+      .getByRole('group', { name: 'Where does it go?' })
+      .getByRole('button'),
+  ).toHaveCount(4);
+  await expect(
+    dialog.getByRole('button', { name: 'LADEN · LAGER Lager hinten' }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'No shelf' }).click();
+  await dialog.getByRole('button', { name: 'All: 3 EA' }).click();
+  await expect(main).toContainText('Everything is put away.');
+  // Cancel discards what was put away: reopening shows the proposal again.
+  page.once('dialog', (asked) => void asked.accept());
   await main.getByRole('link', { name: 'Cancel' }).click();
   await main.getByRole('link', { name: 'Book goods receipt' }).click();
-  await expect(main.getByLabel('Received now of Der stille Hafen')).toHaveValue(
-    '3',
-  );
-  await expect(main.getByLabel('Onto shelf for Der stille Hafen')).toHaveValue(
-    novels.location_id,
-  );
-  // A wrong count is said, and the hint goes once it is corrected.
-  const pieces = main.getByLabel('Received now of Der stille Hafen');
-  await pieces.fill('4');
-  await main.getByRole('button', { name: 'Book 1 of 1 lines' }).click();
-  await expect(main).toContainText(
-    'Line 1 · Der stille Hafen (BUCH-1001): 1 to 3 whole pieces. Entered: 4.',
-  );
-  await pieces.fill('3');
-  await expect(main).not.toContainText('whole pieces. Entered');
-  await main.getByRole('button', { name: 'Book 3 EA' }).click();
+  await main
+    .getByRole('button', { name: 'Everything arrived: book 3 EA' })
+    .click();
   await expect(main.getByText('Nothing received yet.')).toHaveCount(0);
   expect(posts).toHaveLength(1);
   expect(posts[0]).toMatchObject({

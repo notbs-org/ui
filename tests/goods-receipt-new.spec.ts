@@ -18,7 +18,7 @@ const visit = (page: Page, path: string) =>
     dispatchEvent(new PopStateEvent('popstate'));
   }, path);
 
-test('A partial delivery of a long order books only what was counted', async ({
+test('A partial delivery of a long order books only what was put away', async ({
   page,
   baseURL,
 }) => {
@@ -26,33 +26,20 @@ test('A partial delivery of a long order books only what was counted', async ({
   await openFixtureWorkspace(page, baseURL, receiptPermissions, respond);
   await visit(page, `/goods-receipts/PO-00000033/new?${query}`);
   const main = page.getByRole('main');
-  // Nothing counts as arrived before someone says so; one click takes it all.
-  await expect(main.getByRole('checkbox', { checked: true })).toHaveCount(0);
-  await main.getByRole('button', { name: 'Everything arrived' }).click();
+  const dialog = page.getByRole('dialog');
+  // One click would take it all.
   await expect(
-    main.getByRole('button', { name: 'Book 24 EA from 12 of 12 lines' }),
+    main.getByRole('button', { name: 'Everything arrived: book 24 EA' }),
   ).toBeVisible();
-  await main.getByRole('button', { name: 'Partial delivery' }).click();
-  const tick = main.getByRole('checkbox', { name: 'Arrived: Insert 7' });
-  await tick.click();
-  await expect(main.getByLabel('Received now of Insert 7')).toHaveValue('2');
-  await expect(
-    main.getByRole('button', { name: 'Book 2 EA from 1 of 12 lines' }),
-  ).toBeVisible();
-  await tick.click();
-  await expect(main.getByLabel('Received now of Insert 7')).toHaveValue('');
-  // A wrong count names its line, also when the search hides it.
-  await main.getByLabel('Received now of Insert 7').fill('two');
   await searchThisPage(page, 'SUP-702');
-  await expect(main.getByLabel(/^Received now of/)).toHaveCount(1);
-  await main.getByLabel('Received now of Insert 3').fill('1');
-  await main.getByRole('button', { name: 'Book 2 of 12 lines' }).click();
-  await expect(main).toContainText(
-    'Line 7 · Insert 7 (WP-K-007): 1 to 2 whole pieces. Entered: two.',
-  );
-  await expect(main.getByLabel('Received now of Insert 7')).toBeFocused();
-  await expect(main.getByLabel('Received now of Insert 7')).toBeInViewport();
-  await main.getByLabel('Received now of Insert 7').fill('');
+  await expect(main.getByRole('button', { name: /^Put away/ })).toHaveCount(1);
+  await main.getByRole('button', { name: 'Put away Insert 3' }).click();
+  // More than ordered cannot be put away.
+  await dialog.getByLabel('Other quantity').fill('3');
+  await dialog.getByRole('button', { name: 'Put away', exact: true }).click();
+  await expect(dialog).toContainText('1 to 2 whole pieces. Entered: 3.');
+  await dialog.getByLabel('Other quantity').fill('1');
+  await dialog.getByRole('button', { name: 'Put away', exact: true }).click();
   await main
     .getByRole('button', { name: 'Book 1 EA from 1 of 12 lines' })
     .click();
@@ -60,6 +47,92 @@ test('A partial delivery of a long order books only what was counted', async ({
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0].lines).toMatchObject([
     { line_id: expect.stringMatching(/9102$/), quantity: { value: '1' } },
+  ]);
+});
+
+test('Dragged onto two shelves, one line is booked in two parts', async ({
+  page,
+  baseURL,
+}) => {
+  const { posts, respond } = purchaseReceipts(2);
+  const id = (last: number) =>
+    `00000000-0000-4000-8000-${String(last).padStart(12, '0')}`;
+  const shelf = (last: number, code: string, sku?: string) => ({
+    location_id: id(last),
+    code,
+    name: `Shelf ${code}`,
+    articles: sku
+      ? [{ sku, product_revision: null, quantity: { value: '3', unit: 'EA' } }]
+      : [],
+  });
+  await openFixtureWorkspace(
+    page,
+    baseURL,
+    receiptPermissions,
+    (route, url) => {
+      if (url.pathname === '/v1/inventory/warehouses')
+        return route.fulfill({
+          json: {
+            rows: [{ id: id(1), code: 'MAIN', name: 'Main', primary: true }],
+            next: null,
+          },
+        });
+      if (url.pathname.endsWith('/shelves'))
+        return route.fulfill({
+          json: {
+            warehouse_id: id(1),
+            shelves: [shelf(11, 'A-01', 'WP-K-001'), shelf(12, 'B-01')],
+          },
+        });
+      return respond(route, url);
+    },
+  );
+  await visit(page, `/goods-receipts/PO-00000033/new?${query}`);
+  const main = page.getByRole('main');
+  const card = main.getByRole('listitem').filter({ hasText: 'Insert 1' });
+  const drag = async (code: string) => {
+    const from = await card.boundingBox();
+    const to = await main
+      .getByRole('group', { name: `${code} Shelf ${code}` })
+      .boundingBox();
+    if (!from || !to) throw new Error('Nothing to drag');
+    await page.mouse.move(from.x + from.width / 2, from.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2 + 20, from.y + 30, {
+      steps: 4,
+    });
+    await page.mouse.move(to.x + 40, to.y + to.height / 2, { steps: 10 });
+    await page.mouse.up();
+  };
+  await expect(card).toContainText('already lies in A-01');
+  await drag('B-01');
+  await page.getByLabel('Other quantity').fill('1');
+  await page.getByRole('button', { name: 'Put away', exact: true }).click();
+  await expect(card).toContainText('1 EA');
+  // A wrong move is taken back.
+  await main.getByRole('button', { name: 'Take back Insert 1' }).click();
+  await expect(card).toContainText('2 EA');
+  await drag('B-01');
+  await page.getByLabel('Other quantity').fill('1');
+  await page.getByRole('button', { name: 'Put away', exact: true }).click();
+  await main
+    .getByRole('button', { name: 'Put away the rest as proposed' })
+    .click();
+  await expect(main).toContainText('Everything is put away.');
+  await main.getByRole('button', { name: 'Book 4 EA' }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0].lines).toEqual([
+    {
+      line_id: id(9100),
+      quantity: { value: '1', unit: 'EA' },
+      location_id: id(12),
+    },
+    {
+      line_id: id(9100),
+      quantity: { value: '1', unit: 'EA' },
+      location_id: id(11),
+    },
+    { line_id: id(9101), quantity: { value: '2', unit: 'EA' } },
   ]);
 });
 
@@ -76,7 +149,7 @@ test('Only an article with lots asks for the lot, and it may stay empty', async 
     .getByLabel('Lot (optional): Insert 1', { exact: true })
     .fill(' L-2026-117 ');
   await main
-    .getByRole('button', { name: 'Book 6 EA from 3 of 3 lines' })
+    .getByRole('button', { name: 'Everything arrived: book 6 EA' })
     .click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0].lines.map((line) => line.lot)).toEqual([
@@ -84,6 +157,75 @@ test('Only an article with lots asks for the lot, and it may stay empty', async 
     undefined,
     undefined,
   ]);
+});
+
+test('A delivery note goes to the purchase order and holds nothing up', async ({
+  page,
+  baseURL,
+}) => {
+  const { posts, respond } = purchaseReceipts(1);
+  const declared: object[] = [];
+  await openFixtureWorkspace(
+    page,
+    baseURL,
+    [
+      ...receiptPermissions,
+      'documents.document.read',
+      'documents.upload',
+      'documents.link.write',
+    ],
+    (route, url) => {
+      if (
+        route.request().method() === 'POST' &&
+        url.pathname === '/v1/documents/uploads'
+      ) {
+        declared.push(route.request().postDataJSON() as object);
+        return route.fulfill({ status: 403, json: {} });
+      }
+      return respond(route, url);
+    },
+  );
+  await visit(page, `/goods-receipts/PO-00000033/new?${query}`);
+  const main = page.getByRole('main');
+  await main.locator('#receipt-note').setInputFiles({
+    name: 'note.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 synthetic'),
+  });
+  await expect(main).toContainText('note.pdf:');
+  await expect.poll(() => declared.length).toBe(1);
+  expect(declared[0]).toMatchObject({
+    file_name: 'note.pdf',
+    document: {
+      title: 'Delivery note for PO-00000033',
+      references: [
+        {
+          kind: 'order-purchase-order',
+          id: expect.stringMatching(/9000$/),
+        },
+      ],
+    },
+  });
+  await main
+    .getByRole('button', { name: 'Everything arrived: book 2 EA' })
+    .click();
+  await expect.poll(() => posts.length).toBe(1);
+  await expect(page.getByText('note.pdf was not filed')).toBeVisible();
+});
+
+test('The delivery at the door is found by supplier or article', async ({
+  page,
+  baseURL,
+}) => {
+  const { respond } = purchaseReceipts(2);
+  await openFixtureWorkspace(page, baseURL, receiptPermissions, respond);
+  await visit(page, `/goods-receipts?${query}`);
+  const main = page.getByRole('main');
+  await expect(main).toContainText('PO-00000033');
+  await searchThisPage(page, 'nobody');
+  await expect(main).toContainText('No delivery fits this search.');
+  await searchThisPage(page, 'SUP-701');
+  await expect(main).toContainText('PO-00000033');
 });
 
 test('A guided receipt stays with its company and order and says what it books', async ({
@@ -105,7 +247,7 @@ test('A guided receipt stays with its company and order and says what it books',
   const act = guide.getByRole('button', { name: 'Do it' });
   await expect(guide).toContainText('What is expected?');
   await guide.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(guide).toContainText('“Book 2 EA”');
+  await expect(guide).toContainText('“Everything arrived: book 2 EA”');
   await expect(act).toBeEnabled();
 
   // Another company, then another order: only the way back.

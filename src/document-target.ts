@@ -127,10 +127,7 @@ export class DocumentTargetField {
   private readonly documents = inject(DocumentsContext);
   protected readonly t = inject(Preferences).t;
 
-  private readonly may = (kind: string) => {
-    const type = subjectType(kind);
-    return !!type && this.documents.can(...type.attach);
-  };
+  private readonly may = (kind: string) => this.documents.canAttach(kind);
 
   private found(
     kind: string,

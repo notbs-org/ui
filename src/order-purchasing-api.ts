@@ -866,7 +866,8 @@ function decodeReceipt(value: unknown, purchaseOrderId: string) {
     !isInstant(value['recorded_at']) ||
     !Array.isArray(value['lines']) ||
     !value['lines'].length ||
-    value['lines'].length > 50 ||
+    // A line split over shelves counts once per shelf.
+    value['lines'].length > 100 ||
     !Array.isArray(value['allocations'])
   )
     return null;

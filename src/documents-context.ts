@@ -10,7 +10,7 @@ import {
   type DocumentVersion,
   downloadName,
 } from './documents-api';
-import { builtInFileKind, documentFormat } from './document-types';
+import { builtInFileKind, documentFormat, subjectType } from './document-types';
 import type { Message } from './messages';
 import { Preferences } from './preferences';
 
@@ -75,6 +75,16 @@ export class DocumentsContext {
   can(...grants: readonly string[]): boolean {
     const permissions = this.permissions();
     return grants.every((grant) => permissions.has(grant));
+  }
+
+  /** Hint only: the owner of the record decides. */
+  canAttach(kind: string): boolean {
+    const type = subjectType(kind);
+    return (
+      !!type &&
+      (this.can(...type.attach) ||
+        (!!type.attachOr && this.can(...type.attachOr)))
+    );
   }
 
   // The component's verified scope must be the one selected in the header.

@@ -276,13 +276,6 @@ const receipt: Flow = {
       text: 'flowReceiptBookText',
       target: ['form:has(#receipt-new-lines)', '[data-step=receive]'],
       saves: true,
-      fill: async (hands, place) => {
-        // Goods without a proposed shelf go to the first one.
-        place.querySelectorAll<HTMLSelectElement>('select').forEach((shelf) => {
-          const first = shelf.options[1];
-          if (!shelf.value && first) hands.type(shelf, first.value);
-        });
-      },
     },
     {
       title: 'flowReceiptDone',

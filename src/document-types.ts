@@ -130,6 +130,8 @@ export interface DocumentSubjectType {
   // Grants that let the owner allow reading and attaching; hints only.
   readonly read: readonly string[];
   readonly attach: readonly string[];
+  /** Another way to be allowed to attach. */
+  readonly attachOr?: readonly string[];
   readonly route?: (id: string) => readonly string[];
 }
 
@@ -203,6 +205,11 @@ export const documentSubjectTypes: readonly DocumentSubjectType[] = [
     attach: [
       'procurement.purchase-order.read',
       'procurement.purchase-order.issue',
+    ],
+    // Who receives the goods files the delivery note.
+    attachOr: [
+      'procurement.purchase-order.read',
+      'inventory.purchase-receipt.write',
     ],
     route: (id) => ['/purchase-orders', id],
   },

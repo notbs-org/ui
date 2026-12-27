@@ -1,0 +1,164 @@
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-3);
+  padding-inline: var(--space-2);
+}
+.unpack {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--section-gap);
+  align-items: start;
+}
+.action-bar {
+  grid-column: 1 / -1;
+}
+.cards {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.card:hover {
+  border-color: var(--edge-strong);
+}
+.cdk-drag:not(.cdk-drag-disabled) {
+  cursor: grab;
+}
+.grip {
+  flex: none;
+  color: var(--muted);
+}
+.text {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.pick {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: inherit;
+}
+.cdk-drag-disabled .pick {
+  cursor: pointer;
+}
+.count {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.facts-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.lot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: 0.875rem;
+  cursor: default;
+}
+.shelves {
+  position: sticky;
+  inset-block-start: var(--space-3);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--space-2);
+  max-block-size: 60dvh;
+  overflow-y: auto;
+}
+.tiles.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tile {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-block-size: 6rem;
+  padding: var(--space-3);
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-lg);
+}
+.tile.none {
+  grid-column: 1 / -1;
+  min-block-size: 4rem;
+}
+.tile.here {
+  border-color: var(--accent);
+  border-style: dashed;
+  background: var(--accent-soft);
+}
+.tile.cdk-drop-list-dragging {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.head span {
+  color: var(--muted);
+}
+.head strong + span {
+  margin-inline-start: 0.4rem;
+}
+.part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: 0.15rem 0.15rem 0.15rem 0.5rem;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--success) 14%, var(--surface));
+  font-size: 0.875rem;
+}
+.slot {
+  min-block-size: 2.5rem;
+  border: 2px dashed var(--edge-strong);
+  border-radius: var(--radius-md);
+}
+.card.cdk-drag-placeholder,
+.cards .slot {
+  min-block-size: 4rem;
+}
+@media (max-width: 1023px) {
+  .unpack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shelves {
+    position: static;
+  }
+  /* A tapped article asks for its shelf; here is only what lies there now. */
+  .shelves.bare,
+  .outlined,
+  .tile.empty {
+    display: none;
+  }
+  .tiles {
+    max-block-size: none;
+  }
+}

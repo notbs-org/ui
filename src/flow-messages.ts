@@ -62,7 +62,7 @@ export const flowEn = {
     'A delivery belongs to a purchase order. Compare the delivery note with what is still open here.',
   flowReceiptBook: 'Book what has arrived',
   flowReceiptBookText:
-    'Enter the pieces you counted and choose the shelf. Did only a part arrive? Then the rest stays open.',
+    'Everything there? One click books it. Did only a part arrive, or does it go elsewhere? Drag the article onto its shelf, or tap it. The rest stays open.',
   flowReceiptDone: 'Done: the goods are in stock',
   flowReceiptDoneText:
     'Sales and assembly can use them right away. The purchase order shows what is still missing.',
@@ -188,7 +188,7 @@ export const flowDe: Record<keyof typeof flowEn, string> = {
     'Eine Lieferung gehört zu einer Bestellung. Vergleiche den Lieferschein mit dem, was hier noch offen ist.',
   flowReceiptBook: 'Buchen, was da ist',
   flowReceiptBookText:
-    'Trag die gezählten Stück ein und wähle das Regal. Kam nur ein Teil? Dann bleibt der Rest offen.',
+    'Alles da? Ein Klick bucht es. Kam nur ein Teil oder soll es woanders hin? Zieh den Artikel in sein Regal oder tipp ihn an. Der Rest bleibt offen.',
   flowReceiptDone: 'Fertig: Die Ware ist im Bestand',
   flowReceiptDoneText:
     'Verkauf und Montage können sie sofort nutzen. In der Bestellung siehst du, was noch fehlt.',

@@ -19,11 +19,9 @@ export const shelfEn = {
     'The answer did not arrive. Move again: the same move is not booked twice.',
   shelfMoveRefused: 'Inventory did not move the pieces. Reload the stock.',
   shelfMoveDenied: 'You may see the stock but not move it.',
-  shelfInto: 'Onto shelf',
   shelfFrom: 'From shelf',
   shelfUnnamed: 'No shelf',
   shelfAny: 'Any shelf',
-  shelfLineInto: 'Onto shelf for {line}',
   shelfLineFrom: 'From shelf for {line}',
   shelfOverview: 'Shelves',
   shelfOverviewIntro:
@@ -77,11 +75,9 @@ export const shelfDe: Record<keyof typeof shelfEn, string> = {
   shelfMoveRefused:
     'Die Lagerverwaltung hat nicht umgelagert. Lade den Bestand neu.',
   shelfMoveDenied: 'Du darfst den Bestand sehen, aber nicht umlagern.',
-  shelfInto: 'Ins Regal',
   shelfFrom: 'Aus Regal',
   shelfUnnamed: 'Kein Regal',
   shelfAny: 'Egal welches',
-  shelfLineInto: 'Ins Regal für {line}',
   shelfLineFrom: 'Aus Regal für {line}',
   refusalInventoryUnknownShelf:
     'Dieses Regal gibt es im Lager dieser Position nicht. Wähle ein anderes Regal.',

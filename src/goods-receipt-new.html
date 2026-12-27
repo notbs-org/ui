@@ -1,0 +1,310 @@
+<nabs-page-heading
+  [title]="t()('goodsReceiptBook')"
+  [description]="t()('goodsReceiptBookHelp')"
+  [crumbs]="crumbs()"
+/>
+@if (loadMessage(); as notice) {
+  <nabs-feedback
+    [tone]="notice === 'busy' ? 'neutral' : 'error'"
+    [message]="t()(notice)"
+  />
+}
+@if (order(); as saved) {
+  @if (!rows().length) {
+    <nabs-feedback [message]="t()('receiptNewNothing')" />
+  } @else {
+    <p class="about">
+      <span
+        ><nabs-record-link kind="partner" [ref]="saved.supplier.id"
+          ><bdi>{{ saved.supplier.name }}</bdi></nabs-record-link
+        ></span
+      >
+      <span
+        >{{ t()('goodsReceiptOrder') }} <bdi>{{ saved.number }}</bdi></span
+      >
+      <span
+        >{{ t()('goodsReceiptExpected') }} <nabs-purchase-due [order]="saved"
+      /></span>
+    </p>
+    <form
+      class="unpack"
+      novalidate
+      cdkDropListGroup
+      [attr.aria-busy]="busy()"
+      (submit)="$event.preventDefault(); save()"
+    >
+      <section hlmCard aria-labelledby="receipt-new-lines">
+        <div hlmCardHeader>
+          <div class="card-head">
+            <h2 hlmCardTitle id="receipt-new-lines">
+              {{ t()('receiptNewArrived') }}
+            </h2>
+            @if (parts().length && open().length) {
+              <button
+                hlmBtn
+                variant="outline"
+                size="sm"
+                type="button"
+                [disabled]="busy()"
+                (click)="placeRest()"
+              >
+                <nabs-action-icon action="check" />
+                {{ t()('goodsReceiptRest') }}
+              </button>
+            }
+          </div>
+          <small>{{
+            t()(wide() ? 'goodsReceiptDrag' : 'goodsReceiptTap')
+          }}</small>
+        </div>
+        <div hlmCardContent class="stack">
+          @if (query()) {
+            <div class="card-head">
+              <nabs-filter-bar
+                [chipsOnly]="true"
+                [active]="[{ key: 'text', label: query() }]"
+                (removed)="query.set('')"
+                (cleared)="query.set('')"
+              />
+              <small>{{
+                t()('goodsReceiptFound')
+                  .replace('{n}', shown().length.toString())
+                  .replace('{total}', open().length.toString())
+              }}</small>
+            </div>
+          } @else if (searchable()) {
+            <small>{{ t()('goodsReceiptSearchHint') }}</small>
+          }
+          @if (open().length) {
+            <ul
+              class="cards"
+              cdkDropList
+              [cdkDropListEnterPredicate]="never"
+              [cdkDropListSortingDisabled]="true"
+            >
+              @for (row of shown(); track row.lineId) {
+                <li
+                  class="card"
+                  cdkDrag
+                  [cdkDragData]="row"
+                  [cdkDragDisabled]="!wide() || busy()"
+                  [cdkDragStartDelay]="dragDelay"
+                  (cdkDragStarted)="near.set(row)"
+                  (cdkDragEnded)="near.set(null)"
+                  (mouseenter)="near.set(row)"
+                  (mouseleave)="near.set(null)"
+                  (focusin)="near.set(row)"
+                  (focusout)="near.set(null)"
+                >
+                  @if (wide()) {
+                    <svg
+                      lucideGripVertical
+                      class="grip"
+                      aria-hidden="true"
+                    ></svg>
+                  }
+                  <div class="text">
+                    <button
+                      type="button"
+                      class="pick"
+                      [disabled]="busy()"
+                      [attr.aria-label]="
+                        t()('goodsReceiptPutAway').replace('{line}', row.name)
+                      "
+                      (click)="ask(row)"
+                    >
+                      <strong>{{ row.name }}</strong>
+                      <span class="count">{{
+                        format().quantity(row.left.toString(), 'EA')
+                      }}</span>
+                    </button>
+                    <div class="facts-line">
+                      <bdi class="font-mono"
+                        ><nabs-record-link kind="article" [ref]="row.sku">{{
+                          row.sku
+                        }}</nabs-record-link></bdi
+                      >
+                      @if (salesOrder(); as sales) {
+                        <span
+                          >{{ t()('goodsReceiptFor') }}
+                          <nabs-record-link
+                            kind="sales-order"
+                            [ref]="sales.id"
+                            >{{
+                              sales.number ?? t()('salesOrderDetail')
+                            }}</nabs-record-link
+                          ></span
+                        >
+                      } @else {
+                        <span>{{ t()('goodsReceiptToStock') }}</span>
+                      }
+                      @if (row.proposed && places().length > 1) {
+                        <span>{{
+                          t()('goodsReceiptLiesIn').replace(
+                            '{shelf}',
+                            codeOf(row.proposed)
+                          )
+                        }}</span>
+                      }
+                    </div>
+                    @if (row.lotTracked) {
+                      <div
+                        class="lot"
+                        (mousedown)="$event.stopPropagation()"
+                        (touchstart)="$event.stopPropagation()"
+                      >
+                        <label [for]="'receipt-lot-' + row.lineId">{{
+                          t()('goodsReceiptLot')
+                        }}</label>
+                        <input
+                          hlmInput
+                          class="max-w-60"
+                          maxlength="64"
+                          autocomplete="off"
+                          [id]="'receipt-lot-' + row.lineId"
+                          [attr.aria-label]="
+                            t()('goodsReceiptLot') + ': ' + row.name
+                          "
+                          [formControl]="row.lot"
+                        />
+                      </div>
+                    }
+                  </div>
+                  <div class="slot" *cdkDragPlaceholder></div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="m-0">{{ t()('goodsReceiptAllPlaced') }}</p>
+          }
+          @if (canFile()) {
+            <div>
+              <nabs-document-drop-zone
+                fieldId="receipt-note"
+                hint="goodsReceiptNoteHint"
+                action="goodsReceiptNoteChoose"
+                (files)="file($event)"
+              />
+              @for (note of notes(); track note) {
+                @let state = note.task.state();
+                <nabs-feedback
+                  [tone]="
+                    state.kind === 'done'
+                      ? 'success'
+                      : state.kind === 'busy'
+                        ? 'neutral'
+                        : 'error'
+                  "
+                  [message]="
+                    note.name +
+                    ': ' +
+                    t()(
+                      state.kind === 'done'
+                        ? 'goodsReceiptNoteFiled'
+                        : (state.message ?? 'documentsPreparing')
+                    )
+                  "
+                />
+              }
+            </div>
+          }
+        </div>
+      </section>
+      <section
+        hlmCard
+        aria-labelledby="receipt-new-shelves"
+        class="shelves"
+        [class.bare]="!parts().length"
+      >
+        <div hlmCardHeader>
+          <h2 hlmCardTitle id="receipt-new-shelves">
+            {{
+              t()(
+                places().length > 1
+                  ? 'goodsReceiptShelves'
+                  : 'goodsReceiptCounted'
+              )
+            }}
+          </h2>
+          @if (places().length > 1) {
+            <small class="outlined">{{ t()('goodsReceiptOutlined') }}</small>
+          }
+        </div>
+        <div hlmCardContent>
+          <div class="tiles" [class.single]="places().length === 1">
+            @for (place of places(); track place.id) {
+              @let lying = partsOn().get(place.id) ?? [];
+              <div
+                class="tile"
+                role="group"
+                cdkDropList
+                [attr.aria-label]="(place.code + ' ' + place.name).trim()"
+                [cdkDropListData]="place.id"
+                [cdkDropListSortingDisabled]="true"
+                (cdkDropListDropped)="dropped($event)"
+                [class.none]="!place.id"
+                [class.here]="!!place.id && near()?.proposed === place.id"
+                [class.empty]="!lying.length"
+              >
+                <div class="head">
+                  @if (place.code) {
+                    <strong class="font-mono">{{ place.code }}</strong>
+                  }
+                  <span>{{ place.name }}</span>
+                </div>
+                @for (part of lying; track part.key) {
+                  <div
+                    class="part"
+                    cdkDrag
+                    [cdkDragData]="part"
+                    [cdkDragDisabled]="
+                      !wide() || busy() || places().length === 1
+                    "
+                    [cdkDragStartDelay]="dragDelay"
+                  >
+                    <span class="min-w-0 wrap-anywhere"
+                      >{{ format().quantity(part.pieces.toString(), 'EA') }} ×
+                      {{ part.name }}
+                      @if (part.lot) {
+                        · {{ t()('unitLotText').replace('{lot}', part.lot) }}
+                      } @else if (places().length > 1) {
+                        <span>{{ t()('goodsReceiptNoShelfYet') }}</span>
+                      }
+                    </span>
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      [disabled]="busy()"
+                      [attr.aria-label]="
+                        t()('goodsReceiptTakeBack').replace('{line}', part.name)
+                      "
+                      [title]="
+                        t()('goodsReceiptTakeBack').replace('{line}', part.name)
+                      "
+                      (click)="takeBack(part)"
+                    >
+                      <nabs-action-icon action="undo" />
+                    </button>
+                    <div class="slot" *cdkDragPlaceholder></div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      </section>
+      <nabs-new-actions
+        class="action-bar"
+        icon="receive"
+        [label]="bookLabel()"
+        [busy]="busy()"
+        [message]="notice()"
+        [cancelRoute]="receiptRoute()"
+        [cancelQuery]="scopeQuery()"
+      />
+    </form>
+    <nabs-goods-receipt-place (placed)="put($event)" />
+  }
+}

@@ -18,12 +18,9 @@ export const recordNewEn = {
   purchaseNewKinds:
     'Articles go into the warehouse when they arrive. A text line, such as freight or a tool, is bought but never stocked.',
   purchaseNewCreated: 'Draft for {supplier} created.',
-  receiptNewArrived: 'What arrived',
-  receiptNewAbout: 'Purchase order',
+  receiptNewArrived: 'Still to unpack',
   receiptNewNothing:
     'Nothing is open on this purchase order. There is nothing left to book.',
-  receiptNewShelfHint:
-    'Without a shelf the goods lie in the warehouse and can be put away later.',
   userNewIntro:
     'Only the e-mail address is required. The person gets a first password from you and chooses their own at the first sign-in.',
   userNewPerson: 'Person',
@@ -58,12 +55,9 @@ export const recordNewDe: typeof recordNewEn = {
   purchaseNewKinds:
     'Artikel kommen beim Wareneingang ins Lager. Eine Textposition, etwa Fracht oder ein Werkzeug, wird gekauft, aber nie eingelagert.',
   purchaseNewCreated: 'Entwurf für {supplier} angelegt.',
-  receiptNewArrived: 'Was angekommen ist',
-  receiptNewAbout: 'Bestellung',
+  receiptNewArrived: 'Noch auszupacken',
   receiptNewNothing:
     'Zu dieser Bestellung ist nichts mehr offen. Es gibt nichts zu buchen.',
-  receiptNewShelfHint:
-    'Ohne Regal liegt die Ware im Lager und kann später eingeräumt werden.',
   userNewIntro:
     'Pflicht ist nur die E-Mail-Adresse. Die Person bekommt von dir ein erstes Passwort und wählt beim ersten Anmelden ein eigenes.',
   userNewPerson: 'Person',

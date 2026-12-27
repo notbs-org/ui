@@ -123,7 +123,7 @@ export class BusinessDocuments {
     () =>
       !this.blocked() &&
       this.documents.can(documentGrants.upload) &&
-      this.documents.can(...(this.type()?.attach ?? [])),
+      this.documents.canAttach(this.kind()),
   );
   protected readonly canDownload = computed(() =>
     this.documents.can(documentGrants.download),

@@ -262,10 +262,7 @@ export class DocumentDetail {
   );
   // Owner attach decisions are checked by Documents; these grants only hide
   // actions a user could not complete.
-  private readonly canAttach = (kind: string) => {
-    const type = subjectType(kind);
-    return !!type && this.documents.can(...type.attach);
-  };
+  private readonly canAttach = (kind: string) => this.documents.canAttach(kind);
   protected readonly canAddVersion = computed(() => {
     const view = this.view();
     return (

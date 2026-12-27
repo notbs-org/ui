@@ -1,6 +1,10 @@
 import { ArticleVersionBadge } from './article-version';
 import { PurchaseDue } from './purchase-due';
+import { BusinessDocuments } from './business-documents';
+import { isoDay } from './date-field';
+import { documentGrants } from './documents-api';
 import { MailNewBlock } from './mail-new-block';
+import { PageSearch } from './page-search';
 import { ActionIcon } from './action-icon';
 import { RecordLink } from './record-link';
 import { WorkspaceRecords } from './workspace-records';
@@ -74,6 +78,7 @@ function received(
 @Component({
   imports: [
     ArticleVersionBadge,
+    BusinessDocuments,
     RecordLink,
     MailNewBlock,
     ActionIcon,
@@ -325,7 +330,7 @@ function received(
                   }
                 </p>
                 <ul class="m-0 mt-1 ps-4">
-                  @for (line of receipt.lines; track line.lineId) {
+                  @for (line of receipt.lines; track $index) {
                     <li>
                       {{ format().quantity(line.quantity, 'EA') }} ×
                       <bdi>{{ names().get(line.lineId) ?? line.sku }}</bdi>
@@ -360,6 +365,13 @@ function received(
             }
           </ol>
         </section>
+        @if (canReadDocuments()) {
+          <nabs-business-documents
+            kind="order-purchase-order"
+            [entityId]="order.id"
+            [scope]="documentScope()"
+          />
+        }
       </nabs-record-layout>
     }
     @if (!orderId() && !message()) {
@@ -374,11 +386,13 @@ function received(
           [caption]="t()('goodsReceipts')"
           [hideCaption]="true"
           [columns]="columns()"
-          [rows]="list()"
+          [rows]="found()"
           [key]="orderKey"
-          [emptyText]="t()('goodsReceiptsEmpty')"
+          [emptyText]="
+            t()(query() ? 'goodsReceiptsNotFound' : 'goodsReceiptsEmpty')
+          "
         >
-          <ng-template [nabsCellOf]="list()" nabsCell="state" let-order>
+          <ng-template [nabsCellOf]="found()" nabsCell="state" let-order>
             @let state = stateOf(order.state);
             <nabs-status-label [tone]="state.tone" [icon]="state.icon">{{
               t()(state.label)
@@ -386,6 +400,10 @@ function received(
             @if (order.overdue) {
               <nabs-status-label tone="error">{{
                 t()('orderPurchasingOverdue')
+              }}</nabs-status-label>
+            } @else if (order.dueDate === today && order.state !== 'received') {
+              <nabs-status-label tone="warning">{{
+                t()('goodsReceiptToday')
               }}</nabs-status-label>
             }
           </ng-template>
@@ -417,8 +435,31 @@ export class GoodsReceipt {
       !!this.loaded()?.receipts.lines.some((line) => line.open !== '0'),
   );
   private readonly attempt = signal(0);
+  protected readonly documentScope = computed(() => this.api.grant());
+  protected readonly canReadDocuments = computed(
+    () => this.api.grant()?.permissions.includes(documentGrants.read) ?? false,
+  );
   protected readonly loaded = signal<Loaded | null>(null);
   protected readonly list = signal<OrderPurchaseOrder[] | null>(null);
+  protected readonly today = isoDay(new Date());
+  protected readonly query = signal('');
+  /** The delivery at the door: by supplier, article or order number. */
+  protected readonly found = computed(() => {
+    const text = this.query().toLowerCase();
+    return (
+      this.list()?.filter((order) =>
+        [
+          order.number,
+          order.supplier.name,
+          ...order.lines.flatMap((line) => [
+            line.name,
+            line.sku,
+            line.supplierArticleNumber,
+          ]),
+        ].some((value) => value?.toLowerCase().includes(text)),
+      ) ?? null
+    );
+  });
   protected readonly message = signal<Message | null>(null);
   protected readonly orderKey = (order: OrderPurchaseOrder) => order.id;
 
@@ -464,9 +505,12 @@ export class GoodsReceipt {
     return saved.receipts.lines.map((line) => ({
       ...line,
       name: names.get(line.lineId) ?? line.sku,
-      now:
-        receipt?.lines.find((entry) => entry.lineId === line.lineId)
-          ?.quantity ?? '0',
+      // A line split over shelves has a part for each.
+      now: String(
+        (receipt?.lines ?? [])
+          .filter((entry) => entry.lineId === line.lineId)
+          .reduce((sum, { quantity }) => sum + Number(quantity), 0),
+      ),
     }));
   });
   protected readonly orderLink = computed(() => {
@@ -612,6 +656,15 @@ export class GoodsReceipt {
   );
 
   constructor() {
+    inject(PageSearch).register({
+      label: 'goodsReceipts',
+      placeholder: 'goodsReceiptsSearch',
+      url: 'memory',
+      available: computed(() => !this.orderId()),
+      query: this.query.asReadonly(),
+      search: (text) => this.query.set(text.trim()),
+      clear: () => this.query.set(''),
+    });
     inject(WorkspaceRecords).watch(() => {
       const saved = this.loaded()?.order;
       return saved?.number
