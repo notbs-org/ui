@@ -15,6 +15,7 @@ import {
 import { RouterLink, type Params } from '@angular/router';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
+import { ArticleVersionBadge, PartIcon } from './article-version';
 import { Preferences } from './preferences';
 import { TableScroll } from './table-scroll';
 import { TableSort, type SortValue } from './table-sort';
@@ -40,6 +41,10 @@ export interface RecordColumn<T> {
   readonly key: string;
   readonly label: string;
   readonly value?: (row: T) => string;
+  /** The article version beside the value. */
+  readonly version?: (row: T) => string | null | undefined;
+  /** Shows whether the row is an assembly or a single part. */
+  readonly part?: (row: T) => 'assembly' | 'part';
   /** The cell opens this record. */
   readonly link?: (row: T) => RecordLink | null;
   /** Sort by this column; strings compare in reading order, numbers by size. */
@@ -92,6 +97,8 @@ export class RecordHeading {
   host: { '[class.with-summary]': 'compactRows()' },
   styleUrl: './record-list-compact.css',
   imports: [
+    ArticleVersionBadge,
+    PartIcon,
     HlmNativeSelectImports,
     ColumnChooser,
     LucideArrowDown,
@@ -327,6 +334,12 @@ export class RecordHeading {
         />
       </span>
     </ng-template>
+    <ng-template #text let-row="row" let-column="column"
+      >{{ column.value?.(row) }}
+      @if (column.version) {
+        <nabs-article-version [label]="column.version(row)" />
+      }
+    </ng-template>
     <ng-template #content let-row="row" let-column="column" let-index="index">
       @let custom = templates().get(column.key);
       @if (custom) {
@@ -334,15 +347,25 @@ export class RecordHeading {
           [ngTemplateOutlet]="custom"
           [ngTemplateOutletContext]="{ $implicit: row, index }"
         />
-      } @else if (column.link?.(row); as target) {
-        <a
-          [routerLink]="target.route"
-          [queryParams]="target.queryParams"
-          [fragment]="target.fragment"
-          >{{ column.value?.(row) }}</a
-        >
       } @else {
-        {{ column.value?.(row) }}
+        @if (column.part) {
+          <nabs-part-icon [assembly]="column.part(row) === 'assembly'" />
+        }
+        @if (column.link?.(row); as target) {
+          <a
+            [routerLink]="target.route"
+            [queryParams]="target.queryParams"
+            [fragment]="target.fragment"
+            ><ng-container
+              [ngTemplateOutlet]="text"
+              [ngTemplateOutletContext]="{ row, column }"
+          /></a>
+        } @else {
+          <ng-container
+            [ngTemplateOutlet]="text"
+            [ngTemplateOutletContext]="{ row, column }"
+          />
+        }
       }
     </ng-template>
   `,

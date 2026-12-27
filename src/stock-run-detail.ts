@@ -12,6 +12,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
+import { ArticleVersionBadge } from './article-version';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import {
@@ -56,6 +57,7 @@ interface Used {
 @Component({
   selector: 'nabs-stock-run-detail',
   imports: [
+    ArticleVersionBadge,
     RecordLink,
     ActionIcon,
     BusinessDocuments,
@@ -132,7 +134,7 @@ interface Used {
                       ><nabs-record-link kind="article" [ref]="part.sku">{{
                         part.sku
                       }}</nabs-record-link
-                      >{{ part.revision ? ' ' + part.revision : '' }}</bdi
+                      ><nabs-article-version [label]="part.revision" /></bdi
                     >: {{ lacks(part) }}
                   </li>
                 }
@@ -194,13 +196,13 @@ interface Used {
                   <a
                     [routerLink]="[bomRoute, run.sku, run.revision]"
                     [queryParams]="scope()"
-                    >{{ run.sku }} {{ run.revision }}</a
-                  >
+                    >{{ run.sku }} <nabs-article-version [label]="run.revision"
+                  /></a>
                 </dd>
               }
               @if (run.version; as version) {
                 <dt>{{ t()('stockRunVersion') }}</dt>
-                <dd>{{ version }}</dd>
+                <dd><nabs-article-version [label]="version" /></dd>
               }
               @if (posting() && allowed(journalGrant)) {
                 <dt>{{ t()('warehouseJournal') }}</dt>
@@ -400,8 +402,9 @@ export class StockRunDetail {
         header: true,
         wrap: true,
         summary: 'title',
-        value: (row) =>
-          `${row.name} · ${row.sku}${row.revision ? ` ${row.revision}` : ''}`,
+        value: (row) => `${row.name} · ${row.sku}`,
+        version: (row) => row.revision,
+        part: (row) => (row.revision ? 'assembly' : 'part'),
         link: (row) => articleLink(this.api.grant(), row.sku),
       },
       ...(this.bom()

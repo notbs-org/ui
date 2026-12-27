@@ -1,3 +1,4 @@
+import { RecordIcon } from './record-icon';
 import { ActionGroup } from './action-group';
 import { DateField } from './date-field';
 import { AssistantPanel } from './assistant-panel';
@@ -136,6 +137,7 @@ const earliest = () => {
 // payment is the person's confirmed command.
 @Component({
   imports: [
+    RecordIcon,
     ActionGroup,
     RecordLink,
     DateField,
@@ -248,7 +250,10 @@ const earliest = () => {
                 <a
                   [routerLink]="[partnersRoute, saved.customer.id, 'file']"
                   [queryParams]="partnerScope()"
-                  >{{ saved.customer.name }}</a
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="partner"
+                  />{{ saved.customer.name }}</a
                 >
               } @else {
                 {{ saved.customer.name }}
@@ -264,7 +269,10 @@ const earliest = () => {
                 <a
                   [routerLink]="[salesOrdersRoute, saved.orderId]"
                   [queryParams]="orderScope()"
-                  >{{ saved.orderNumber }}</a
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="sales-order"
+                  />{{ saved.orderNumber }}</a
                 >
               } @else {
                 {{ saved.orderNumber }}

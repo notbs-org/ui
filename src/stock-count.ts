@@ -4,6 +4,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { LucideChevronRight } from '@lucide/angular';
 import { HlmCollapsibleImports } from '@spartan-ng/helm/collapsible';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { ArticleVersionBadge } from './article-version';
 import { ActionIcon } from './action-icon';
 import { RecordLink } from './record-link';
 import { blank, RequiredFields } from './required-fields';
@@ -81,6 +82,7 @@ type Notice = { message: Message; tone: 'neutral' | 'success' | 'error' };
 @Component({
   selector: 'nabs-stock-count',
   imports: [
+    ArticleVersionBadge,
     RecordLink,
     HlmLabel,
     HlmInput,
@@ -137,9 +139,7 @@ type Notice = { message: Message; tone: 'neutral' | 'success' | 'error' };
               ><nabs-record-link kind="article" [ref]="row.sku"
                 ><bdi>{{ row.sku }}</bdi></nabs-record-link
               >
-              @if (row.revision) {
-                · {{ row.revision }}
-              }
+              <nabs-article-version [label]="row.revision" />
             </ng-template>
             <ng-template
               [nabsCellOf]="result.value.rows"
@@ -241,10 +241,8 @@ type Notice = { message: Message; tone: 'neutral' | 'success' | 'error' };
           {{ t()('stockCountAdjustHeading') }}
         </h3>
         <p>
-          <bdi>{{ adjust.count.sku }}</bdi> ·
-          @if (adjust.count.revision) {
-            {{ adjust.count.revision }} ·
-          }
+          <bdi>{{ adjust.count.sku }}</bdi>
+          <nabs-article-version [label]="adjust.count.revision" /> ·
           {{ binName(adjust.count.location_id) }}
         </p>
         <p>
@@ -344,9 +342,7 @@ type Notice = { message: Message; tone: 'neutral' | 'success' | 'error' };
               <dt>{{ t()('stockCountItem') }}</dt>
               <dd>
                 <bdi>{{ recorded.sku }}</bdi>
-                @if (recorded.revision) {
-                  · {{ recorded.revision }}
-                }
+                <nabs-article-version [label]="recorded.revision" />
               </dd>
               <dt>{{ t()('stockCountExpected') }}</dt>
               <dd>{{ recorded.expected_physical }} {{ 'EA' | nabsUnit }}</dd>

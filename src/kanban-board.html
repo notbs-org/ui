@@ -51,9 +51,9 @@
                 ><a
                   [routerLink]="[route, 'points', row.point_id]"
                   [queryParams]="scopeQuery"
-                  >{{ row.terms.sku }} · {{ row.terms.revision }}</a
-                ></ng-template
-              >
+                  >{{ row.terms.sku }}
+                  <nabs-article-version [label]="row.terms.revision" /></a
+              ></ng-template>
               <ng-template
                 [nabsCellOf]="result.value.rows"
                 nabsCell="kanbanDestination"
@@ -548,7 +548,7 @@
 >
   <dl class="entity-details">
     <dt>{{ t()('warehouseSku') }}</dt>
-    <dd>{{ terms.sku }} · {{ terms.revision }}</dd>
+    <dd>{{ terms.sku }} <nabs-article-version [label]="terms.revision" /></dd>
     <dt>{{ t()('kanbanSource') }}</dt>
     <dd>{{ source ?? binChoice('source', terms).label }}</dd>
     <dt>{{ t()('kanbanDestination') }}</dt>
@@ -627,9 +627,9 @@
                   date(row.signaled_at)
                 "
               >
-                {{ row.terms.sku }} · {{ row.terms.revision }}
-              </a></ng-template
-            >
+                {{ row.terms.sku }}
+                <nabs-article-version [label]="row.terms.revision" /> </a
+            ></ng-template>
             <ng-template
               [nabsCellOf]="result.value.rows"
               [sortValue]="(row) => row.status"

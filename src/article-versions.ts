@@ -1,4 +1,5 @@
 import { HlmRadioGroupImports } from '@spartan-ng/helm/radio-group';
+import { ArticleVersionBadge } from './article-version';
 import { ActionIcon } from './action-icon';
 import { RequiredFields } from './required-fields';
 import {
@@ -64,6 +65,7 @@ function nextLabels(current: string | null) {
 @Component({
   selector: 'nabs-article-versions',
   imports: [
+    ArticleVersionBadge,
     HlmRadioGroupImports,
     RequiredFields,
     ActionIcon,
@@ -119,9 +121,9 @@ function nextLabels(current: string | null) {
             [label]="t()('articleVersionColumn')"
             let-version
           >
-            <span class="font-mono">
-              {{ version.label ?? t()('articleVersionDraft') }}
-            </span>
+            <nabs-article-version
+              [label]="version.label ?? t()('articleVersionDraft')"
+            />
           </ng-template>
           <ng-template
             [nabsCellOf]="versions()"

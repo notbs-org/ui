@@ -1,3 +1,4 @@
+import { ArticleVersionBadge } from './article-version';
 import { PriceBreakNote } from './price-break-note';
 import { ActionIcon } from './action-icon';
 import {
@@ -36,6 +37,7 @@ import { statuses, Values } from './values';
 @Component({
   selector: 'nabs-stock-purchase-orders',
   imports: [
+    ArticleVersionBadge,
     RecordLink,
     ActionIcon,
     HlmButtonImports,
@@ -127,9 +129,7 @@ import { statuses, Values } from './values';
                     line.sku
                   }}</nabs-record-link></span
                 >
-                @if (line.version; as version) {
-                  · {{ version.label }}
-                }
+                <nabs-article-version [label]="line.version?.label" />
                 <br />
               }
               {{ line.name }}

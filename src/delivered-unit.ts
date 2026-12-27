@@ -1,3 +1,4 @@
+import { RecordIcon } from './record-icon';
 import {
   afterRenderEffect,
   Component,
@@ -17,6 +18,7 @@ import {
   LucideWrench,
 } from '@lucide/angular';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { ArticleVersionBadge, PartIcon } from './article-version';
 import { ActionIcon, type ActionName } from './action-icon';
 import { ArticleApi, isArticleId, type Article } from './article-api';
 import {
@@ -90,6 +92,8 @@ interface PartRow {
   sku: string;
   name: string;
   version: string | null;
+  /** Built from parts of its own. */
+  assembly: boolean;
   serial: string;
   lot: string;
   quantity: string;
@@ -158,6 +162,9 @@ const localDay = (at: string) => {
 @Component({
   selector: 'nabs-delivered-unit',
   imports: [
+    RecordIcon,
+    ArticleVersionBadge,
+    PartIcon,
     WorkingTimeButton,
     ActionIcon,
     BusinessDocuments,
@@ -181,6 +188,7 @@ const localDay = (at: string) => {
     <nabs-page-heading
       [title]="title()"
       [subtitle]="subtitle()"
+      [version]="unitVersion()"
       [forceTitle]="state.kind === 'unit'"
     >
       <span headingStatus>
@@ -407,7 +415,10 @@ const localDay = (at: string) => {
                     <a
                       [routerLink]="[deliveredUnits, outer.serial]"
                       [queryParams]="unitQuery(outer.id)"
-                      >{{ outer.sku }} · {{ outer.serial }}</a
+                      ><nabs-record-icon
+                        class="me-1.5 align-[-0.15em]"
+                        kind="delivered-unit"
+                      />{{ outer.sku }} · {{ outer.serial }}</a
                     >
                   </dd>
                 }
@@ -417,7 +428,10 @@ const localDay = (at: string) => {
                     <a
                       [routerLink]="[assemblyOrders, unit.assembly?.orderId]"
                       [queryParams]="scopeQuery()"
-                      >{{ number }}</a
+                      ><nabs-record-icon
+                        class="me-1.5 align-[-0.15em]"
+                        kind="assembly-order"
+                      />{{ number }}</a
                     >
                   </dd>
                 }
@@ -427,7 +441,10 @@ const localDay = (at: string) => {
                     <a
                       [routerLink]="[salesOrders, unit.orderId]"
                       [queryParams]="scopeQuery()"
-                      >{{ number }}</a
+                      ><nabs-record-icon
+                        class="me-1.5 align-[-0.15em]"
+                        kind="sales-order"
+                      />{{ number }}</a
                     >
                   </dd>
                 }
@@ -674,9 +691,10 @@ const localDay = (at: string) => {
                       >↳</span
                     >
                   }
-                  {{ partReference(row) }}</span
-                ></ng-template
-              >
+                  <span
+                    ><nabs-part-icon [assembly]="row.assembly" />{{ row.sku }}
+                    <nabs-article-version [label]="row.version" /></span></span
+              ></ng-template>
               <ng-template [nabsCellOf]="now()" nabsCell="describe" let-row>
                 @if (!row.foreign) {
                   <button
@@ -720,9 +738,11 @@ const localDay = (at: string) => {
                         >↳</span
                       >
                     }
-                    {{ partReference(row) }}</span
-                  ></ng-template
-                >
+                    <span
+                      ><nabs-part-icon [assembly]="row.assembly" />{{ row.sku }}
+                      <nabs-article-version
+                        [label]="row.version" /></span></span
+                ></ng-template>
               </nabs-record-list>
             </section>
           }
@@ -1185,14 +1205,11 @@ export class DeliveredUnitPage {
   protected readonly subtitle = computed(() => {
     const state = this.load();
     if (state.kind !== 'unit') return '';
-    const { sku, version } = state.unit;
-    return [
-      this.customerName(),
-      sku,
-      version ? `${this.t()('unitVersionLabel')} ${version.label}` : null,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    return [this.customerName(), state.unit.sku].filter(Boolean).join(' · ');
+  });
+  protected readonly unitVersion = computed(() => {
+    const state = this.load();
+    return state.kind === 'unit' ? state.unit.version?.label : undefined;
   });
   protected readonly retryable = computed(() => {
     const state = this.load();
@@ -1219,7 +1236,9 @@ export class DeliveredUnitPage {
     {
       key: 'version',
       label: this.t()('unitVersion'),
-      value: (row) => row.version?.label ?? this.t()('unitNotRecorded'),
+      value: (row) => (row.version ? '' : this.t()('unitNotRecorded')),
+      version: (row) => row.version?.label,
+      sort: (row) => row.version?.label ?? '',
     },
     {
       key: 'shipped',
@@ -1760,6 +1779,7 @@ export class DeliveredUnitPage {
         sku: sku ?? '–',
         name: name ?? this.t()('unitPartUnread'),
         version,
+        assembly: !!(own?.components ?? part.components).length,
         serial: part.serial ?? own?.serial ?? '',
         quantity: this.format().quantity(
           part.quantity.value,

@@ -372,7 +372,7 @@ test('fixture: a legacy line without a product revision still reads (Sales 4.1)'
   await visit(page, detail(multi.id));
   const main = page.getByRole('main');
   await expect(main).toContainText('Gripper module');
-  await expect(main).toContainText('NM-1000 / A');
+  await expect(main).toContainText('NM-1000 A');
   await expect(main).toContainText('NM-2000');
   await expect(main).not.toContainText('NM-2000 /');
   await expect(main).not.toContainText('NM-2000 v');
@@ -420,7 +420,7 @@ test('fixture: Sales keeps the offered version separate from product revisions a
   await expect(main).toContainText('NM-2000 v1.7 · 1,500 EA');
   await visit(page, detail(multi.id));
   await expect(main).toContainText('NM-2000 v1.7');
-  await expect(main).toContainText('NM-1000 / A');
+  await expect(main).toContainText('NM-1000 A');
   for (const bad of [
     { ...goods, article_version: { ...version, label: 'v01.7' } },
     { ...goods, article_version: { ...version, version_id: '' } },
@@ -707,12 +707,14 @@ test('fixture: an article in an order opens its page by its number, and Back ret
   );
   await visit(page, detail(multi.id));
   const lines = page.getByRole('table', { name: 'Order lines' });
-  await lines.getByRole('link', { name: 'NM-1000 / A' }).click();
+  await lines.getByRole('link', { name: 'NM-1000', exact: true }).click();
   await expect(page).toHaveURL(
     `/products/${article}?tenant=${scope.tenant_id}&organization=${scope.organization_id}`,
   );
   await page.goBack();
-  await expect(lines.getByRole('link', { name: 'NM-2000 / A' })).toBeVisible();
+  await expect(
+    lines.getByRole('link', { name: 'NM-2000', exact: true }),
+  ).toBeVisible();
 });
 
 for (const scenario of [

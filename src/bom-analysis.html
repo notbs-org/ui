@@ -98,8 +98,9 @@
                       'structure',
                     ]"
                     [queryParams]="access.scopeQuery()"
-                    >{{ part.sku }} {{ candidate.revision }}</a
-                  >
+                    >{{ part.sku }}
+                    <nabs-article-version [label]="candidate.revision"
+                  /></a>
                 </li>
               }
             }
@@ -134,7 +135,9 @@
               track assembly.sku + '/' + assembly.revision
             ) {
               <dt>
-                {{ assembly.sku }} {{ assembly.revision }} · {{ assembly.name }}
+                <nabs-part-icon [assembly]="true" />{{ assembly.sku }}
+                <nabs-article-version [label]="assembly.revision" /> ·
+                {{ assembly.name }}
               </dt>
               <dd>{{ assembly.quantity }} {{ assembly.unit | nabsUnit }}</dd>
             }

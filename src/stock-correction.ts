@@ -1,3 +1,5 @@
+import { RecordIcon } from './record-icon';
+import { ArticleVersionBadge } from './article-version';
 import { ActionIcon } from './action-icon';
 import { blank, RequiredFields } from './required-fields';
 import {
@@ -89,6 +91,8 @@ const text = () => new FormControl('', { nonNullable: true });
   selector: 'nabs-stock-correction',
   host: { class: 'block' },
   imports: [
+    RecordIcon,
+    ArticleVersionBadge,
     UnitPipe,
     RequiredFields,
     ActionIcon,
@@ -326,12 +330,9 @@ const text = () => new FormControl('', { nonNullable: true });
                 >
                   {{ t()('stockPreviewHeading') }}:
                   <bdi>{{ outcome.sku }}</bdi>
-                  @if (outcome.revision) {
-                    · <bdi>{{ outcome.revision }}</bdi>
-                  }
-                  @if (outcome.version) {
-                    · {{ outcome.version }}
-                  }
+                  <nabs-article-version
+                    [label]="outcome.version ?? outcome.revision"
+                  />
                 </h2>
               </div>
               <div hlmCardContent class="@container [overflow-wrap:anywhere]">
@@ -490,8 +491,10 @@ const text = () => new FormControl('', { nonNullable: true });
                       >({{ signed(item.difference) }})</span
                     >
                     @if (item.revision || item.version) {
-                      <div class="text-sm text-muted-foreground">
-                        {{ item.revision }} {{ item.version }}
+                      <div>
+                        <nabs-article-version
+                          [label]="item.version ?? item.revision"
+                        />
                       </div>
                     }
                   </ng-template>
@@ -534,7 +537,10 @@ const text = () => new FormControl('', { nonNullable: true });
                 <a
                   [routerLink]="[salesOrdersRoute, line.orderId]"
                   [queryParams]="scopeQuery()"
-                  >{{ label }}</a
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="sales-order"
+                  />{{ label }}</a
                 >
               } @else {
                 {{ t()('stockOrderHidden') }}

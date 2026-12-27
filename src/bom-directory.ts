@@ -101,7 +101,9 @@ export class BomDirectory {
           label: t('bomRevision'),
           header: true,
           summary: 'reference',
-          value: (row) => pinName(t, row),
+          value: (row) => row.sku,
+          version: (row) => row.revision,
+          sort: (row) => pinName(t, row),
           link: (row) => ({
             route: [this.base, row.sku, row.revision],
             queryParams: this.access.scopeQuery(),

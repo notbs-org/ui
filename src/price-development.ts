@@ -15,6 +15,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
+import { ArticleVersionBadge } from './article-version';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import { Preferences } from './preferences';
@@ -53,6 +54,7 @@ const major = (version: string | null) => version?.match(/^v?(\d+)/)?.[1];
 @Component({
   selector: 'nabs-price-development',
   imports: [
+    ArticleVersionBadge,
     ActionIcon,
     HlmButton,
     HlmCollapsibleImports,
@@ -210,7 +212,7 @@ const major = (version: string | null) => version?.match(/^v?(\d+)/)?.[1];
                   >{{ point.orderNumber }}</a
                 >
                 @if (point.version) {
-                  <span>{{ point.version }}</span>
+                  <nabs-article-version [label]="point.version" />
                 }
               </figcaption>
             }

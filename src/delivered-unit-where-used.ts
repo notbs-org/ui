@@ -191,8 +191,8 @@ export class DeliveredUnitWhereUsed {
         key: 'machine',
         label: this.t()('unitArticle'),
         summary: 'title',
-        value: (row) =>
-          row.version ? `${row.sku} · ${row.version.label}` : row.sku,
+        value: (row) => row.sku,
+        version: (row) => row.version?.label,
       },
       {
         key: 'customer',

@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { ArticleApi, purchaseOrderRead, salesOrderRead } from './article-api';
 import { partnersRoute } from './partner-api';
 import { purchaseDirectoryRoute } from './purchase-directory-api';
+import { RecordIcon } from './record-icon';
 import { recordScopeQuery } from './record-links';
 import { salesOrdersRoute } from './sales-api';
 import { invoiceGrants, salesInvoicesRoute } from './sales-invoice-api';
@@ -53,12 +54,18 @@ export function articleLink(
 }
 
 /** A record mentioned on another record's page, as the link to its own page.
+ * Orders, invoices and partners carry their symbol.
  * Who may not read it, or a record without a reference, gets the plain text. */
 @Component({
   selector: 'nabs-record-link',
-  imports: [NgTemplateOutlet, RouterLink],
+  imports: [NgTemplateOutlet, RecordIcon, RouterLink],
   template: `
-    <ng-template #text><ng-content /></ng-template>
+    <ng-template #text>
+      @if (kind() !== 'article' && ref()) {
+        <nabs-record-icon class="me-1.5 align-[-0.15em]" [kind]="kind()" />
+      }
+      <ng-content
+    /></ng-template>
     @if (link(); as target) {
       <a [routerLink]="target.route" [queryParams]="target.scope"
         ><ng-container [ngTemplateOutlet]="text"

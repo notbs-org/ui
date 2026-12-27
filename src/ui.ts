@@ -24,6 +24,7 @@ import {
   LucideTruck,
 } from '@lucide/angular';
 import { HlmBadge } from '@spartan-ng/helm/badge';
+import { ArticleVersionBadge } from './article-version';
 import { PageCrumbs, type Crumb } from './breadcrumb-bar';
 import { DocumentTitle } from './document-title';
 import type { Message } from './messages';
@@ -34,6 +35,7 @@ export type { Crumb } from './breadcrumb-bar';
 
 @Component({
   selector: 'nabs-page-heading',
+  imports: [ArticleVersionBadge],
   template: `
     <div
       class="flex flex-wrap items-center justify-between gap-(--section-gap) has-[a,button]:mb-(--section-gap)"
@@ -61,6 +63,7 @@ export type { Crumb } from './breadcrumb-bar';
         @if (visibleSubtitle()) {
           <p class="mt-1 max-w-[65ch] text-sm text-muted-foreground">
             {{ visibleSubtitle() }}
+            <nabs-article-version [label]="version()" />
           </p>
         }
       </div>
@@ -82,6 +85,8 @@ export class PageHeading implements OnInit {
   readonly forceTitle = input(false);
   readonly title = input.required<string>();
   readonly subtitle = input<string>();
+  /** The article version, shown after the subtitle. */
+  readonly version = input<string>();
   readonly description = input<string>();
   readonly settings = input<TemplateRef<unknown>>();
   readonly settingsLabel = input<Message>('pageSettings');
@@ -100,7 +105,8 @@ export class PageHeading implements OnInit {
   );
   protected readonly visibleSubtitle = computed(() => {
     const subtitle = this.subtitle();
-    return subtitle && (this.forceTitle() || !this.inPath(subtitle))
+    return subtitle &&
+      (this.forceTitle() || this.version() || !this.inPath(subtitle))
       ? subtitle
       : undefined;
   });

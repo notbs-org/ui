@@ -209,7 +209,7 @@ test('A draft version is released with one question and lists the open orders on
   page,
 }) => {
   const releases = await serve(page, [...read, write]);
-  await expect(page.getByText('NM-PLATE-12 · v1.0')).toBeVisible();
+  await expect(page.getByText('NM-PLATE-12 v1.0')).toBeVisible();
   const versions = page.locator('nabs-article-versions');
   await expect(versions.getByRole('row', { name: /v1\.0/ })).toContainText(
     'Current',
@@ -263,7 +263,7 @@ test('A draft version is released with one question and lists the open orders on
   ).toBeVisible();
   await expect(affected).toContainText('Fixture Supplier GmbH');
   await expect(affected).toContainText('v1.0');
-  await expect(page.getByText('NM-PLATE-12 · v1.1')).toBeVisible();
+  await expect(page.getByText('NM-PLATE-12 v1.1')).toBeVisible();
   await versions.getByRole('button', { name: 'New version' }).click();
   const reason = versions.getByRole('textbox', { name: 'What changed?' });
   await reason.fill('Moved the mounting holes.');

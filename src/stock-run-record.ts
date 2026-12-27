@@ -23,6 +23,7 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { ArticleVersionBadge, PartIcon } from './article-version';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import { readVersions } from './article-versions-api';
@@ -65,6 +66,8 @@ const pieces = (value = '') =>
 @Component({
   selector: 'nabs-stock-run-record',
   imports: [
+    ArticleVersionBadge,
+    PartIcon,
     RecordLink,
     ActionIcon,
     Feedback,
@@ -90,8 +93,9 @@ const pieces = (value = '') =>
       <a
         [routerLink]="[bomRoute, pin().sku, pin().revision]"
         [queryParams]="scope()"
-        >{{ t()('bomRevision') }} · {{ pin().sku }} {{ pin().revision }}</a
-      >
+        >{{ t()('bomRevision') }} · {{ pin().sku }}
+        <nabs-article-version [label]="pin().revision"
+      /></a>
     </nabs-page-heading>
     @if (bom(); as item) {
       <form
@@ -173,13 +177,17 @@ const pieces = (value = '') =>
                   @let expected = expectations()[i];
                   <div class="line">
                     <div class="min-w-0">
-                      <bdi class="block font-medium">{{ line.name }}</bdi>
+                      <bdi class="block font-medium"
+                        ><nabs-part-icon [assembly]="!!line.revision" />{{
+                          line.name
+                        }}</bdi
+                      >
                       <bdi class="font-mono text-xs text-muted-foreground"
                         ><nabs-record-link kind="article" [ref]="line.sku">{{
                           line.sku
                         }}</nabs-record-link
-                        >{{ line.revision ? ' ' + line.revision : '' }}</bdi
-                      >
+                        ><nabs-article-version [label]="line.revision"
+                      /></bdi>
                     </div>
                     <div class="tabular-nums">
                       <span class="planned"

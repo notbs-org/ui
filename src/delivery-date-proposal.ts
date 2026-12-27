@@ -1,3 +1,4 @@
+import { ArticleVersionBadge } from './article-version';
 import { ActionIcon } from './action-icon';
 import {
   Component,
@@ -51,7 +52,14 @@ export type DeliveryQuestion =
  * person can take the date over with "Use this date"; the page saves it. */
 @Component({
   selector: 'nabs-delivery-date-proposal',
-  imports: [RecordLink, ActionIcon, Feedback, HlmButtonImports, StatusLabel],
+  imports: [
+    ArticleVersionBadge,
+    RecordLink,
+    ActionIcon,
+    Feedback,
+    HlmButtonImports,
+    StatusLabel,
+  ],
   template: `
     <section
       class="mt-3 grid min-w-0 justify-items-start gap-3 rounded-md border p-3"
@@ -113,9 +121,8 @@ export type DeliveryQuestion =
                         ><nabs-record-link kind="article" [ref]="line.sku">{{
                           line.sku
                         }}</nabs-record-link
-                        >{{ line.revision ? ' / ' + line.revision : '' }}</span
-                      ></span
-                    >
+                        ><nabs-article-version [label]="line.revision" /></span
+                    ></span>
                     <span class="tabular-nums"
                       >{{ format().quantity(line.quantity, 'EA') }} ·
                       <strong>{{

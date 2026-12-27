@@ -5,6 +5,7 @@ import { RecordTags } from './record-tags';
 import { MailConversation } from './mail-conversation';
 import { RequiredFields } from './required-fields';
 import { PriceBreakNote } from './price-break-note';
+import { ArticleVersionBadge } from './article-version';
 import { ActionIcon } from './action-icon';
 import { deliveryDateGrants } from './delivery-date-api';
 import { DeliveryDateProposal } from './delivery-date-proposal';
@@ -46,7 +47,7 @@ import {
   recordScopeStatus,
 } from './record-links';
 import { LinePicture } from './line-picture';
-import { salesArticle, salesOrdersRoute } from './sales-api';
+import { salesOrdersRoute } from './sales-api';
 import {
   convertQuotation,
   decideQuotation,
@@ -92,6 +93,7 @@ type Pending = 'issue' | 'accept' | 'decline' | 'convert' | null;
 
 @Component({
   imports: [
+    ArticleVersionBadge,
     DeliveryAbroadNote,
     RecordLink,
     DateField,
@@ -558,9 +560,13 @@ type Pending = 'issue' | 'accept' | 'decline' | 'convert' | null;
                       <span
                         class="block font-mono text-xs text-muted-foreground"
                         ><nabs-record-link kind="article" [ref]="line.sku">{{
-                          salesArticle(line)
-                        }}</nabs-record-link></span
-                      >
+                          line.sku
+                        }}</nabs-record-link
+                        ><nabs-article-version
+                          [label]="
+                            line.offeredVersion ?? line.product_revision
+                          "
+                      /></span>
                       @if (line.text; as text) {
                         <nabs-formatted-text
                           class="mt-1 text-muted-foreground"
@@ -721,7 +727,6 @@ type Pending = 'issue' | 'accept' | 'decline' | 'convert' | null;
   `,
 })
 export class SalesQuotationDetail {
-  protected readonly salesArticle = salesArticle;
   // "When can we deliver?" for the goods lines (core#714): a read only;
   // the date is typed into the quotation or order as usual.
   protected readonly deliveryOpen = signal(false);

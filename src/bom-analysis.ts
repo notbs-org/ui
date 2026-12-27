@@ -1,6 +1,7 @@
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { ArticleVersionBadge, PartIcon } from './article-version';
 import { DateField } from './date-field';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { ActionIcon } from './action-icon';
@@ -49,6 +50,8 @@ type AnalysisResult =
 
 @Component({
   imports: [
+    ArticleVersionBadge,
+    PartIcon,
     HlmLabel,
     HlmInput,
     HlmButton,

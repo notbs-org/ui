@@ -189,15 +189,13 @@ export function salesArticle(
     offeredVersion?: string | null;
     name?: string | null;
   },
-  view: 'detail' | 'directory' | 'review' = 'detail',
+  view: 'directory' | 'review',
 ) {
   // A free line has no article; lists name it by its title.
-  if (!line.sku) return view === 'detail' ? '' : (line.name ?? '');
+  if (!line.sku) return line.name ?? '';
   if (line.offeredVersion) return `${line.sku} ${line.offeredVersion}`;
   if (!line.product_revision || view === 'review') return line.sku;
-  return view === 'directory'
-    ? `${line.sku} (${line.product_revision})`
-    : `${line.sku} / ${line.product_revision}`;
+  return `${line.sku} (${line.product_revision})`;
 }
 
 /** A whole number of EA a unit price applies to (Sales `per.value`). */

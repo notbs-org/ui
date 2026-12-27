@@ -1,5 +1,7 @@
+import { RecordIcon } from './record-icon';
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ArticleVersionBadge } from './article-version';
 import { ArticleApi } from './article-api';
 import type { ProposedOrder } from './order-purchasing-api';
 import { partnersRoute } from './partner-api';
@@ -13,7 +15,13 @@ import { Values } from './values';
  * their lines. */
 @Component({
   selector: 'nabs-proposed-orders',
-  imports: [PriceBreakNote, RecordLink, RouterLink],
+  imports: [
+    RecordIcon,
+    ArticleVersionBadge,
+    PriceBreakNote,
+    RecordLink,
+    RouterLink,
+  ],
   template: `
     @for (order of orders(); track $index) {
       <article
@@ -24,7 +32,10 @@ import { Values } from './values';
           <a
             [routerLink]="[partnersRoute, order.supplier.id, 'file']"
             [queryParams]="scopeQuery()"
-            ><bdi>{{ order.supplier.name }}</bdi>
+            ><nabs-record-icon
+              class="me-1.5 align-[-0.15em]"
+              kind="partner"
+            /><bdi>{{ order.supplier.name }}</bdi>
             <span class="font-mono text-muted-foreground">
               {{ order.supplier.code }}</span
             ></a
@@ -43,10 +54,9 @@ import { Values } from './values';
             <li>
               {{ format().ordered(line.quantity, line.packed) }} ×
               <nabs-record-link kind="article" [ref]="line.sku"
-                >{{ line.sku
-                }}{{ line.version ? ' · ' + line.version.label : '' }} ·
-                {{ line.name }}</nabs-record-link
+                >{{ line.sku }} · {{ line.name }}</nabs-record-link
               >
+              <nabs-article-version [label]="line.version?.label" />
               @if (line.supplierArticleNumber; as number) {
                 ({{ t()('orderPurchasingSupplierNumber') }}
                 <bdi>{{ number }}</bdi>)

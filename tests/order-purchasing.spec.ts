@@ -686,7 +686,7 @@ test('fixture: a supplier confirmation and a partial goods receipt serve the wai
 
   await list.getByRole('button', { name: 'Receive goods' }).click();
   const received = list.getByRole('textbox', {
-    name: /NM-1000 · v1\.2 \/ A · 2 of 2 EA open/,
+    name: /NM-1000 v1\.2 · 2 of 2 EA open/,
   });
   await expect(received).toHaveValue('2');
   expect(
@@ -732,9 +732,7 @@ test('fixture: a supplier confirmation and a partial goods receipt serve the wai
   });
   await book.click();
   const booked = main.getByRole('region', { name: 'Goods receipt booked' });
-  await expect(booked).toContainText(
-    'NM-1000 · v1.2: 1 EA · received 1 of 2 EA',
-  );
+  await expect(booked).toContainText('NM-1000 v1.2: 1 EA · received 1 of 2 EA');
   await expect(booked).toContainText(
     'NM-1000: 1 EA · delivery date Jan 20, 2027',
   );
@@ -1742,7 +1740,7 @@ test('fixture: the goods receipt shows expected, each booking by name and ordere
   await expect(steps).toContainText('Remaining goods');
   const row = main.getByRole('row', { name: /Linear module/ });
   const bookings = main.locator('#goods-receipt-bookings');
-  await expect(row).toContainText('NM-1000 · A');
+  await expect(row).toContainText('NM-1000 A');
   await expect(bookings).toContainText('NM-1000');
   await expect(bookings).not.toContainText('v1.2');
   await expect(row.getByRole('cell')).toHaveText(['2 EA', '1 EA', '1 EA']);
@@ -1753,8 +1751,8 @@ test('fixture: the goods receipt shows expected, each booking by name and ordere
   // The new Inventory response carries the version even without a PO label.
   version = articleVersion;
   await main.getByRole('button', { name: 'Try again' }).click();
-  await expect(row).toContainText('NM-1000 · v1.2 · A');
-  await expect(bookings).toContainText('NM-1000 · v1.2');
+  await expect(row).toContainText('NM-1000 v1.2');
+  await expect(bookings).toContainText('NM-1000 v1.2');
   await expect(row.getByRole('cell')).toHaveText([
     '2 EA',
     '1 EA',

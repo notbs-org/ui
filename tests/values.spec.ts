@@ -81,7 +81,6 @@ test('owner texts read amounts and the end of a period in the language of the re
 test('a free line is listed by its title instead of an empty article number', () => {
   const line = { sku: '', product_revision: null, name: 'Gripper' };
   expect(salesArticle(line, 'directory')).toBe('Gripper');
-  expect(salesArticle(line)).toBe('');
 });
 
 test('a line total is exact and rounded once, half up', () => {

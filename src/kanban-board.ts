@@ -3,6 +3,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { LucideChevronRight } from '@lucide/angular';
 import { HlmCollapsibleImports } from '@spartan-ng/helm/collapsible';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { ArticleVersionBadge } from './article-version';
 import { ActionIcon } from './action-icon';
 import { NgTemplateOutlet } from '@angular/common';
 import {
@@ -88,6 +89,7 @@ const field = () => new FormControl('', { nonNullable: true });
 @Component({
   selector: 'nabs-kanban-board',
   imports: [
+    ArticleVersionBadge,
     HlmLabel,
     HlmButton,
     LucideChevronRight,

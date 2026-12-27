@@ -212,7 +212,8 @@ export class Products {
   template: `
     <nabs-page-heading
       [title]="resultArticle()?.name ?? t()('details')"
-      [subtitle]="headingSku()"
+      [subtitle]="resultArticle()?.sku"
+      [version]="resultArticle()?.currentVersion?.label"
       [crumbs]="crumbs"
       [figures]="showPrices() ? figures : undefined"
     >
@@ -678,13 +679,6 @@ export class ProductDetail {
       (!selected && this.api.usingManualCredential())
       ? null
       : 'denied';
-  });
-  // `NM-PLATE-12 · v1.1`: the article number with its current version.
-  protected readonly headingSku = computed(() => {
-    const record = this.resultArticle();
-    if (!record) return undefined;
-    const version = record.currentVersion?.label;
-    return version ? `${record.sku} · ${version}` : record.sku;
   });
   protected readonly versionEditor = viewChild(ArticleVersions);
   protected readonly canReadManagement = computed(

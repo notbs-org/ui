@@ -48,6 +48,7 @@ const german: Readonly<Record<string, string>> = {
   'Hours planned': 'Stunden geplant',
   'In stock since': 'Im Lager seit',
   Inside: 'Enthalten in',
+  Lot: 'Charge',
   'Installed unit': 'Eingebautes Gerät',
   Invoice: 'Rechnung',
   'Invoice date': 'Rechnungsdatum',

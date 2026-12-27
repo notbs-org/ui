@@ -1,3 +1,4 @@
+import { RecordIcon } from './record-icon';
 import { ActionIcon } from './action-icon';
 import {
   Component,
@@ -33,6 +34,7 @@ import { TagChips } from './record-tags';
 @Component({
   selector: 'nabs-order-purchase-list',
   imports: [
+    RecordIcon,
     ActionIcon,
     HlmButtonImports,
     Feedback,
@@ -102,7 +104,10 @@ import { TagChips } from './record-tags';
               <a
                 [routerLink]="[salesOrdersRoute, salesOrder]"
                 [queryParams]="scope"
-                >{{ t()('orderPurchaseListOpenSalesOrder') }}</a
+                ><nabs-record-icon
+                  class="me-1.5 align-[-0.15em]"
+                  kind="sales-order"
+                />{{ t()('orderPurchaseListOpenSalesOrder') }}</a
               >
             } @else {
               {{ t()('orderPurchaseListForSalesOrder') }}

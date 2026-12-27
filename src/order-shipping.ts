@@ -1,4 +1,5 @@
 import { HlmLabel } from '@spartan-ng/helm/label';
+import { ArticleVersionBadge } from './article-version';
 import { ActionIcon } from './action-icon';
 import {
   Component,
@@ -93,6 +94,7 @@ const maxSerials = 200;
 @Component({
   selector: 'nabs-order-shipping',
   imports: [
+    ArticleVersionBadge,
     RecordLink,
     HlmLabel,
     ActionIcon,
@@ -110,6 +112,14 @@ const maxSerials = 200;
     RecordMail,
   ],
   template: `
+    <ng-template #split let-versions>
+      @for (part of versions; track part.label) {
+        <span class="whitespace-nowrap"
+          ><nabs-article-version [label]="part.label" /> ×
+          {{ format().quantity(part.pieces, 'EA') }}</span
+        >{{ $last ? '' : ' · ' }}
+      }
+    </ng-template>
     <ng-template #openNoteButton let-shipment>
       <button
         hlmBtn
@@ -167,10 +177,14 @@ const maxSerials = 200;
                     <li>
                       {{ lineName(line.lineId) }}:
                       {{ format().quantity(line.quantity, 'EA') }}
-                      @if (shippedSplit(shipment, line); as split) {
+                      @let versions = shippedVersions(shipment, line);
+                      @if (versions.length) {
                         <div class="text-sm">
                           {{ t()('orderShippingVersions') }}:
-                          <span class="font-mono">{{ split }}</span>
+                          <ng-container
+                            [ngTemplateOutlet]="split"
+                            [ngTemplateOutletContext]="{ $implicit: versions }"
+                          />
                         </div>
                       }
                       @if (line.serialNumbers.length) {
@@ -302,7 +316,10 @@ const maxSerials = 200;
                   line.sku
                 }}</nabs-record-link>
                 · {{ t()('orderShippingVersions') }}:
-                <span class="font-mono">{{ versionSplit(line) }}</span>
+                <ng-container
+                  [ngTemplateOutlet]="split"
+                  [ngTemplateOutletContext]="{ $implicit: line.versions }"
+                />
               </div>
             }
           }
@@ -641,21 +658,12 @@ export class OrderShipping {
       )
     );
   });
-  protected shippedSplit(shipment: Shipment, line: ShipmentLine) {
+  protected shippedVersions(shipment: Shipment, line: ShipmentLine) {
     const stock = this.history().get(shipment.id);
     const actual = stock?.lines.find(
       (item) => item.lineId === line.lineId.toLowerCase(),
     );
-    return actual ? this.versionSplit(actual) : '';
-  }
-  protected versionSplit(line: ShipmentLine) {
-    const format = this.format();
-    return line.versions
-      .map(
-        ({ label, pieces }) =>
-          `${label}\u00a0×\u00a0${format.quantity(pieces, 'EA')}`,
-      )
-      .join(' · ');
+    return actual?.versions ?? [];
   }
   /** Inventory recorded a shipment; Sales learns it asynchronously. */
   readonly shipped = output<Shipment>();

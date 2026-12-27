@@ -458,7 +458,8 @@ export class BuildHome {
         header: true,
         wrap: true,
         summary: 'title',
-        value: (build) => `${build.name} · ${build.sku} / ${build.revision}`,
+        value: (build) => `${build.name} · ${build.sku}`,
+        version: (build) => build.revision,
         link: (build) => articleLink(this.api.grant(), build.sku),
       },
       {
@@ -497,8 +498,9 @@ export class BuildHome {
           wrap: true,
           summary: 'title',
           sort: (part) => part.name,
-          value: (part) =>
-            `${part.name} · ${part.sku}${part.revision ? ` / ${part.revision}` : ''}`,
+          value: (part) => `${part.name} · ${part.sku}`,
+          version: (part) => part.revision,
+          part: (part) => (part.revision ? 'assembly' : 'part'),
           link: (part) => articleLink(this.api.grant(), part.sku),
         },
         figure('needed', 'buildNeeded'),

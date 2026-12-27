@@ -31,6 +31,7 @@ import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { ArticleVersionBadge } from './article-version';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import {
@@ -63,7 +64,6 @@ import {
 import type { Message } from './messages';
 import { openPdfBlob } from './owner-pdf';
 import type { OwnerWrite } from './owner-client';
-import { pinName } from './bom-pin';
 import { Preferences } from './preferences';
 import { RecordLayout } from './record-layout';
 import { TaskNavigator, type WorkTask } from './task-navigator';
@@ -90,6 +90,7 @@ type State =
 @Component({
   selector: 'nabs-quotation-calculation',
   imports: [
+    ArticleVersionBadge,
     RouterLink,
     HlmTooltip,
     ActionIcon,
@@ -752,10 +753,10 @@ type State =
                       <a
                         [routerLink]="[bomRoute, sku, revision]"
                         [queryParams]="scopeQuery()"
-                        >{{ versionText(sku, revision) }}</a
-                      >
+                        >{{ sku }} <nabs-article-version [label]="revision"
+                      /></a>
                     } @else {
-                      {{ versionText(sku, revision) }}
+                      {{ sku }} <nabs-article-version [label]="revision" />
                     }
                   }
                 }
@@ -902,8 +903,6 @@ export class QuotationCalculation {
   private readonly preferences = inject(Preferences);
   private readonly router = inject(Router);
   protected readonly t = this.preferences.t;
-  protected readonly versionText = (sku: string, revision: string) =>
-    pinName(this.t(), { sku, revision });
   private readonly format = inject(Values).format;
   private readonly german = computed(() =>
     this.preferences.locale().startsWith('de'),

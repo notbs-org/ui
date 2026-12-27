@@ -1,3 +1,4 @@
+import { ArticleVersionBadge } from './article-version';
 import { LinePicture } from './line-picture';
 import { AssistantPanel } from './assistant-panel';
 import { RecordLink } from './record-link';
@@ -67,7 +68,6 @@ import {
 import {
   isOrderNumber,
   readSalesOrderDetail,
-  salesArticle,
   salesOrderKindParam,
   salesOrdersRoute,
   readSalesOrderPdf,
@@ -113,6 +113,7 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
 
 @Component({
   imports: [
+    ArticleVersionBadge,
     DeliveryAbroadNote,
     WorkingTimeButton,
     RecordLink,
@@ -758,9 +759,11 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
                   @if (line.name) {
                     {{ line.name }}
                   }
-                  <span class="block font-mono text-xs text-muted-foreground">{{
-                    salesArticle(line)
-                  }}</span>
+                  <span class="block font-mono text-xs text-muted-foreground"
+                    >{{ line.sku
+                    }}<nabs-article-version
+                      [label]="line.offeredVersion ?? line.product_revision"
+                  /></span>
                   @if (line.text; as text) {
                     <nabs-formatted-text
                       class="mt-1 text-muted-foreground"
@@ -835,9 +838,11 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
                     }
                     <span class="block font-mono text-xs text-muted-foreground"
                       ><nabs-record-link kind="article" [ref]="line.sku">{{
-                        salesArticle(line)
-                      }}</nabs-record-link></span
-                    >
+                        line.sku
+                      }}</nabs-record-link
+                      ><nabs-article-version
+                        [label]="line.offeredVersion ?? line.product_revision"
+                    /></span>
                     @if (line.text; as text) {
                       <nabs-formatted-text
                         class="mt-1 text-muted-foreground"
@@ -999,7 +1004,6 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
   `,
 })
 export class SalesOrderDetail {
-  protected readonly salesArticle = salesArticle;
   private readonly api = inject(ArticleApi);
   // Documents check the owner read again; the grant only hides the section.
   protected readonly documentScope = computed(() => this.api.grant());

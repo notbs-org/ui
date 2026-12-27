@@ -815,7 +815,7 @@ test('Multi-line quotations show lines and totals and convert as a whole', async
   await expect(lines.getByRole('row')).toHaveCount(4);
   await expect(lines.getByRole('row').nth(2)).toContainText('NM-2000 v1.7');
   await expect(lines.getByRole('row').nth(2)).not.toContainText('NM-2000 /');
-  await expect(lines.getByRole('row').nth(3)).toContainText('NM-2000 / A');
+  await expect(lines.getByRole('row').nth(3)).toContainText('NM-2000 A');
   await expect(lines.getByRole('row').nth(3)).not.toContainText('v1.7');
   await expect(lines.getByRole('row').nth(2)).toContainText('12.5');
   await expect(lines.getByRole('row').nth(2)).toContainText('5,451.25');

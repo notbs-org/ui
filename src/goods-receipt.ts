@@ -1,3 +1,4 @@
+import { ArticleVersionBadge } from './article-version';
 import { PurchaseDue } from './purchase-due';
 import { MailNewBlock } from './mail-new-block';
 import { ActionIcon } from './action-icon';
@@ -72,6 +73,7 @@ function received(
  */
 @Component({
   imports: [
+    ArticleVersionBadge,
     RecordLink,
     MailNewBlock,
     ActionIcon,
@@ -227,12 +229,9 @@ function received(
                 ><nabs-record-link kind="article" [ref]="line.sku"
                   ><bdi>{{ line.sku }}</bdi></nabs-record-link
                 >
-                @if (line.version) {
-                  · <bdi>{{ line.version.label }}</bdi>
-                }
-                @if (line.revision) {
-                  · <bdi>{{ line.revision }}</bdi>
-                }
+                <nabs-article-version
+                  [label]="line.version?.label ?? line.revision"
+                />
               </span>
             </ng-template>
             <ng-template
@@ -336,9 +335,7 @@ function received(
                         <nabs-record-link kind="article" [ref]="line.sku">{{
                           line.sku
                         }}</nabs-record-link>
-                        @if (line.version) {
-                          · {{ line.version.label }}
-                        }
+                        <nabs-article-version [label]="line.version?.label" />
                         @if (line.lot) {
                           · {{ t()('unitLotText').replace('{lot}', line.lot) }}
                         }

@@ -1,3 +1,5 @@
+import { RecordIcon } from './record-icon';
+import { ArticleVersionBadge, PartIcon } from './article-version';
 import { PurchaseDue } from './purchase-due';
 import { PurchaseOrderStep } from './purchase-order-step';
 import { PriceBreakNote } from './price-break-note';
@@ -87,6 +89,9 @@ const readFailures = {
   selector: 'nabs-order-purchasing',
   host: { '[hidden]': 'settled()' },
   imports: [
+    RecordIcon,
+    ArticleVersionBadge,
+    PartIcon,
     RecordLink,
     ActionIcon,
     PriceBreakNote,
@@ -141,9 +146,9 @@ const readFailures = {
           >
             <ng-template [nabsCellOf]="current.parts" nabsCell="part" let-part>
               @let article = names()[part.sku];
+              <nabs-part-icon [assembly]="!!part.revision" />
               @if (article) {
                 <a
-                  class="block"
                   [routerLink]="['/products', article.id]"
                   [queryParams]="scopeQuery()"
                   >{{ article.name }}</a
@@ -153,8 +158,8 @@ const readFailures = {
                 ><nabs-record-link kind="article" [ref]="part.sku">{{
                   part.sku
                 }}</nabs-record-link
-                >{{ part.revision ? ' / ' + part.revision : '' }}</span
-              >
+                ><nabs-article-version [label]="part.revision"
+              /></span>
               @if (reservedElsewhere(part); as reserved) {
                 <span class="block text-xs text-muted-foreground">{{
                   t()('orderPurchasingReservedOf')
@@ -258,9 +263,9 @@ const readFailures = {
                       {{ format().ordered(line.quantity, line.packed) }} ×
                       <nabs-record-link kind="article" [ref]="line.sku">{{
                         line.sku
-                      }}</nabs-record-link>{{
-                        line.version ? ' · ' + line.version.label : ''
-                      }}
+                      }}</nabs-record-link><nabs-article-version
+                        [label]="line.version?.label"
+                      />
                       ·
                       {{ line.name }}
                       @if (line.supplierArticleNumber; as number) {
@@ -407,9 +412,9 @@ const readFailures = {
                       <li>
                         <nabs-record-link kind="article" [ref]="line.sku">{{
                           line.sku
-                        }}</nabs-record-link>{{
-                          line.version ? ' · ' + line.version.label : ''
-                        }}:
+                        }}</nabs-record-link><nabs-article-version
+                          [label]="line.version?.label"
+                        />:
                         {{
                           t()('orderPurchasingReceivedOf')
                             .replace(
@@ -522,11 +527,10 @@ const readFailures = {
                     @if (receiptLines(); as lines) {
                       @for (line of lines; track line.lineId) {
                         <label hlmLabel>
-                          {{ line.sku
-                          }}{{ line.version ? ' · ' + line.version.label : '' }}
-                          @if (line.revision) {
-                            / {{ line.revision }}
-                          }
+                          {{ line.sku }}
+                          <nabs-article-version
+                            [label]="line.version?.label ?? line.revision"
+                          />
                           ·
                           {{
                             t()('orderPurchasingOpenOf')
@@ -593,9 +597,9 @@ const readFailures = {
                 <li>
                   <nabs-record-link kind="article" [ref]="line.sku">{{
                     line.sku
-                  }}</nabs-record-link>{{
-                    line.version ? ' · ' + line.version.label : ''
-                  }}: {{ format().quantity(line.quantity, 'EA') }} ·
+                  }}</nabs-record-link><nabs-article-version
+                    [label]="line.version?.label"
+                  />: {{ format().quantity(line.quantity, 'EA') }} ·
                   {{
                     t()('orderPurchasingReceivedOf')
                       .replace('{received}', line.receivedTotal)
@@ -612,7 +616,10 @@ const readFailures = {
                     <a
                       [routerLink]="[salesOrdersRoute, served.salesOrderId]"
                       [queryParams]="scopeQuery()"
-                      >{{ t()('orderPurchasingServedOrder') }}</a
+                      ><nabs-record-icon
+                        class="me-1.5 align-[-0.15em]"
+                        kind="sales-order"
+                      />{{ t()('orderPurchasingServedOrder') }}</a
                     >
                     ·
                     <nabs-record-link kind="article" [ref]="served.sku">{{

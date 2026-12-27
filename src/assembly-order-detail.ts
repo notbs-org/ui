@@ -8,6 +8,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { RecordIcon } from './record-icon';
+import { ArticleVersionBadge, PartIcon } from './article-version';
 import { AssistantPanel } from './assistant-panel';
 import { RecordLink } from './record-link';
 import { RequiredFields } from './required-fields';
@@ -91,6 +93,9 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
 // finished". Manufacturing and Inventory decide on the confirmed command.
 @Component({
   imports: [
+    RecordIcon,
+    ArticleVersionBadge,
+    PartIcon,
     WorkingTimeButton,
     RecordLayout,
     RecordLink,
@@ -260,7 +265,10 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
                 <a
                   [routerLink]="[salesOrdersRoute, saved.salesOrderId]"
                   [queryParams]="scopeQuery()"
-                  >{{ number }}</a
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="sales-order"
+                  />{{ number }}</a
                 >
               </dd>
             }
@@ -271,7 +279,10 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
                   <a
                     [routerLink]="[partnersRoute, sales.customer.id, 'file']"
                     [queryParams]="scopeQuery()"
-                    >{{ sales.customer.name }}</a
+                    ><nabs-record-icon
+                      class="me-1.5 align-[-0.15em]"
+                      kind="partner"
+                    />{{ sales.customer.name }}</a
                   >
                 } @else {
                   {{ sales.customer.name }}
@@ -293,10 +304,10 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
                 <a
                   [routerLink]="[bomRoute, saved.sku, saved.bomRevision]"
                   [queryParams]="scopeQuery()"
-                  >{{ saved.bomRevision }}</a
-                >
+                  ><nabs-article-version [label]="saved.bomRevision"
+                /></a>
               } @else {
-                {{ saved.bomRevision }}
+                <nabs-article-version [label]="saved.bomRevision" />
               }
             </dd>
             @if (goesInto(); as outer) {
@@ -305,7 +316,10 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
                 <a
                   [routerLink]="[assemblyOrdersRoute, outer.id]"
                   [queryParams]="scopeQuery()"
-                  >{{ outer.number }}</a
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="assembly-order"
+                  />{{ outer.number }}</a
                 >
               </dd>
             }
@@ -410,13 +424,13 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
               nabsCell="component"
               let-row
             >
-              {{ row.name }}
+              <nabs-part-icon [assembly]="!!row.revision" />{{ row.name }}
               <span class="block font-mono text-xs text-muted-foreground"
                 ><nabs-record-link kind="article" [ref]="row.sku">{{
                   row.sku
                 }}</nabs-record-link
-                >{{ row.revision ? ' ' + row.revision : '' }}</span
-              >
+                ><nabs-article-version [label]="row.revision"
+              /></span>
             </ng-template>
             <ng-template [nabsCellOf]="components()" nabsCell="ahead" let-row>
               @for (own of aheadOf(row); track own.id) {
@@ -424,7 +438,10 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
                   class="block"
                   [routerLink]="[assemblyOrdersRoute, own.id]"
                   [queryParams]="scopeQuery()"
-                  >{{ own.number }}</a
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="assembly-order"
+                  />{{ own.number }}</a
                 >
               }
               @if (canBuildAhead(row)) {
