@@ -30,6 +30,10 @@ import {
   type BuildQuestion,
   type MaterialNeed,
 } from './material-needs-api';
+import {
+  measuredMaterialsRoute,
+  measuredReadGrant,
+} from './measured-definition-api';
 import type { Message } from './messages';
 import {
   orderPurchasingGrants,
@@ -85,7 +89,17 @@ type Pin = Pick<BuildQuestion, 'sku' | 'revision'>;
     <nabs-page-heading
       [title]="t()('stockRuns')"
       [description]="t()('stockRunIntro')"
-    />
+    >
+      @if (canWeigh()) {
+        <a
+          hlmBtn
+          variant="outline"
+          [routerLink]="measuredMaterialsRoute"
+          [queryParams]="scope()"
+          ><nabs-action-icon action="open" />{{ t()('measured') }}</a
+        >
+      }
+    </nabs-page-heading>
     <div class="grid min-w-0 gap-(--section-gap)">
       @if (canAsk()) {
         <section hlmCard aria-labelledby="build-question">
@@ -377,6 +391,11 @@ export class BuildHome {
   protected readonly route = stockRunsRoute;
   protected readonly scope = computed(() => recordScopeQuery(this.api.grant()));
   private readonly held = computed(() => this.api.grant()?.permissions ?? []);
+  protected readonly measuredMaterialsRoute = measuredMaterialsRoute;
+  // Few need amounts by weight, so the way is here and not in the menu.
+  protected readonly canWeigh = computed(() =>
+    this.held().includes(measuredReadGrant),
+  );
   protected readonly canAsk = computed(() => this.holds(bomReadGrant));
   protected readonly canReadRuns = computed(() =>
     this.holds(stockRunGrants.read),

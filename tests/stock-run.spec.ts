@@ -57,6 +57,7 @@ async function openFixture(page: Page) {
           permissions: [
             ...materialNeedsPermissions,
             'master-data.article.read',
+            'manufacturing.measured-run.read',
             'inventory.warehouse.read',
             'inventory.warehouse-stock.read',
             'inventory.warehouse-stock.journal.read',
@@ -352,4 +353,16 @@ test('fixture: unknown stock is said, and a wrong quantity leaves no old figures
   await expect(page).toHaveURL(/sku=CUT-BLANK&revision=A&quantity=2/);
   await expect(main.getByLabel('Quantity')).toBeFocused();
   await expect(main.getByText('Can be built')).toBeVisible();
+});
+
+test('fixture: the needs by weight are one step away from what we build', async ({
+  page,
+}) => {
+  await openFixture(page);
+  const main = page.getByRole('main');
+  await main.getByRole('link', { name: 'Material needs by weight' }).click();
+  await expect(page).toHaveURL(/\/manufacturing\/measured/);
+  await expect(
+    main.getByRole('heading', { name: 'Material needs by weight' }).first(),
+  ).toBeVisible();
 });
