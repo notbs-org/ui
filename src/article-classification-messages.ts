@@ -202,9 +202,6 @@ export const classificationEn = {
   attributesNewerClass: 'Class version',
   attributesChoices: 'Allowed values',
   attributesRequired: 'Enter a value; this attribute is required.',
-  assignmentGoal: 'Assign article classification',
-  assignmentFindArticle:
-    'Find the existing article by article no. or exact name in the Workspace search, then open its details to assign nominal values.',
   assignmentNone: 'This article has no class and no attributes yet.',
   assignmentRevisionMissing: 'This version of the attributes was not found.',
   assignmentInvalidLink: 'This link is not valid.',
@@ -449,9 +446,6 @@ export const classificationDe: typeof classificationEn = {
   attributesNewerClass: 'Fassung der Klasse',
   attributesChoices: 'Erlaubte Werte',
   attributesRequired: 'Gib einen Wert ein, dieses Merkmal ist Pflicht.',
-  assignmentGoal: 'Artikelklassifikation zuordnen',
-  assignmentFindArticle:
-    'Suche in der Arbeitsbereichssuche nach Artikelnummer oder genauem Namen. Öffne dann die Artikeldetails, um Nennwerte zuzuordnen.',
   assignmentNone: 'Der Artikel hat noch keine Klasse und keine Merkmale.',
   assignmentRevisionMissing: 'Diese Fassung der Merkmale wurde nicht gefunden.',
   assignmentInvalidLink: 'Dieser Link ist ungültig.',

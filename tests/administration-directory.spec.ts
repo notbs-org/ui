@@ -13,11 +13,9 @@ import { searchPage } from './support/workspace-search';
 
 const tenant = 'ddcae139-c1e8-47d2-8b48-349cb6f30ce5';
 const organization = '3e793fb5-75a7-45f6-8f66-45a58fcec674';
-const otherOrganization = 'f9503f4e-3031-4759-8386-468f5eb2ae57';
 const actor = '6a0f5d3e-2a4b-4c1d-9e8f-7a6b5c4d3e2f';
 const robin = '242a290f-4bbc-438e-aefe-e3697a8bcd16';
 const manage = 'registry.users.manage';
-const directoryGrant = 'master-data.identity-directory.read';
 
 function session(permissions: string[]) {
   return {
@@ -36,15 +34,12 @@ function session(permissions: string[]) {
   };
 }
 
-interface Directory {
-  organizations: (route: Route, query: URLSearchParams) => Promise<void>;
-  access?: (route: Route, method: string, path: string) => Promise<void>;
-}
+type Access = (route: Route, method: string, path: string) => Promise<void>;
 
 async function serve(
   page: Page,
   permissions: string[],
-  directory: Directory,
+  access?: Access,
   path = '/administration/companies',
 ) {
   const requested: string[] = [];
@@ -62,14 +57,7 @@ async function serve(
       requested.push(`${request.method()} ${url.pathname}`);
       expect(request.headers()['x-nabs-tenant']).toBe(tenant);
       expect(request.headers()['x-nabs-organization']).toBe(organization);
-      if (directory.access)
-        return directory.access(route, request.method(), url.pathname);
-    }
-    if (url.pathname === '/v1/admin/identity/organizations') {
-      requested.push(`${url.pathname}?${url.searchParams}`);
-      expect(request.method()).toBe('GET');
-      expect(request.headers()['x-nabs-tenant']).toBe(tenant);
-      return directory.organizations(route, url.searchParams);
+      if (access) return access(route, request.method(), url.pathname);
     }
     return route.fulfill({ status: 403 });
   });
@@ -83,83 +71,10 @@ async function serve(
   return requested;
 }
 
-const organizations: Directory['organizations'] = (route) =>
-  route.fulfill({
-    json: {
-      items: [
-        {
-          tenant_id: tenant,
-          organization_id: organization,
-          tenant_name: 'NovaMotion GmbH',
-          organization_name: 'Plant North',
-        },
-        { tenant_id: tenant, organization_id: otherOrganization },
-      ],
-      next_after: null,
-    },
-  });
-
-test('fixture: the organization directory follows the central search', async ({
+test('fixture: people and roles stay out of reach without their grant', async ({
   page,
 }) => {
-  const requested = await serve(page, [directoryGrant], { organizations });
-  // Directory administrators reach Administration without platform grants.
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Modules' })
-      .getByRole('link', { name: 'Administration', exact: true }),
-  ).toBeVisible();
-  const listed = page.getByRole('table', { name: 'Organization directory' });
-  await expect(
-    listed.getByRole('row', { name: /NovaMotion GmbH \/ Plant North/ }),
-  ).toContainText('Selected');
-  // Organizations show their name only, never a raw ID.
-  await expect(
-    listed.getByRole('row', { name: /Unnamed organization/ }),
-  ).not.toContainText(otherOrganization);
-  await searchPage(page, ' plant ');
-  expect(requested).toEqual([
-    '/v1/admin/identity/organizations?limit=20',
-    '/v1/admin/identity/organizations?limit=20&q=plant',
-  ]);
-});
-
-test('fixture: an unreadable directory and a missing grant stay distinct', async ({
-  page,
-}) => {
-  const requested = await serve(page, [directoryGrant], {
-    organizations: (route) =>
-      route.fulfill({
-        json: {
-          // Another tenant's organization is never evidence for this scope.
-          items: [
-            {
-              tenant_id: '67d93148-98a5-4c6e-98ef-178aab0a6288',
-              organization_id: otherOrganization,
-            },
-          ],
-          next_after: null,
-        },
-      }),
-  });
-  await expect(
-    page
-      .getByRole('region', { name: 'Organization directory' })
-      .getByText('The identity directory could not be read.'),
-  ).toBeVisible();
-  expect(requested).toHaveLength(1);
-});
-
-test('fixture: without the directory grant no directory request is sent', async ({
-  page,
-}) => {
-  const requested = await serve(page, ['registry.workspace-model.admin'], {
-    organizations,
-  });
-  await expect(
-    page.getByRole('region', { name: 'Organization directory' }),
-  ).toContainText('You may not view the people and organizations');
-  // Users and roles stay out of the navigation without the manage grant.
+  const requested = await serve(page, ['registry.workspace-model.admin']);
   await expect(administrationArea(page, 'Users')).toHaveCount(0);
   await navigateInApp(page, '/administration/users');
   await expect(page.getByRole('main')).toContainText(
@@ -261,55 +176,52 @@ test('fixture: users get roles, a link for their password and plain conflicts', 
   await serve(
     page,
     [manage],
-    {
-      organizations,
-      access: async (route, method, path) => {
-        const body = route.request().postDataJSON() as unknown;
-        if (body) bodies.push(body);
-        if (method === 'GET' && path === '/v1/admin/users')
-          return route.fulfill({
-            json: {
-              users: added ? [...saved, kim] : saved,
-              takes_effect_within_seconds: 30,
-            },
-          });
-        if (method === 'GET' && path === '/v1/admin/roles')
-          return route.fulfill({ json: { roles: accessRoles } });
-        if (method === 'POST' && path === '/v1/admin/users') {
-          if ((body as { email: string }).email === 'robin@example.com')
-            return route.fulfill({ status: 409, json: { status: 409 } });
-          added = true;
-          return route.fulfill({
-            status: 201,
-            json: {
-              user: kim,
-              invitation: { token: 'ab'.repeat(32), expires_at: expires },
-              takes_effect_within_seconds: 30,
-            },
-          });
-        }
-        if (method === 'POST' && path.endsWith('/disable'))
-          return route.fulfill({
-            status: 409,
-            contentType: 'application/problem+json',
-            body: JSON.stringify(lockout),
-          });
-        if (method === 'POST' && path.endsWith('/password-reset'))
-          return route.fulfill({
-            json: {
-              invitation: { token: 'cd'.repeat(32), expires_at: expires },
-            },
-          });
-        if (method === 'PUT' && path === `/v1/admin/users/${robin}/roles`) {
-          const changed = {
-            ...accessUsers[1],
-            roles: ['sales', 'night-shift'],
-          };
-          saved = [accessUsers[0], changed];
-          return route.fulfill({ json: changed });
-        }
-        return route.fulfill({ status: 500 });
-      },
+    async (route, method, path) => {
+      const body = route.request().postDataJSON() as unknown;
+      if (body) bodies.push(body);
+      if (method === 'GET' && path === '/v1/admin/users')
+        return route.fulfill({
+          json: {
+            users: added ? [...saved, kim] : saved,
+            takes_effect_within_seconds: 30,
+          },
+        });
+      if (method === 'GET' && path === '/v1/admin/roles')
+        return route.fulfill({ json: { roles: accessRoles } });
+      if (method === 'POST' && path === '/v1/admin/users') {
+        if ((body as { email: string }).email === 'robin@example.com')
+          return route.fulfill({ status: 409, json: { status: 409 } });
+        added = true;
+        return route.fulfill({
+          status: 201,
+          json: {
+            user: kim,
+            invitation: { token: 'ab'.repeat(32), expires_at: expires },
+            takes_effect_within_seconds: 30,
+          },
+        });
+      }
+      if (method === 'POST' && path.endsWith('/disable'))
+        return route.fulfill({
+          status: 409,
+          contentType: 'application/problem+json',
+          body: JSON.stringify(lockout),
+        });
+      if (method === 'POST' && path.endsWith('/password-reset'))
+        return route.fulfill({
+          json: {
+            invitation: { token: 'cd'.repeat(32), expires_at: expires },
+          },
+        });
+      if (method === 'PUT' && path === `/v1/admin/users/${robin}/roles`) {
+        const changed = {
+          ...accessUsers[1],
+          roles: ['sales', 'night-shift'],
+        };
+        saved = [accessUsers[0], changed];
+        return route.fulfill({ json: changed });
+      }
+      return route.fulfill({ status: 500 });
     },
     '/administration/users',
   );
@@ -321,7 +233,7 @@ test('fixture: users get roles, a link for their password and plain conflicts', 
   );
 
   await test.step('roles are saved with the time until they apply', async () => {
-    await people.getByRole('link', { name: 'Manage Robin Example' }).click();
+    await people.getByRole('link', { name: 'Robin Example' }).click();
     await expect(page).toHaveURL(`/administration/users/${robin}`);
     const roles = page.getByRole('group', { name: 'Roles' });
     await expect(roles.getByRole('checkbox', { name: 'Sales' })).toBeChecked();
@@ -338,7 +250,7 @@ test('fixture: users get roles, a link for their password and plain conflicts', 
   });
 
   await test.step('a lockout shows the owner explanation inline', async () => {
-    await people.getByRole('link', { name: 'Manage Ada Operator' }).click();
+    await people.getByRole('link', { name: 'Ada Operator' }).click();
     const account = page.getByRole('region', { name: 'Account' });
     await account.getByRole('button', { name: 'Disable' }).click();
     const confirm = page.getByRole('dialog', { name: 'Ada Operator' });
@@ -422,33 +334,30 @@ test('fixture: a new role copies permissions, adds more and is saved in one step
   await serve(
     page,
     [manage],
-    {
-      organizations,
-      access: async (route, method, path) => {
-        if (method === 'GET' && path === '/v1/admin/permissions')
-          return route.fulfill({
-            json: { areas, takes_effect_within_seconds: 30 },
-          });
-        if (method === 'GET' && path === '/v1/admin/roles')
-          return route.fulfill({ json: { roles: accessRoles } });
-        if (method === 'POST' && path === '/v1/admin/roles') {
-          const body = route.request().postDataJSON() as { name: string };
-          bodies.push(body);
-          if (body.name === 'Sales')
-            return route.fulfill({ status: 409, json: { status: 409 } });
-          return route.fulfill({
-            status: 201,
-            json: {
-              id: 'shipping',
-              predefined: false,
-              modified: false,
-              new_permissions: [],
-              ...body,
-            },
-          });
-        }
-        return route.fulfill({ status: 500 });
-      },
+    async (route, method, path) => {
+      if (method === 'GET' && path === '/v1/admin/permissions')
+        return route.fulfill({
+          json: { areas, takes_effect_within_seconds: 30 },
+        });
+      if (method === 'GET' && path === '/v1/admin/roles')
+        return route.fulfill({ json: { roles: accessRoles } });
+      if (method === 'POST' && path === '/v1/admin/roles') {
+        const body = route.request().postDataJSON() as { name: string };
+        bodies.push(body);
+        if (body.name === 'Sales')
+          return route.fulfill({ status: 409, json: { status: 409 } });
+        return route.fulfill({
+          status: 201,
+          json: {
+            id: 'shipping',
+            predefined: false,
+            modified: false,
+            new_permissions: [],
+            ...body,
+          },
+        });
+      }
+      return route.fulfill({ status: 500 });
     },
     '/administration/roles',
   );
@@ -493,31 +402,28 @@ test('fixture: the roles matrix saves ticked permissions and keeps roles in use'
   await serve(
     page,
     [manage],
-    {
-      organizations,
-      access: async (route, method, path) => {
-        const body = route.request().postDataJSON() as unknown;
-        if (method === 'GET' && path === '/v1/admin/permissions')
-          return route.fulfill({
-            json: { areas, takes_effect_within_seconds: 30 },
-          });
-        if (method === 'GET' && path === '/v1/admin/roles')
-          return route.fulfill({ json: { roles: accessRoles } });
-        if (method === 'PUT') {
-          bodies.push(body);
-          return route.fulfill({
-            json: {
-              ...accessRoles.find(({ id }) => path.endsWith(`/${id}`)),
-              modified: true,
-              new_permissions: [],
-              ...(body as object),
-            },
-          });
-        }
-        if (method === 'DELETE' && path === '/v1/admin/roles/night-shift')
-          return route.fulfill({ status: 409, json: { status: 409 } });
-        return route.fulfill({ status: 500 });
-      },
+    async (route, method, path) => {
+      const body = route.request().postDataJSON() as unknown;
+      if (method === 'GET' && path === '/v1/admin/permissions')
+        return route.fulfill({
+          json: { areas, takes_effect_within_seconds: 30 },
+        });
+      if (method === 'GET' && path === '/v1/admin/roles')
+        return route.fulfill({ json: { roles: accessRoles } });
+      if (method === 'PUT') {
+        bodies.push(body);
+        return route.fulfill({
+          json: {
+            ...accessRoles.find(({ id }) => path.endsWith(`/${id}`)),
+            modified: true,
+            new_permissions: [],
+            ...(body as object),
+          },
+        });
+      }
+      if (method === 'DELETE' && path === '/v1/admin/roles/night-shift')
+        return route.fulfill({ status: 409, json: { status: 409 } });
+      return route.fulfill({ status: 500 });
     },
     '/administration/roles',
   );
@@ -555,7 +461,7 @@ test('fixture: the roles matrix saves ticked permissions and keeps roles in use'
     { name: 'Sales', permissions: ['sales.order.read', 'sales.order.cancel'] },
   ]);
 
-  await page.getByRole('link', { name: 'Edit Night shift' }).click();
+  await page.getByRole('link', { name: 'Night shift', exact: true }).click();
   await page.getByRole('button', { name: 'Delete' }).click();
   await page
     .getByRole('dialog', { name: 'Night shift' })
@@ -597,59 +503,56 @@ test('fixture: an API access shows its secret once and can get a new one', async
   const requested = await serve(
     page,
     [manage],
-    {
-      organizations,
-      access: async (route, method, path) => {
-        if (method === 'GET' && path === '/v1/admin/roles')
-          return route.fulfill({ json: { roles: accessRoles } });
-        if (method === 'GET' && path === '/v1/admin/api-accesses')
-          return route.fulfill({
-            json: {
-              api_accesses: [existing],
-              token_url: tokenUrl,
-              takes_effect_within_seconds: 30,
+    async (route, method, path) => {
+      if (method === 'GET' && path === '/v1/admin/roles')
+        return route.fulfill({ json: { roles: accessRoles } });
+      if (method === 'GET' && path === '/v1/admin/api-accesses')
+        return route.fulfill({
+          json: {
+            api_accesses: [existing],
+            token_url: tokenUrl,
+            takes_effect_within_seconds: 30,
+          },
+        });
+      if (method === 'POST' && path === '/v1/admin/api-accesses') {
+        const body = route.request().postDataJSON() as { name: string };
+        bodies.push(body);
+        if (body.name === existing.name)
+          return route.fulfill({ status: 409, json: { status: 409 } });
+        return route.fulfill({
+          status: 201,
+          json: {
+            api_access: {
+              ...existing,
+              id: '5b7d1e2f-3a4c-4d5e-8f6a-7b8c9d0e1f2a',
+              client_id: 'api-9e8d7c6b5a41',
+              name: body.name,
+              roles: ['night-shift'],
+              created_at: '2026-12-20T10:00:00Z',
             },
-          });
-        if (method === 'POST' && path === '/v1/admin/api-accesses') {
-          const body = route.request().postDataJSON() as { name: string };
-          bodies.push(body);
-          if (body.name === existing.name)
-            return route.fulfill({ status: 409, json: { status: 409 } });
-          return route.fulfill({
-            status: 201,
-            json: {
-              api_access: {
-                ...existing,
-                id: '5b7d1e2f-3a4c-4d5e-8f6a-7b8c9d0e1f2a',
-                client_id: 'api-9e8d7c6b5a41',
-                name: body.name,
-                roles: ['night-shift'],
-                created_at: '2026-12-20T10:00:00Z',
-              },
-              client_secret: 'synthetic-secret-one-0001',
-              token_url: tokenUrl,
-              takes_effect_within_seconds: 30,
-            },
-          });
-        }
-        if (
-          method === 'POST' &&
-          path === `/v1/admin/api-accesses/${existing.id}/secret`
-        )
-          return route.fulfill({
-            json: {
-              api_access: { ...existing, rotated_at: '2026-12-20T10:05:00Z' },
-              client_secret: 'synthetic-secret-two-0002',
-              token_url: tokenUrl,
-            },
-          });
-        if (
-          method === 'DELETE' &&
-          path === `/v1/admin/api-accesses/${existing.id}`
-        )
-          return route.fulfill({ status: 204 });
-        return route.fulfill({ status: 500 });
-      },
+            client_secret: 'synthetic-secret-one-0001',
+            token_url: tokenUrl,
+            takes_effect_within_seconds: 30,
+          },
+        });
+      }
+      if (
+        method === 'POST' &&
+        path === `/v1/admin/api-accesses/${existing.id}/secret`
+      )
+        return route.fulfill({
+          json: {
+            api_access: { ...existing, rotated_at: '2026-12-20T10:05:00Z' },
+            client_secret: 'synthetic-secret-two-0002',
+            token_url: tokenUrl,
+          },
+        });
+      if (
+        method === 'DELETE' &&
+        path === `/v1/admin/api-accesses/${existing.id}`
+      )
+        return route.fulfill({ status: 204 });
+      return route.fulfill({ status: 500 });
     },
     '/administration/api-access',
   );

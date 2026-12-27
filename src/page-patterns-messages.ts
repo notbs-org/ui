@@ -12,9 +12,7 @@ export const pagePatternsEn = {
   searchPlaceholderOrders: 'Search orders',
   searchPlaceholderDocuments: 'Search documents',
   searchPlaceholderUsers: 'Search users',
-  searchPlaceholderCompanies: 'Search companies',
   searchPlaceholderServices: 'Search services',
-  permissionCountOne: 'permission',
   moreLinesOne: 'more line',
   importGuide: 'Import',
   importGuidePurpose:
@@ -45,9 +43,7 @@ export const pagePatternsDe: typeof pagePatternsEn = {
   searchPlaceholderOrders: 'Aufträge suchen',
   searchPlaceholderDocuments: 'Dokumente suchen',
   searchPlaceholderUsers: 'Benutzer suchen',
-  searchPlaceholderCompanies: 'Unternehmen suchen',
   searchPlaceholderServices: 'Dienste suchen',
-  permissionCountOne: 'Berechtigung',
   moreLinesOne: 'weitere Position',
   importGuide: 'Import',
   importGuidePurpose:

@@ -64,6 +64,7 @@ import {
 import { ArticleVersions } from './article-versions';
 import { documentReadGrant } from './documents-api';
 import { Preferences } from './preferences';
+import { articleCommercialWrite } from './article-commercial-api';
 import { ArticleUnitRolesApi } from './article-unit-roles-api';
 import { BrowserIdentity } from './browser-identity';
 import { ArticleUnitRolesSection } from './article-unit-roles';
@@ -178,11 +179,8 @@ export class Products {
 
 @Component({
   imports: [
-    HlmLabel,
-    HlmInput,
     HlmButton,
     RecordTags,
-    RequiredFields,
     ActionIcon,
     ActionGroup,
     NgTemplateOutlet,
@@ -191,10 +189,8 @@ export class Products {
     ArticleShelfStock,
     ArticleGallery,
     ArticlePicture,
-    Term,
     Feedback,
     PageHeading,
-    Section,
     RouterLink,
     ReactiveFormsModule,
     ArticleUnitRolesSection,
@@ -224,8 +220,13 @@ export class Products {
       </ng-template>
       @if (resultArticle(); as record) {
         <nabs-action-group>
-          @if (canRename() && !editing()) {
-            <button hlmBtn type="button" (click)="startRename(record)">
+          @if (canEdit() && !commercial()?.editing()) {
+            <button
+              hlmBtn
+              type="button"
+              [disabled]="!commercial()?.canEdit()"
+              (click)="edit()"
+            >
               <nabs-action-icon action="edit" />
               {{ t()('articleEdit') }}
             </button>
@@ -234,7 +235,7 @@ export class Products {
             <ng-template #directory>
               <a
                 hlmBtn
-                [variant]="!canRename() ? 'default' : 'outline'"
+                [variant]="!canEdit() ? 'default' : 'outline'"
                 [routerLink]="bomExplorer"
                 [queryParams]="{
                   tenant: scope.tenant,
@@ -244,7 +245,7 @@ export class Products {
                 ><nabs-action-icon action="open" />{{ t()('bomDirectory') }}</a
               >
             </ng-template>
-            @if (canRename()) {
+            @if (canEdit()) {
               <ng-template #secondary
                 ><ng-container [ngTemplateOutlet]="directory"
               /></ng-template>
@@ -281,7 +282,10 @@ export class Products {
       @let same = record.id.toLowerCase() === id().toLowerCase();
       @if (same) {
         <!-- The picture and the key figures head every view of the article. -->
-        <div class="article-head">
+        <div
+          class="article-head"
+          [class.gallery-beside]="section() === 'overview'"
+        >
           @if (headPicture(); as picture) {
             @if (picture.article === record.id) {
               <a
@@ -306,6 +310,12 @@ export class Products {
             [usedIn]="usedIn()"
           />
         </div>
+        <nabs-record-tags
+          class="block"
+          kind="article"
+          [id]="record.id"
+          [tags]="record.tags ?? []"
+        />
       }
       <nabs-page-tabs
         id="article-tasks"
@@ -327,87 +337,11 @@ export class Products {
           [hidden]="section() !== 'overview'"
         >
           <div class="article-main">
-            <nabs-section [title]="t()('general')">
-              <dl class="entity-details">
-                <dt><nabs-term term="sku" /></dt>
-                <dd>{{ record.sku }}</dd>
-                <dt>{{ t()('name') }}</dt>
-                <dd>{{ record.name }}</dd>
-                <dt>{{ t()('tags') }}</dt>
-                <dd>
-                  <nabs-record-tags
-                    kind="article"
-                    [id]="record.id"
-                    [tags]="record.tags ?? []"
-                  />
-                </dd>
-                <!-- The version (v1.0) in the heading names the article; the
-                     record's change counter is not shown. -->
-              </dl>
-              @if (canRename() && editing()) {
-                <form
-                  class="form-width"
-                  (submit)="$event.preventDefault(); saveName(record)"
-                >
-                  <label
-                    hlmLabel
-                    class="mt-3 mb-1 first:mt-0"
-                    for="article-rename"
-                    >{{ t()('name') }}</label
-                  >
-                  <input
-                    hlmInput
-                    id="article-rename"
-                    #renameInput
-                    [formControl]="name"
-                    [readOnly]="renameBusy() || renameRequiresRead()"
-                    required
-                  />
-                  <div class="actions">
-                    @if (renameRequiresRead()) {
-                      <button
-                        hlmBtn
-                        variant="outline"
-                        type="button"
-                        (click)="reloadRecord()"
-                      >
-                        <nabs-action-icon action="retry" />
-                        {{ t()('retryArticle') }}
-                      </button>
-                    } @else {
-                      <button hlmBtn type="submit" [disabled]="renameBusy()">
-                        <nabs-action-icon action="save" />
-                        {{ t()('save') }}
-                      </button>
-                      <button
-                        hlmBtn
-                        variant="outline"
-                        type="button"
-                        [disabled]="renameBusy()"
-                        (click)="editing.set(false)"
-                      >
-                        <nabs-action-icon action="cancel" />
-                        {{ t()('cancel') }}
-                      </button>
-                    }
-                  </div>
-                  @if (renameStatus(); as message) {
-                    <nabs-feedback [message]="t()(message)" />
-                  }
-                </form>
-              }
-            </nabs-section>
-            @if (canReadClassification() && same) {
-              @for (article of [record]; track article.id) {
-                <div [id]="'article-' + 'classification'">
-                  <nabs-article-assignment [articleId]="article.id" />
-                </div>
-              }
-            }
             @if (same) {
               <nabs-article-commercial
                 [article]="record"
                 (refreshedArticle)="acceptManagementReadback($event)"
+                (reloadArticle)="reloadRecord()"
                 (kind)="articleKind.set({ article: record.id, kind: $event })"
                 (priced)="
                   articlePrice.set({ article: record.id, price: $event })
@@ -417,6 +351,13 @@ export class Products {
                 [article]="record"
                 (refreshedArticle)="acceptManagementReadback($event)"
               />
+            }
+            @if (canReadClassification() && same) {
+              @for (article of [record]; track article.id) {
+                <div [id]="'article-' + 'classification'">
+                  <nabs-article-assignment [articleId]="article.id" />
+                </div>
+              }
             }
             @if (unitRoles.allowed('read')) {
               @for (article of [record]; track article.id) {
@@ -578,6 +519,10 @@ export class Products {
       gap: var(--content-gap);
     }
     @media (min-width: 1180px) {
+      /* The gallery stands beside the facts here. */
+      .gallery-beside > .article-head-picture {
+        display: none;
+      }
       .article-overview:not([hidden]) {
         grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
       }
@@ -624,15 +569,13 @@ export class ProductDetail {
       this.api.canSeePurchasePrices() &&
       !!this.api.grant()?.permissions.includes(purchaseOrderRead),
   );
-  protected readonly canRename = this.api.canRenameArticles;
-  protected readonly editing = signal(false);
-  protected readonly name = new FormControl('', { nonNullable: true });
-  protected readonly renameBusy = signal(false);
-  protected readonly renameRequiresRead = signal(false);
-  protected readonly renameStatus = signal<Message | null>(null);
-  private readonly renameInput =
-    viewChild<ElementRef<HTMLInputElement>>('renameInput');
-  private destroyed = false;
+  protected readonly commercial = viewChild(ArticleCommercialFacts);
+  protected readonly canEdit = computed(
+    () =>
+      !this.accessError() &&
+      (this.api.canRenameArticles() ||
+        !!this.api.grant()?.permissions.includes(articleCommercialWrite)),
+  );
   protected readonly canReadClassification = this.api.canReadClassification;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -865,7 +808,6 @@ export class ProductDetail {
         : null;
     });
     inject(DestroyRef).onDestroy(() => {
-      this.destroyed = true;
       this.active?.abort();
     });
     let registration = this.router.currentNavigation()?.extras.info as
@@ -881,10 +823,6 @@ export class ProductDetail {
       const changed = previous?.id === id && previous.context !== context;
       previous = { id, context };
       this.active?.abort();
-      this.editing.set(false);
-      this.renameRequiresRead.set(false);
-      this.renameStatus.set(null);
-      this.name.reset();
       this.resultArticle.set(null);
       const saved = registration;
       registration = undefined;
@@ -900,17 +838,18 @@ export class ProductDetail {
     });
   }
 
-  protected startRename(record: Article) {
-    if (!this.canRename() || this.accessError() || this.renameBusy()) return;
-    this.name.setValue(record.name);
-    this.renameStatus.set(null);
-    this.editing.set(true);
-    requestAnimationFrame(() => this.renameInput()?.nativeElement.focus());
+  /** The form stands in the overview, whatever view is open. */
+  protected async edit() {
+    if (this.section() !== 'overview')
+      await this.router.navigate([], {
+        relativeTo: this.route,
+        fragment: 'overview',
+        queryParamsHandling: 'preserve',
+      });
+    this.commercial()?.edit();
   }
 
   protected reloadRecord() {
-    this.editing.set(false);
-    this.renameRequiresRead.set(false);
     this.statusArea().nativeElement.focus();
     void this.fetch(this.id());
   }
@@ -925,67 +864,7 @@ export class ProductDetail {
   protected acceptManagementReadback(article: Article) {
     const current = this.resultArticle();
     if (this.accessError() || current?.id !== article.id) return;
-    this.editing.set(false);
-    this.renameRequiresRead.set(false);
-    this.renameStatus.set(null);
     this.show({ article }, 'loaded');
-  }
-
-  protected async saveName(record: Article) {
-    if (
-      !this.editing() ||
-      this.renameBusy() ||
-      this.renameRequiresRead() ||
-      !this.canRename() ||
-      this.accessError() ||
-      this.resultArticle() !== record
-    )
-      return;
-    const name = this.name.value;
-    if (name === record.name) {
-      this.editing.set(false);
-      return;
-    }
-    if (!name.trim() || Array.from(name).length > 120 || /\p{Cc}/u.test(name)) {
-      this.renameStatus.set(blank(name) ? null : 'articleRenameInvalid');
-      this.renameInput()?.nativeElement.focus();
-      return;
-    }
-    const context = this.api.scopedContext();
-    const current = () =>
-      !this.destroyed &&
-      context === this.api.scopedContext() &&
-      this.api.credentialStillCurrent() &&
-      !this.accessError() &&
-      this.resultArticle() === record;
-    this.renameBusy.set(true);
-    this.renameStatus.set('busy');
-    try {
-      const saved = await this.api.rename(record, name);
-      if (!current()) return;
-      if ('error' in saved && saved.error !== 'unavailable') {
-        this.renameStatus.set(saved.error);
-        this.renameRequiresRead.set(saved.error !== 'invalid');
-        return;
-      }
-      const readback = await this.api.get(record.id);
-      if (!current()) return;
-      if (
-        'article' in readback &&
-        readback.article.sku === record.sku &&
-        readback.article.revision === record.revision + 1 &&
-        readback.article.name === name
-      ) {
-        this.editing.set(false);
-        this.statusArea().nativeElement.focus();
-        this.show(readback, 'articleRenamed');
-      } else {
-        this.renameStatus.set('articleRenameUnverified');
-        this.renameRequiresRead.set(true);
-      }
-    } finally {
-      this.renameBusy.set(false);
-    }
   }
 
   retry() {
@@ -1021,7 +900,7 @@ export class ProductDetail {
       this.show(result, 'loaded');
   }
 
-  private show(result: Result, success: 'saved' | 'loaded' | 'articleRenamed') {
+  private show(result: Result, success: 'saved' | 'loaded') {
     if ('error' in result) {
       this.tone.set('error');
       this.status.set(result.error);

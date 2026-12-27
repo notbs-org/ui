@@ -903,8 +903,7 @@ const en = {
   assistantEvidenceLimited: 'Only part of the results is shown.',
   assistantNoMatch: 'No matching entries found.',
   articleCatalog: 'Article catalog',
-  articleEdit: 'Edit name',
-  articleRenamed: 'Name saved.',
+  articleEdit: 'Edit',
   articleRenameInvalid: 'Enter a name of 1–120 characters.',
   articleRenameConflict:
     'The article has changed meanwhile. Load it again before you edit.',
@@ -1024,8 +1023,7 @@ const en = {
   skuNoSpaces: 'No spaces – use hyphens.',
   articleNameHint:
     'Use a recognizable name (up to 120 characters), such as M8 bolt.',
-  general: 'General information',
-  save: 'Save article',
+  save: 'Save',
   cancel: 'Cancel',
   discard: 'Discard unsaved changes?',
   details: 'Article details',
@@ -1528,7 +1526,7 @@ const de: typeof en = {
   signInUnreachable:
     'Die Anmeldung ist gerade nicht erreichbar. Versuche es gleich noch einmal; bleibt es so, wende dich an deine Administration.',
   signInRetry: 'Erneut versuchen',
-  selectScope: 'Mandant und Organisation',
+  selectScope: 'Firma und Bereich',
   shellScopeCompany: 'Firma',
   manufacturing: 'Fertigung',
   planningProduct: 'Artikel und Version',
@@ -1894,8 +1892,7 @@ const de: typeof en = {
   assistantEvidenceLimited: 'Die Ergebnisse werden nur teilweise angezeigt.',
   assistantNoMatch: 'Keine passenden Einträge gefunden.',
   articleCatalog: 'Artikelkatalog',
-  articleEdit: 'Bezeichnung bearbeiten',
-  articleRenamed: 'Bezeichnung gespeichert.',
+  articleEdit: 'Bearbeiten',
   articleRenameInvalid: 'Gib eine Bezeichnung mit 1–120 Zeichen ein.',
   articleRenameConflict:
     'Der Artikel wurde inzwischen geändert. Lade ihn neu, bevor du ihn bearbeitest.',
@@ -2017,8 +2014,7 @@ const de: typeof en = {
   skuNoSpaces: 'Keine Leerzeichen – nutze Bindestriche.',
   articleNameHint:
     'Gib eine verständliche Bezeichnung mit bis zu 120 Zeichen ein, zum Beispiel Schraube M8.',
-  general: 'Allgemeine Informationen',
-  save: 'Artikel speichern',
+  save: 'Speichern',
   cancel: 'Abbrechen',
   discard: 'Nicht gespeicherte Änderungen verwerfen?',
   details: 'Artikeldetails',

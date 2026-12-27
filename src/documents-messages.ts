@@ -48,7 +48,8 @@ export const documentsEn = {
   documentsDownloadLatest: 'Download current version',
   documentsDownloading: 'Downloading the file…',
   documentsDownloadFailed: 'The file could not be downloaded. Try again.',
-  documentsPreview: 'Show preview',
+  documentsPreview: 'Preview',
+  documentsFacts: 'Details',
   documentsPreviewLoading: 'Loading the preview…',
   documentsPreviewUnavailable:
     'The preview could not be shown. Download the file instead.',
@@ -277,7 +278,8 @@ export const documentsDe: Record<keyof typeof documentsEn, string> = {
   documentsDownloading: 'Datei wird heruntergeladen…',
   documentsDownloadFailed:
     'Die Datei konnte nicht heruntergeladen werden. Versuch es erneut.',
-  documentsPreview: 'Vorschau anzeigen',
+  documentsPreview: 'Vorschau',
+  documentsFacts: 'Angaben',
   documentsPreviewLoading: 'Vorschau wird geladen…',
   documentsPreviewUnavailable:
     'Die Vorschau kann nicht angezeigt werden. Lade die Datei stattdessen herunter.',

@@ -2,6 +2,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { RecordTags } from './record-tags';
 import { ActionIcon } from './action-icon';
@@ -26,8 +27,7 @@ import {
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ArticleApi } from './article-api';
-import { DocumentPreview } from './document-preview';
-import { previewKind } from './document-preview-content';
+import { DocumentView } from './document-view';
 import {
   DocumentTargetField,
   documentTargetName,
@@ -105,12 +105,13 @@ const auditOutcomes: Record<string, Message> = {
     HlmTextarea,
     HlmInput,
     HlmButton,
+    HlmCardImports,
     HlmNativeSelectImports,
     RecordTags,
     RequiredFields,
     ActionIcon,
     ActionGroup,
-    DocumentPreview,
+    DocumentView,
     DocumentTargetField,
     DocumentUpload,
     Feedback,
@@ -131,8 +132,28 @@ const auditOutcomes: Record<string, Message> = {
       gap: var(--space-2);
     }
 
-    h4 {
-      margin-block-start: var(--section-gap);
+    .layout,
+    .facts {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--content-gap);
+      align-content: start;
+    }
+
+    .layout {
+      margin-block-start: var(--content-gap);
+    }
+
+    .facts dl {
+      margin: 0;
+    }
+
+    /* The document beside what is known about it. */
+    @container (min-width: 60rem) {
+      .with-view {
+        grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
+        align-items: start;
+      }
     }
 
     .rows {
@@ -349,7 +370,8 @@ export class DocumentDetail {
     focus = false,
   ) {
     if (!this.current(selection, signal)) return;
-    this.view.set({ kind: 'loading' });
+    // After a change the document stays in view until its new state is read.
+    if (this.view().kind !== 'ready') this.view.set({ kind: 'loading' });
     const { documentId, subject } = selection;
     const headers = this.documents.headers();
     const result = await readDocument(documentId, headers, signal, subject);
@@ -443,12 +465,8 @@ export class DocumentDetail {
     this.notice.set(failure ? { message: failure, tone: 'error' } : null);
   }
 
-  protected hasPreview(document: DocumentRecord) {
-    return previewKind(document.current.media_type) !== null;
-  }
-
   protected previewable(document: DocumentRecord) {
-    return this.canDownload() && DocumentPreview.previewable(document);
+    return this.canDownload() && DocumentView.previewable(document);
   }
 
   protected startEdit(document: DocumentRecord) {

@@ -687,11 +687,9 @@ test('fixture: an issued purchase order lists its supplier mail; the mail is nev
     .analyze();
   expect(previewAudit.violations).toEqual([]);
   await preview.getByRole('link', { name: 'Open document' }).click();
-  // The document's own page offers the same preview.
-  await page.getByRole('button', { name: 'Show preview' }).click();
-  await expect(preview.getByText('orders@fix-sup.example')).toBeVisible();
-  await expect(preview.getByRole('link')).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  // The document's own page shows the same at once.
+  const shown = page.getByRole('main');
+  await expect(shown.getByText('orders@fix-sup.example')).toBeVisible();
   await expect(preview).toBeHidden();
   await expect(page.locator('main iframe, main script')).toHaveCount(0);
   await expect(page.getByText('alert(1)')).toHaveCount(0);

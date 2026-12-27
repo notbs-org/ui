@@ -57,8 +57,7 @@ export const articleCommercialEn = {
   articleCommercialUnavailable: 'Prices and suppliers could not be loaded.',
   articleCommercialNotSet: 'Not set',
   articleSupplierRecorded: 'Supplier recorded',
-  articleCommercialEdit: 'Edit prices and supplier',
-  articleCommercialSave: 'Save prices and supplier',
+  articleCommercialSave: 'Save',
   articleSalesPriceInput: 'Sales price in EUR per EA (optional)',
   articleSalesPriceInputGross: 'Sales price in EUR incl. VAT per EA (optional)',
   articlePurchasePriceInput: 'Purchase price in EUR per EA (optional)',
@@ -66,14 +65,13 @@ export const articleCommercialEn = {
   articlePriceKept:
     'This price uses another currency or basis and is kept as saved.',
   articleSupplierRemove: 'Remove supplier',
-  articleCommercialReplaces: 'Saving replaces everything shown here.',
   articleCommercialInvalid:
     'These details were not accepted. Check the prices, the supplier and the lead time.',
   articleCommercialConflict:
     'The article changed in the meantime. Open it again before saving.',
   articleCommercialDenied:
     'The change was refused. You may no longer be allowed to change prices.',
-  articleCommercialSaved: 'Prices and supplier saved.',
+  articleCommercialSaved: 'Saved.',
   articleSalesBreaks: 'Sales price by quantity (optional)',
   articlePurchaseBreaks: 'Purchase price by quantity (optional)',
   articleSalesBreaksTitle: 'Sales price by quantity',
@@ -177,8 +175,7 @@ export const articleCommercialDe: Record<
     'Preise und Lieferanten konnten nicht geladen werden.',
   articleCommercialNotSet: 'Nicht gesetzt',
   articleSupplierRecorded: 'Lieferant erfasst',
-  articleCommercialEdit: 'Preise und Lieferant bearbeiten',
-  articleCommercialSave: 'Preise und Lieferant speichern',
+  articleCommercialSave: 'Speichern',
   articleSalesPriceInput: 'Verkaufspreis in EUR pro Stück (optional)',
   articleSalesPriceInputGross:
     'Verkaufspreis in EUR inkl. USt. pro Stück (optional)',
@@ -187,14 +184,13 @@ export const articleCommercialDe: Record<
   articlePriceKept:
     'Dieser Preis nutzt eine andere Währung oder Basis und bleibt wie gespeichert.',
   articleSupplierRemove: 'Lieferanten entfernen',
-  articleCommercialReplaces: 'Speichern ersetzt alles, was hier steht.',
   articleCommercialInvalid:
     'Diese Angaben wurden nicht angenommen. Prüfe Preise, Lieferant und Lieferzeit.',
   articleCommercialConflict:
     'Der Artikel wurde inzwischen geändert. Öffne ihn erneut, bevor du speicherst.',
   articleCommercialDenied:
     'Die Änderung wurde abgelehnt. Möglicherweise darfst du Preise nicht mehr ändern.',
-  articleCommercialSaved: 'Preise und Lieferant gespeichert.',
+  articleCommercialSaved: 'Gespeichert.',
   articleSalesBreaks: 'Verkaufspreis nach Menge (optional)',
   articlePurchaseBreaks: 'Einkaufspreis nach Menge (optional)',
   articleSalesBreaksTitle: 'Verkaufspreis nach Menge',

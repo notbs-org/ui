@@ -3,6 +3,8 @@ export const masterDataImportEn = {
   importIntro:
     'Customers, suppliers and articles from a spreadsheet. Nothing is saved before you import.',
   importSteps: 'Import steps',
+  importSources: 'What to import',
+  importSourceMaster: 'Customers, suppliers, articles',
   importStepUpload: 'Upload',
   importStepCheck: 'Check',
   importStepApply: 'Import',
@@ -74,9 +76,10 @@ export const masterDataImportEn = {
   importErrorHeader:
     'no sheet names the template columns, such as sku and name for articles or code and name for partners',
   importErrorEmpty: 'the file has no rows',
-  importWords: 'upload spreadsheet Excel CSV articles customers suppliers',
+  importWords:
+    'upload spreadsheet Excel CSV articles customers suppliers opening stock stocktaking inventory count',
   importStockHint:
-    'With the column quantity, or on a sheet of its own, the article file also brings the opening stock. You book it as the next step. A stock list alone goes here:',
+    'With the column quantity, or on a sheet of its own, the article file also brings the opening stock. You book it as the next step.',
   importStockHeading: 'Stock from this file',
   importStockChecking: 'Checking the stock in this file…',
   importStockFoundOne: 'The file also names the stock of 1 article.',
@@ -152,6 +155,8 @@ export const masterDataImportDe: typeof masterDataImportEn = {
   importIntro:
     'Kunden, Lieferanten und Artikel aus einer Tabelle. Gespeichert wird erst beim Importieren.',
   importSteps: 'Importschritte',
+  importSources: 'Was importieren',
+  importSourceMaster: 'Kunden, Lieferanten, Artikel',
   importStepUpload: 'Hochladen',
   importStepCheck: 'Prüfen',
   importStepApply: 'Importieren',
@@ -227,9 +232,10 @@ export const masterDataImportDe: typeof masterDataImportEn = {
   importErrorHeader:
     'auf keinem Blatt stehen die Spalten der Vorlage, zum Beispiel sku und name für Artikel oder code und name für Geschäftspartner',
   importErrorEmpty: 'die Datei enthält keine Zeilen',
-  importWords: 'einlesen Tabelle Excel CSV Artikel Kunden Lieferanten',
+  importWords:
+    'einlesen Tabelle Excel CSV Artikel Kunden Lieferanten Anfangsbestand Bestand Inventur',
   importStockHint:
-    'Mit der Spalte Menge (quantity) oder einem eigenen Blatt bringt die Artikeldatei den Anfangsbestand gleich mit. Du buchst ihn im nächsten Schritt. Eine Bestandsliste allein liest du hier ein:',
+    'Mit der Spalte Menge (quantity) oder einem eigenen Blatt bringt die Artikeldatei den Anfangsbestand gleich mit. Du buchst ihn im nächsten Schritt.',
   importStockHeading: 'Bestand aus dieser Datei',
   importStockChecking: 'Der Bestand in der Datei wird geprüft…',
   importStockFoundOne: 'Die Datei nennt auch den Bestand von 1 Artikel.',

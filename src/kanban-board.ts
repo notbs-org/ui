@@ -493,7 +493,7 @@ export class KanbanBoard implements OnInit {
     const readBin = (bin: KanbanBin) => {
       const query = new URLSearchParams({
         sku: terms.sku,
-        revision: terms.revision,
+        ...(terms.revision ? { revision: terms.revision } : {}),
         location_id: bin.location_id,
       });
       return this.read(

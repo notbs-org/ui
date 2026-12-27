@@ -210,7 +210,6 @@ export function recordReturnTarget(value: unknown): string | null {
       '/products',
       '/products/new',
       '/products/search-by-name',
-      '/products/assign-classification',
       '/search',
       salesOrdersRoute,
       purchaseDirectoryRoute,

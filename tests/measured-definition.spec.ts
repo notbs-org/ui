@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { navigateInApp } from './support/administration';
 import { openFixtureWorkspace, scope } from './support/fixture';
 import { searchPage } from './support/workspace-search';
 
@@ -54,14 +55,12 @@ async function open(
   await modules
     .getByRole('link', { name: 'Manufacturing', exact: true })
     .click();
-  const measured = modules.getByRole('link', {
-    name: 'Material needs by weight',
-  });
   await expect(page).toHaveURL(/\/manufacturing\/boms(?:\?|$)/);
-  if (permissions.includes('manufacturing.measured-run.read')) {
-    await measured.click();
-    await expect(page).toHaveURL(/\/manufacturing\/measured(?:\?|$)/);
-  } else await expect(measured).toHaveCount(0);
+  // The page is reached by its address: too rare for a place in the menu.
+  await expect(
+    modules.getByRole('link', { name: 'Material needs by weight' }),
+  ).toHaveCount(0);
+  await navigateInApp(page, `/manufacturing/measured?${scope}`);
   return {
     panel: page.getByRole('region', { name: 'Material needs by weight' }),
     unexpected,

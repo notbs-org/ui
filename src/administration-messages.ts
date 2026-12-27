@@ -1,31 +1,7 @@
 export const administrationEn = {
-  adminUserDirectory: 'User directory',
-  adminOrganizationDirectory: 'Organization directory',
-  adminDirectoryNoGrant:
-    'You may not view the people and organizations of this organization.',
-  adminDirectorySearched: 'Search:',
-  adminDirectoryEmpty: 'No entries match.',
-  adminDirectoryMore:
-    'No entries on this page, but there are more. Continue with the next page.',
-  adminDirectoryDenied: 'You may not view the people of this organization.',
-  adminDirectoryInvalid:
-    'Enter up to 120 characters without control characters.',
-  adminDirectoryDisabled:
-    'The identity provider directory is not enabled for this installation.',
-  adminDirectoryMissing: 'People and organizations cannot be listed here.',
-  adminDirectoryBusy:
-    'Too many directory requests are running. Try again shortly.',
-  adminDirectoryUnavailable:
-    'The account owner could not be reached or could not verify the page. Nothing partial is shown.',
-  adminDirectoryFailed: 'The identity directory could not be read.',
   adminAccountStatus: 'Account',
   adminAccountEnabled: 'Enabled',
   adminAccountDisabled: 'Disabled',
-  adminAccountNotFound: 'Not found',
-  adminAccountUnknown: 'Unknown',
-  adminOrganization: 'Organization',
-  adminUnnamedScope: 'Unnamed organization',
-  adminDirectoryUnnamed: 'Name not provided',
   adminUsers: 'Users',
   adminServices: 'Services & containers',
   svcName: 'Service',
@@ -95,16 +71,10 @@ export const administrationEn = {
   adminMessaging: 'NATS & JetStream',
   adminSystemState: 'System state',
   adminChecks: 'Application checks',
-  adminAccountName: 'Name',
   adminTechnicalDetails: 'Technical details',
-  adminVerifiedScopes: 'Your companies and organizations',
-  adminScopePermissions: 'Permissions',
+  adminVerifiedScopes: 'Your companies',
   adminScopeState: 'Status',
-  adminPermissionCount: 'permissions',
   adminScopeCurrent: 'Selected',
-  adminScopeIds: 'Technical scope IDs',
-  adminNoScopes:
-    'Your account has no company or organization grants. Platform permissions apply without a company scope.',
   adminMessagingIntro:
     'Counters reported by Diagnostics for the business event stream and its consumers. Payloads and subjects are not exposed.',
   adminStream: 'Stream',
@@ -116,7 +86,7 @@ export const administrationEn = {
   diagnosticsJetStream: 'NATS JetStream',
   adminOrganizations: 'Companies',
   adminCompaniesIntro:
-    'Check your permissions for each company and organization. The directory lists the organizations you may see in the selected company.',
+    'What your company uses, and the companies you work for.',
   adminUsersIntro: 'Who can sign in and what each person may do.',
   adminModels: 'AI & models',
   adminLetterhead: 'Letterhead',
@@ -126,8 +96,6 @@ export const administrationEn = {
     'Your account does not include the system view. An administrator can give you the System permissions under Users & roles.',
   adminData: 'Database & messaging',
   adminLogs: 'Diagnostics & logs',
-  adminUpdatesSummary: 'Updates',
-  adminServicesWithUpdates: 'Services with updates',
   adminServer: 'Server',
   adminServerOk: 'Enough space',
   adminServerDisk: 'Little space left',
@@ -143,10 +111,6 @@ export const administrationEn = {
   adminMailLast: 'Last checked successfully',
   adminMailNever: 'Never',
   adminMailCheck: 'Check mailbox',
-  adminUpdatesNone: 'Everything up to date',
-  adminUpdatesSome: 'Updates available',
-  adminUpdatesRelease: 'Update available: {release}',
-  adminUpdatesAgent: 'Host agent not running',
   svcUpdateAvailable: 'Update available',
   svcUpToDate: 'Up to date',
   svcWithInstallation: 'Updated with the installation (nabsctl update)',
@@ -156,8 +120,6 @@ export const administrationEn = {
   svcHostAgent:
     'Updates and restarts from this page need the host agent on the server. Ask whoever runs the server to start it with nabsctl agent.',
   svcOperationsGuide: 'Operations guide',
-  svcReleasesUnavailable:
-    'Versions could not be read right now. They are checked again automatically.',
   svcLifecycle: 'Update and restart',
   svcActionUpdate: 'Update',
   svcActionRollback: 'Roll back',
@@ -220,35 +182,9 @@ export const administrationEn = {
 };
 
 export const administrationDe: typeof administrationEn = {
-  adminUserDirectory: 'Benutzerverzeichnis',
-  adminOrganizationDirectory: 'Organisationsverzeichnis',
-  adminDirectoryNoGrant:
-    'Du darfst die Personen und Organisationen dieser Organisation nicht sehen.',
-  adminDirectorySearched: 'Suche:',
-  adminDirectoryEmpty: 'Keine passenden Einträge.',
-  adminDirectoryMore:
-    'Auf dieser Seite gibt es keine Einträge, die Stammdaten melden aber weitere. Weiter mit der nächsten Seite.',
-  adminDirectoryDenied:
-    'Die Stammdaten verweigern das Identitätsverzeichnis in dieser Organisation.',
-  adminDirectoryInvalid: 'Bis zu 120 Zeichen ohne Steuerzeichen eingeben.',
-  adminDirectoryDisabled:
-    'Das Verzeichnis des Identitätsanbieters ist in dieser Installation nicht aktiviert.',
-  adminDirectoryMissing:
-    'Die Stammdaten stellen kein Identitätsverzeichnis bereit.',
-  adminDirectoryBusy:
-    'Es laufen zu viele Verzeichnisabfragen. Bitte gleich erneut versuchen.',
-  adminDirectoryUnavailable:
-    'Der Kontodienst war nicht erreichbar oder konnte die Seite nicht prüfen. Es wird nichts unvollständig angezeigt.',
-  adminDirectoryFailed:
-    'Das Identitätsverzeichnis konnte nicht gelesen werden.',
   adminAccountStatus: 'Konto',
   adminAccountEnabled: 'Aktiv',
   adminAccountDisabled: 'Deaktiviert',
-  adminAccountNotFound: 'Nicht gefunden',
-  adminAccountUnknown: 'Unbekannt',
-  adminOrganization: 'Organisation',
-  adminUnnamedScope: 'Unbenannte Organisation',
-  adminDirectoryUnnamed: 'Name nicht angegeben',
   adminUsers: 'Benutzer',
   adminServices: 'Dienste & Container',
   svcName: 'Dienst',
@@ -318,16 +254,10 @@ export const administrationDe: typeof administrationEn = {
   adminMessaging: 'NATS & JetStream',
   adminSystemState: 'Systemzustand',
   adminChecks: 'Anwendungsprüfungen',
-  adminAccountName: 'Name',
   adminTechnicalDetails: 'Technische Details',
-  adminVerifiedScopes: 'Deine Unternehmen und Organisationen',
-  adminScopePermissions: 'Berechtigungen',
+  adminVerifiedScopes: 'Eure Firmen',
   adminScopeState: 'Status',
-  adminPermissionCount: 'Berechtigungen',
   adminScopeCurrent: 'Ausgewählt',
-  adminScopeIds: 'Technische Bereichs-IDs',
-  adminNoScopes:
-    'Dein Konto hat keine Mandanten- oder Organisationsberechtigung. Plattformberechtigungen gelten ohne Mandantenbezug.',
   adminMessagingIntro:
     'Zähler, die die Diagnose für den Geschäftsereignis-Stream und seine Consumer meldet. Nutzdaten und Subjects werden nicht angezeigt.',
   adminStream: 'Stream',
@@ -339,7 +269,7 @@ export const administrationDe: typeof administrationEn = {
   diagnosticsJetStream: 'NATS JetStream',
   adminOrganizations: 'Firmen',
   adminCompaniesIntro:
-    'Prüfe deine Berechtigungen je Firma und Organisation. Das Verzeichnis zeigt die Organisationen der ausgewählten Firma, die du sehen darfst.',
+    'Was eure Firma nutzt und für welche Firmen du arbeitest.',
   adminUsersIntro: 'Wer sich anmelden kann und was jede Person darf.',
   adminModels: 'KI & Modelle',
   adminLetterhead: 'Briefkopf',
@@ -349,8 +279,6 @@ export const administrationDe: typeof administrationEn = {
     'Dein Konto umfasst die Systemansicht nicht. Eine Administratorin oder ein Administrator kann dir die Systemrechte unter Benutzer & Rollen geben.',
   adminData: 'Datenbank & Nachrichten',
   adminLogs: 'Diagnose & Protokolle',
-  adminUpdatesSummary: 'Updates',
-  adminServicesWithUpdates: 'Dienste mit Updates',
   adminServer: 'Server',
   adminServerOk: 'Genug Platz',
   adminServerDisk: 'Wenig Speicherplatz',
@@ -366,10 +294,6 @@ export const administrationDe: typeof administrationEn = {
   adminMailLast: 'Zuletzt erfolgreich abgerufen',
   adminMailNever: 'Noch nie',
   adminMailCheck: 'Postfach prüfen',
-  adminUpdatesNone: 'Alles aktuell',
-  adminUpdatesSome: 'Updates verfügbar',
-  adminUpdatesRelease: 'Update verfügbar: {release}',
-  adminUpdatesAgent: 'Host-Agent läuft nicht',
   svcUpdateAvailable: 'Update verfügbar',
   svcUpToDate: 'Aktuell',
   svcWithInstallation:
@@ -380,8 +304,6 @@ export const administrationDe: typeof administrationEn = {
   svcHostAgent:
     'Updates und Neustarts von dieser Seite brauchen den Host-Agenten auf dem Server. Bitte die Person, die den Server betreut, ihn mit nabsctl agent zu starten.',
   svcOperationsGuide: 'Betriebsanleitung',
-  svcReleasesUnavailable:
-    'Die Versionen konnten gerade nicht gelesen werden. Sie werden automatisch erneut geprüft.',
   svcLifecycle: 'Aktualisieren und neu starten',
   svcActionUpdate: 'Aktualisieren',
   svcActionRollback: 'Zurücksetzen',

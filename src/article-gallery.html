@@ -63,18 +63,11 @@
           <nabs-feedback [message]="t()('busy')" />
         }
       }
-      <dl class="entity-details">
-        <dt>{{ t()('pimImageAlt') }}</dt>
-        <dd>
-          <bdi>{{ image.alt }}</bdi>
-        </dd>
-        @if (image.description) {
-          <dt>{{ t()('pimImageDescription') }}</dt>
-          <dd>
-            <bdi>{{ image.description }}</bdi>
-          </dd>
-        }
-      </dl>
+      @if (image.description) {
+        <p>
+          <bdi>{{ image.description }}</bdi>
+        </p>
+      }
     }
     @if (editor.draft(); as draft) {
       <nabs-article-pim-review

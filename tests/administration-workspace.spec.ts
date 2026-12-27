@@ -30,7 +30,7 @@ const session = {
       tenant_name: 'NovaMotion GmbH',
       organization_name: 'Plant North',
       permissions: [
-        'master-data.identity-directory.read',
+        'registry.functions.manage',
         'registry.workspace-model.admin',
         'sales.order.read',
       ],
@@ -151,9 +151,7 @@ test('administration lists its areas in the module navigation and shows the syst
 
   await test.step('companies follow the header scope without moving focus', async () => {
     await openAdministrationArea(page, 'Companies');
-    const scopes = page.getByRole('table', {
-      name: 'Your companies and organizations',
-    });
+    const scopes = page.getByRole('table', { name: 'Your companies' });
     const named = scopes.getByRole('row', {
       name: /NovaMotion GmbH \/ Plant North/,
     });
@@ -167,10 +165,6 @@ test('administration lists its areas in the module navigation and shows the syst
     await expect(named).not.toContainText('Selected');
     // Choosing returns focus to the switcher.
     await expect(await scopeSwitcher(page)).toBeFocused();
-    await page.getByText('Technical scope IDs').click();
-    await expect(page.getByRole('main')).toContainText(
-      `${tenant} / ${otherOrganization}`,
-    );
     await chooseScope(page, '0');
   });
 
@@ -234,7 +228,6 @@ test('administration lists its areas in the module navigation and shows the syst
 
   expect([...requested].sort()).toEqual([
     'GET /v1/admin/application-health',
-    'GET /v1/admin/identity/organizations',
     // The former models tab now opens AI & models, which reads its settings.
     'GET /v1/admin/workspace-models',
     'GET /v1/admin/workspace-models/policy',

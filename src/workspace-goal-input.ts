@@ -130,7 +130,6 @@ const commands = [
   ['article-classes', 'browseArticleClasses'],
   ['compose-class', 'classCompose'],
   ['classified-articles', 'findArticlesByClassification'],
-  ['assign-classification', 'assignmentGoal'],
   ['partners', 'partnerGoal'],
   ['sales-orders', 'salesWorkspaceGoal'],
   ['sales-quotations', 'quotationWorkspaceGoal'],

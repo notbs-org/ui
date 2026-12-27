@@ -159,7 +159,10 @@ test('Commercial facts show the owner prices and supplier and replace them at th
       .violations,
   ).toEqual([]);
 
-  await facts.getByRole('button', { name: 'Edit prices and supplier' }).click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Edit', exact: true })
+    .click();
   await expect(
     facts.getByLabel('Sales price in EUR per EA (optional)'),
   ).toHaveValue('18.9');
@@ -170,7 +173,7 @@ test('Commercial facts show the owner prices and supplier and replace them at th
     .getByLabel('Sales price in EUR per EA (optional)')
     .fill('1,2345678');
   await facts.getByLabel('VAT rate').selectOption('7');
-  await facts.getByRole('button', { name: 'Save prices and supplier' }).click();
+  await facts.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(
     facts.getByText('These details were not accepted.'),
   ).toBeVisible();
@@ -189,14 +192,14 @@ test('Commercial facts show the owner prices and supplier and replace them at th
   // What customs asks for stays folded away until it is needed.
   await facts.getByRole('button', { name: 'Customs and shipping' }).click();
   await facts.getByLabel('Customs tariff number').fill('8501');
-  await facts.getByRole('button', { name: 'Save prices and supplier' }).click();
+  await facts.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(facts).toContainText('Check the customs details');
   expect(writes).toEqual([]);
   await facts.getByLabel('Customs tariff number').fill('8501 51 00');
   await facts.getByLabel('Country of origin').fill('de');
   await facts.getByLabel('Net weight per piece in kg').fill('2,5');
-  await facts.getByRole('button', { name: 'Save prices and supplier' }).click();
-  await expect(facts.getByText('Prices and supplier saved.')).toBeVisible();
+  await facts.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(facts.getByText('Saved.')).toBeVisible();
   expect(writes).toEqual([
     {
       expected_revision: 4,
@@ -239,7 +242,7 @@ test('Without the write grant or facts the section only reports what Master Data
     'Prices and preferred supplier are not set yet.',
   );
   await expect(
-    facts.getByRole('button', { name: 'Edit prices and supplier' }),
+    page.getByRole('main').getByRole('button', { name: 'Edit', exact: true }),
   ).toHaveCount(0);
 });
 
@@ -277,7 +280,10 @@ test('In a company whose prices include VAT the sales price says so, the purchas
   await expect(page.getByRole('main')).toContainText(
     /EUR\s14\.90 per EA incl\. VAT/,
   );
-  await facts.getByRole('button', { name: 'Edit prices and supplier' }).click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Edit', exact: true })
+    .click();
   await expect(
     facts.getByLabel('Sales price in EUR incl. VAT per EA (optional)'),
   ).toHaveValue('14.9');
@@ -294,11 +300,14 @@ test('Without the right to purchase prices the facts, the form and the write lea
   const facts = page.locator('#article-commercial');
   await expect(facts).toContainText('EUR 18.90 per EA');
   await expect(facts).not.toContainText('Purchase price');
-  await facts.getByRole('button', { name: 'Edit prices and supplier' }).click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Edit', exact: true })
+    .click();
   await facts.getByLabel('Sales price in EUR per EA (optional)').fill('21,50');
   await expect(facts.getByLabel(/Purchase price/)).toHaveCount(0);
-  await facts.getByRole('button', { name: 'Save prices and supplier' }).click();
-  await expect(facts.getByText('Prices and supplier saved.')).toBeVisible();
+  await facts.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(facts.getByText('Saved.')).toBeVisible();
   // Nothing about it is sent, so Master Data keeps what is stored.
   expect(writes).toEqual([
     {
@@ -322,11 +331,14 @@ test('Removing the supplier clears it and a stale revision asks for a fresh read
   });
   const facts = page.locator('#article-commercial');
   await expect(facts.getByRole('link', { name: /FIX-SUP/ })).toBeVisible();
-  await facts.getByRole('button', { name: 'Edit prices and supplier' }).click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Edit', exact: true })
+    .click();
   await facts.getByRole('button', { name: 'Remove supplier' }).click();
   await expect(facts.getByLabel('Lead time in days')).toHaveCount(0);
-  await facts.getByRole('button', { name: 'Save prices and supplier' }).click();
-  await expect(facts.getByText('Prices and supplier saved.')).toBeVisible();
+  await facts.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(facts.getByText('Saved.')).toBeVisible();
   expect(writes).toEqual([
     {
       expected_revision: 4,
@@ -365,7 +377,10 @@ test('Prices by quantity show from 1 EA on, are edited as rows and refused break
     facts.getByRole('table', { name: 'Purchase price by quantity' }),
   ).toHaveCount(0);
 
-  await facts.getByRole('button', { name: 'Edit prices and supplier' }).click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Edit', exact: true })
+    .click();
   const salesRows = facts.getByRole('group', {
     name: 'Sales price by quantity (optional)',
   });
@@ -381,7 +396,7 @@ test('Prices by quantity show from 1 EA on, are edited as rows and refused break
     .click();
   await purchaseRows.getByLabel('From quantity, row 2').fill('1');
   await purchaseRows.getByLabel('Unit price, row 2').fill('11,20');
-  const save = facts.getByRole('button', { name: 'Save prices and supplier' });
+  const save = facts.getByRole('button', { name: 'Save', exact: true });
   await save.click();
   await expect(
     facts.getByText('Each quantity must be above 1 and above the quantity'),
@@ -389,7 +404,7 @@ test('Prices by quantity show from 1 EA on, are edited as rows and refused break
   expect(writes).toEqual([]);
   await purchaseRows.getByLabel('From quantity, row 2').fill('40');
   await save.click();
-  await expect(facts.getByText('Prices and supplier saved.')).toBeVisible();
+  await expect(facts.getByText('Saved.')).toBeVisible();
   expect(writes).toEqual([
     {
       expected_revision: 4,
@@ -419,7 +434,10 @@ test('Prices by quantity show from 1 EA on, are edited as rows and refused break
       },
     }),
   );
-  await facts.getByRole('button', { name: 'Edit prices and supplier' }).click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Edit', exact: true })
+    .click();
   await save.click();
   await expect(
     facts.getByText(
@@ -441,7 +459,10 @@ test('The sales text is written, replaced and removed at the reviewed revision',
   await expect(section).toContainText('Bracket for the 24 V drive');
   await expect(section).toContainText('Sales text saved.');
   // The price form works on at the new revision.
-  await page.getByRole('button', { name: 'Edit prices and supplier' }).click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Edit', exact: true })
+    .click();
   await page
     .locator('#article-commercial')
     .getByRole('button', { name: 'Save' })

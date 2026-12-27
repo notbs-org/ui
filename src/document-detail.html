@@ -113,47 +113,6 @@
     @if (document.description) {
       <p class="description">{{ document.description }}</p>
     }
-    <dl class="entity-details">
-      <dt>{{ t()('documentsCategory') }}</dt>
-      <dd>
-        {{
-          document.category
-            ? documents.categoryName(document.category)
-            : t()('documentsNoCategory')
-        }}
-      </dd>
-      <dt>{{ t()('documentsFileType') }}</dt>
-      <dd>{{ t()(format.label) }}</dd>
-      <dt>{{ t()('documentsFileName') }}</dt>
-      <dd>{{ document.current.file_name }}</dd>
-      <dt>{{ t()('documentsSize') }}</dt>
-      <dd>{{ documents.size(document.current.size_bytes) }}</dd>
-      <dt>{{ t()('documentsCurrentVersion') }}</dt>
-      <dd>{{ document.current.version }}</dd>
-      <dt>{{ t()('documentsCreated') }}</dt>
-      <dd>
-        <time [attr.datetime]="document.created_at">{{
-          documents.date(document.created_at)
-        }}</time>
-      </dd>
-      <dt>{{ t()('documentsUpdated') }}</dt>
-      <dd>
-        <time [attr.datetime]="document.updated_at">{{
-          documents.date(document.updated_at)
-        }}</time>
-      </dd>
-      <dt>{{ t()('tags') }}</dt>
-      <dd>
-        <nabs-record-tags
-          kind="document"
-          [id]="document.document_id"
-          [tags]="document.tags ?? []"
-        />
-      </dd>
-    </dl>
-    @if (!hasPreview(document)) {
-      <p>{{ t()('documentsNoPreview') }}</p>
-    }
     @if (mode() === 'view') {
       <nabs-action-group>
         @if (canDownload()) {
@@ -167,30 +126,17 @@
             {{ t()('documentsDownloadLatest') }}
           </button>
         }
-        @if (previewable(document) || canEdit()) {
+        @if (canEdit()) {
           <ng-template #secondary>
-            @if (previewable(document)) {
-              <button
-                hlmBtn
-                variant="outline"
-                type="button"
-                (click)="preview.open(document)"
-              >
-                <nabs-action-icon action="preview" />
-                {{ t()('documentsPreview') }}
-              </button>
-            }
-            @if (canEdit()) {
-              <button
-                hlmBtn
-                variant="outline"
-                type="button"
-                (click)="startEdit(document)"
-              >
-                <nabs-action-icon action="edit" />
-                {{ t()('documentsEdit') }}
-              </button>
-            }
+            <button
+              hlmBtn
+              variant="outline"
+              type="button"
+              (click)="startEdit(document)"
+            >
+              <nabs-action-icon action="edit" />
+              {{ t()('documentsEdit') }}
+            </button>
           </ng-template>
         }
         <ng-template #more>
@@ -239,12 +185,6 @@
       </nabs-action-group>
     }
   }
-  <nabs-document-preview
-    #preview
-    [subject]="subject() ?? null"
-    [canDownload]="canDownload()"
-    (download)="download(shown.versions[0])"
-  />
   @if (mode() === 'version') {
     <nabs-document-upload
       [subject]="subject()"
@@ -254,232 +194,345 @@
     />
   }
 
-  <h4 id="document-history">{{ t()('documentsHistory') }}</h4>
-  @if (document.current.version > historyLimit) {
-    <p>{{ t()('documentsHistoryLimit') }}</p>
+  @let readable = previewable(document);
+  @if (!readable) {
+    <p>{{ t()('documentsNoPreview') }}</p>
   }
-  <ul class="rows" role="list" aria-labelledby="document-history">
-    @for (version of shown.versions; track version.version) {
-      @let label = t()('documentsVersion') + ' ' + version.version;
-      <li>
-        <div>
-          <strong>{{ label }}</strong>
-          @if (version.version === document.current.version) {
-            <nabs-status-label>{{ t()('documentsLatest') }}</nabs-status-label>
-          }
-          <small
-            >{{ version.file_name }} ·
-            {{ documents.size(version.size_bytes) }}</small
-          >
-          <small
-            >{{ t()('documentsReleasedAt') }}
-            <time [attr.datetime]="version.released_at">{{
-              documents.date(version.released_at)
-            }}</time>
-            @if (version.released_by_name) {
-              · {{ version.released_by_name }}
-            } @else if (version.released_by) {
-              · {{ actor(version.released_by) }}
-            }
-          </small>
-        </div>
-        @if (canDownload()) {
-          <button
-            hlmBtn
-            variant="outline"
-            type="button"
-            (click)="download(version)"
-            [attr.aria-disabled]="downloading() !== null"
-            [attr.aria-label]="
-              t()('documentsDownload') +
-              ' · ' +
-              label +
-              ' · ' +
-              version.file_name
-            "
-          >
-            <nabs-action-icon action="download" />
-            {{ t()('documentsDownload') }}
-          </button>
-        }
-      </li>
-    }
-  </ul>
-
-  <h4 id="document-links">{{ t()('documentsLinkedRecords') }}</h4>
-  <ul class="rows" role="list" aria-labelledby="document-links">
-    @for (entry of linked(); track entry.kind + entry.id) {
-      @let kind = kindLabel(entry.kind);
-      <li>
-        <div>
-          @if (entry.route) {
-            <a [routerLink]="entry.route" [queryParams]="scopeQuery()">{{
-              entry.name ?? kind
-            }}</a>
-          } @else {
-            <span>{{ entry.name ?? kind }}</span>
-          }
-          <small
-            >{{ kind }} · {{ t()('documentsLinkedAt') }}
-            <time [attr.datetime]="entry.linked_at">{{
-              documents.date(entry.linked_at)
-            }}</time></small
-          >
-        </div>
-        @if (canLink() && linked().length > 1) {
-          @if (confirmUnlink() === entry) {
-            <div class="actions">
-              <button
-                hlmBtn
-                variant="destructive"
-                type="button"
-                [disabled]="working()"
-                (click)="unlink(document, entry)"
-              >
-                <nabs-action-icon action="unlink" />
-                {{ t()('documentsConfirmUnlink') }}
-              </button>
-              <button
-                hlmBtn
-                variant="outline"
-                type="button"
-                (click)="confirmUnlink.set(null)"
-              >
-                <nabs-action-icon action="cancel" />
-                {{ t()('cancel') }}
-              </button>
-            </div>
-          } @else {
-            <button
-              hlmBtn
-              variant="outline"
-              type="button"
-              [disabled]="working()"
-              [attr.aria-label]="
-                t()('documentsUnlink') + ' · ' + (entry.name ?? kind)
-              "
-              (click)="confirmUnlink.set(entry)"
-            >
-              <nabs-action-icon action="unlink" />
-              {{ t()('documentsUnlink') }}
-            </button>
-          }
-        }
-      </li>
-    }
-  </ul>
-  @if (canLinkMore()) {
-    @if (mode() === 'link') {
-      <div class="form-width mt-4">
-        <nabs-document-target
-          fieldId="document-link-target"
-          [disabled]="working()"
-          [(hit)]="linkCandidate"
-        />
-        <div class="actions">
-          @if (linkCandidate(); as target) {
-            <button
-              hlmBtn
-              type="button"
-              [disabled]="working()"
-              (click)="link(document, target.value)"
-            >
-              <nabs-action-icon action="link" /> {{ t()('documentsLinkTo') }}
-              {{ target.label }}
-            </button>
-          }
-          <button
-            hlmBtn
-            variant="outline"
-            type="button"
-            [disabled]="working()"
-            (click)="mode.set('view')"
-          >
-            <nabs-action-icon action="cancel" />
-            {{ t()('cancel') }}
-          </button>
-        </div>
-      </div>
-    } @else if (mode() === 'view') {
-      <div class="actions">
-        <button
-          hlmBtn
-          variant="outline"
-          type="button"
-          (click)="mode.set('link')"
+  <div class="@container">
+    <div class="layout" [class.with-view]="readable">
+      @if (readable) {
+        <section
+          hlmCard
+          class="view"
+          [attr.aria-label]="t()('documentsPreview')"
         >
-          <nabs-action-icon action="link" />
-          {{ t()('documentsLinkMore') }}
-        </button>
-      </div>
-    }
-  }
-
-  @if (canAudit()) {
-    <h4 id="document-activity">{{ t()('documentsActivity') }}</h4>
-    @let log = activity();
-    @switch (log.kind) {
-      @case ('closed') {
-        <button hlmBtn variant="outline" type="button" (click)="openActivity()">
-          <nabs-action-icon action="open" />
-          {{ t()('documentsShowActivity') }}
-        </button>
+          <div hlmCardContent>
+            <nabs-document-view
+              [document]="document"
+              [subject]="subject() ?? null"
+              [canDownload]="canDownload()"
+            />
+          </div>
+        </section>
       }
-      @case ('loading') {
-        <nabs-feedback [message]="t()('documentsActivityLoading')" />
-      }
-      @case ('unavailable') {
-        <nabs-feedback
-          tone="error"
-          [message]="t()('documentsActivityUnavailable')"
-        />
-        <button hlmBtn variant="outline" type="button" (click)="openActivity()">
-          <nabs-action-icon action="open" />
-          {{ t()('documentsShowActivity') }}
-        </button>
-      }
-      @case ('ready') {
-        @if (log.page.items.length) {
-          <ul class="rows" role="list" aria-labelledby="document-activity">
-            @for (entry of log.page.items; track $index) {
-              <li>
-                <div>
-                  <strong>{{ auditLabel(entry.action) }}</strong>
-                  @if (entry.version) {
-                    · {{ t()('documentsVersion') }} {{ entry.version }}
-                  }
-                  <small
-                    ><time [attr.datetime]="entry.at">{{
-                      documents.date(entry.at)
-                    }}</time>
-                    · {{ actor(entry.actor_id) }}
-                    @if (entry.reason) {
-                      · {{ entry.reason }}
+      <div class="facts">
+        <section hlmCard [attr.aria-label]="t()('documentsFacts')">
+          <div hlmCardContent>
+            <dl class="entity-details">
+              <dt>{{ t()('documentsCategory') }}</dt>
+              <dd>
+                {{
+                  document.category
+                    ? documents.categoryName(document.category)
+                    : t()('documentsNoCategory')
+                }}
+              </dd>
+              <dt>{{ t()('documentsFileType') }}</dt>
+              <dd>{{ t()(format.label) }}</dd>
+              <dt>{{ t()('documentsFileName') }}</dt>
+              <dd>{{ document.current.file_name }}</dd>
+              <dt>{{ t()('documentsSize') }}</dt>
+              <dd>{{ documents.size(document.current.size_bytes) }}</dd>
+              <dt>{{ t()('documentsCurrentVersion') }}</dt>
+              <dd>{{ document.current.version }}</dd>
+              <dt>{{ t()('documentsCreated') }}</dt>
+              <dd>
+                <time [attr.datetime]="document.created_at">{{
+                  documents.date(document.created_at)
+                }}</time>
+              </dd>
+              <dt>{{ t()('documentsUpdated') }}</dt>
+              <dd>
+                <time [attr.datetime]="document.updated_at">{{
+                  documents.date(document.updated_at)
+                }}</time>
+              </dd>
+              <dt>{{ t()('tags') }}</dt>
+              <dd>
+                <nabs-record-tags
+                  kind="document"
+                  [id]="document.document_id"
+                  [tags]="document.tags ?? []"
+                />
+              </dd>
+            </dl>
+          </div>
+        </section>
+        <section hlmCard aria-labelledby="document-links">
+          <div hlmCardHeader>
+            <h4 hlmCardTitle id="document-links">
+              {{ t()('documentsLinkedRecords') }}
+            </h4>
+          </div>
+          <div hlmCardContent>
+            <ul class="rows" role="list" aria-labelledby="document-links">
+              @for (entry of linked(); track entry.kind + entry.id) {
+                @let kind = kindLabel(entry.kind);
+                <li>
+                  <div>
+                    @if (entry.route) {
+                      <a
+                        [routerLink]="entry.route"
+                        [queryParams]="scopeQuery()"
+                        >{{ entry.name ?? kind }}</a
+                      >
+                    } @else {
+                      <span>{{ entry.name ?? kind }}</span>
                     }
-                  </small>
+                    <small
+                      >{{ kind }} · {{ t()('documentsLinkedAt') }}
+                      <time [attr.datetime]="entry.linked_at">{{
+                        documents.date(entry.linked_at)
+                      }}</time></small
+                    >
+                  </div>
+                  @if (canLink() && linked().length > 1) {
+                    @if (confirmUnlink() === entry) {
+                      <div class="actions">
+                        <button
+                          hlmBtn
+                          variant="destructive"
+                          type="button"
+                          [disabled]="working()"
+                          (click)="unlink(document, entry)"
+                        >
+                          <nabs-action-icon action="unlink" />
+                          {{ t()('documentsConfirmUnlink') }}
+                        </button>
+                        <button
+                          hlmBtn
+                          variant="outline"
+                          type="button"
+                          (click)="confirmUnlink.set(null)"
+                        >
+                          <nabs-action-icon action="cancel" />
+                          {{ t()('cancel') }}
+                        </button>
+                      </div>
+                    } @else {
+                      <button
+                        hlmBtn
+                        variant="outline"
+                        type="button"
+                        [disabled]="working()"
+                        [attr.aria-label]="
+                          t()('documentsUnlink') + ' · ' + (entry.name ?? kind)
+                        "
+                        (click)="confirmUnlink.set(entry)"
+                      >
+                        <nabs-action-icon action="unlink" />
+                        {{ t()('documentsUnlink') }}
+                      </button>
+                    }
+                  }
+                </li>
+              }
+            </ul>
+            @if (canLinkMore()) {
+              @if (mode() === 'link') {
+                <div class="form-width mt-4">
+                  <nabs-document-target
+                    fieldId="document-link-target"
+                    [disabled]="working()"
+                    [(hit)]="linkCandidate"
+                  />
+                  <div class="actions">
+                    @if (linkCandidate(); as target) {
+                      <button
+                        hlmBtn
+                        type="button"
+                        [disabled]="working()"
+                        (click)="link(document, target.value)"
+                      >
+                        <nabs-action-icon action="link" />
+                        {{ t()('documentsLinkTo') }}
+                        {{ target.label }}
+                      </button>
+                    }
+                    <button
+                      hlmBtn
+                      variant="outline"
+                      type="button"
+                      [disabled]="working()"
+                      (click)="mode.set('view')"
+                    >
+                      <nabs-action-icon action="cancel" />
+                      {{ t()('cancel') }}
+                    </button>
+                  </div>
                 </div>
-                <nabs-status-label
-                  [tone]="entry.outcome === 'denied' ? 'warning' : 'neutral'"
-                  >{{ auditLabel(entry.outcome, true) }}</nabs-status-label
-                >
-              </li>
+              } @else if (mode() === 'view') {
+                <div class="actions">
+                  <button
+                    hlmBtn
+                    variant="outline"
+                    type="button"
+                    (click)="mode.set('link')"
+                  >
+                    <nabs-action-icon action="link" />
+                    {{ t()('documentsLinkMore') }}
+                  </button>
+                </div>
+              }
             }
-          </ul>
-        } @else {
-          <p>{{ t()('documentsActivityEmpty') }}</p>
+          </div>
+        </section>
+        <section hlmCard aria-labelledby="document-history">
+          <div hlmCardHeader>
+            <h4 hlmCardTitle id="document-history">
+              {{ t()('documentsHistory') }}
+            </h4>
+          </div>
+          <div hlmCardContent>
+            @if (document.current.version > historyLimit) {
+              <p>{{ t()('documentsHistoryLimit') }}</p>
+            }
+            <ul class="rows" role="list" aria-labelledby="document-history">
+              @for (version of shown.versions; track version.version) {
+                @let label = t()('documentsVersion') + ' ' + version.version;
+                <li>
+                  <div>
+                    <strong>{{ label }}</strong>
+                    @if (version.version === document.current.version) {
+                      <nabs-status-label>{{
+                        t()('documentsLatest')
+                      }}</nabs-status-label>
+                    }
+                    <small
+                      >{{ version.file_name }} ·
+                      {{ documents.size(version.size_bytes) }}</small
+                    >
+                    <small
+                      >{{ t()('documentsReleasedAt') }}
+                      <time [attr.datetime]="version.released_at">{{
+                        documents.date(version.released_at)
+                      }}</time>
+                      @if (version.released_by_name) {
+                        · {{ version.released_by_name }}
+                      } @else if (version.released_by) {
+                        · {{ actor(version.released_by) }}
+                      }
+                    </small>
+                  </div>
+                  @if (canDownload()) {
+                    <button
+                      hlmBtn
+                      variant="outline"
+                      type="button"
+                      (click)="download(version)"
+                      [attr.aria-disabled]="downloading() !== null"
+                      [attr.aria-label]="
+                        t()('documentsDownload') +
+                        ' · ' +
+                        label +
+                        ' · ' +
+                        version.file_name
+                      "
+                    >
+                      <nabs-action-icon action="download" />
+                      {{ t()('documentsDownload') }}
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+          </div>
+        </section>
+        @if (canAudit()) {
+          <section hlmCard aria-labelledby="document-activity">
+            <div hlmCardHeader>
+              <h4 hlmCardTitle id="document-activity">
+                {{ t()('documentsActivity') }}
+              </h4>
+            </div>
+            <div hlmCardContent>
+              @let log = activity();
+              @switch (log.kind) {
+                @case ('closed') {
+                  <button
+                    hlmBtn
+                    variant="outline"
+                    type="button"
+                    (click)="openActivity()"
+                  >
+                    <nabs-action-icon action="open" />
+                    {{ t()('documentsShowActivity') }}
+                  </button>
+                }
+                @case ('loading') {
+                  <nabs-feedback [message]="t()('documentsActivityLoading')" />
+                }
+                @case ('unavailable') {
+                  <nabs-feedback
+                    tone="error"
+                    [message]="t()('documentsActivityUnavailable')"
+                  />
+                  <button
+                    hlmBtn
+                    variant="outline"
+                    type="button"
+                    (click)="openActivity()"
+                  >
+                    <nabs-action-icon action="open" />
+                    {{ t()('documentsShowActivity') }}
+                  </button>
+                }
+                @case ('ready') {
+                  @if (log.page.items.length) {
+                    <ul
+                      class="rows"
+                      role="list"
+                      aria-labelledby="document-activity"
+                    >
+                      @for (entry of log.page.items; track $index) {
+                        <li>
+                          <div>
+                            <strong>{{ auditLabel(entry.action) }}</strong>
+                            @if (entry.version) {
+                              · {{ t()('documentsVersion') }}
+                              {{ entry.version }}
+                            }
+                            <small
+                              ><time [attr.datetime]="entry.at">{{
+                                documents.date(entry.at)
+                              }}</time>
+                              · {{ actor(entry.actor_id) }}
+                              @if (entry.reason) {
+                                · {{ entry.reason }}
+                              }
+                            </small>
+                          </div>
+                          <nabs-status-label
+                            [tone]="
+                              entry.outcome === 'denied' ? 'warning' : 'neutral'
+                            "
+                            >{{
+                              auditLabel(entry.outcome, true)
+                            }}</nabs-status-label
+                          >
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p>{{ t()('documentsActivityEmpty') }}</p>
+                  }
+                  @if (log.page.nextCursor; as cursor) {
+                    <button
+                      hlmBtn
+                      variant="outline"
+                      type="button"
+                      (click)="openActivity(cursor)"
+                    >
+                      <nabs-action-icon action="next" />
+                      {{ t()('documentsMoreActivity') }}
+                    </button>
+                  }
+                }
+              }
+            </div>
+          </section>
         }
-        @if (log.page.nextCursor; as cursor) {
-          <button
-            hlmBtn
-            variant="outline"
-            type="button"
-            (click)="openActivity(cursor)"
-          >
-            <nabs-action-icon action="next" />
-            {{ t()('documentsMoreActivity') }}
-          </button>
-        }
-      }
-    }
-  }
+      </div>
+    </div>
+  </div>
 }

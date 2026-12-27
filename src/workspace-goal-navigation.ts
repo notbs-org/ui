@@ -26,16 +26,11 @@ import {
 } from './workspace-search-state';
 
 export const articleSearchRoute = '/search';
-export const assignmentSearchRoute = '/products/assign-classification';
 const destinations = {
   article: { module: 'master-data', route: articleSearchRoute },
   'article-classes': { module: 'master-data', route: classificationRoute },
   'compose-class': { module: 'master-data', route: createClassRoute },
   'classified-articles': { module: 'master-data', route: classificationRoute },
-  'assign-classification': {
-    module: 'master-data',
-    route: assignmentSearchRoute,
-  },
   partners: { module: 'master-data', route: partnersRoute },
   'sales-orders': { module: 'sales', route: salesOrdersRoute },
   'purchase-orders': { module: 'procurement', route: purchaseDirectoryRoute },
@@ -165,8 +160,6 @@ export class WorkspaceGoalNavigation {
     if (kind === 'compose-class') return this.api.canDefineClassification();
     if (kind === 'classified-articles')
       return this.api.canReadClassification() && this.api.canSearchArticles();
-    if (kind === 'assign-classification')
-      return this.api.canAssignClassification();
     if (kind === 'bom-explorer') return this.api.canPlan();
     if (kind === 'documents') {
       const permissions = this.api.grant()?.permissions ?? [];
@@ -246,13 +239,8 @@ export class WorkspaceGoalNavigation {
         });
       const route =
         goal.kind === 'article' &&
-        (this.router.isActive(assignmentSearchRoute, {
-          paths: 'exact',
-          queryParams: 'ignored',
-          fragment: 'ignored',
-          matrixParams: 'ignored',
-        }) ||
-          (goal.filter.kind === 'name' && this.onArticleNameSearch()))
+        goal.filter.kind === 'name' &&
+        this.onArticleNameSearch()
           ? this.router.url
           : destinations[goal.kind].route;
       return await this.router.navigateByUrl(route, {

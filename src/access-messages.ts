@@ -112,7 +112,6 @@ export const accessEn = {
   accessCopyNone: 'No permissions',
   accessCreateRole: 'Create role',
   accessRoleCreated: '{name} was created.',
-  roleEdit: 'Edit',
   roleEditDelete: 'Delete role',
   roleEditDeleteHint:
     'Only possible while nobody has this role. Take it away from the people first.',
@@ -270,7 +269,6 @@ export const accessDe: typeof accessEn = {
   accessCopyNone: 'Keine Berechtigungen',
   accessCreateRole: 'Rolle anlegen',
   accessRoleCreated: '{name} wurde angelegt.',
-  roleEdit: 'Bearbeiten',
   roleEditDelete: 'Rolle löschen',
   roleEditDeleteHint:
     'Geht nur, solange niemand diese Rolle hat. Nimm sie den Personen vorher weg.',

@@ -35,7 +35,8 @@ export interface KanbanTerms {
   source: KanbanBin;
   destination: KanbanBin;
   sku: string;
-  revision: string;
+  /** Null is stock without a version, as goods usually are. */
+  revision: string | null;
   unit: 'EA';
   container_quantity: string;
 }
@@ -139,7 +140,7 @@ export function decodeTerms(raw: unknown): KanbanTerms | null {
     destination &&
     !sameBin(source, destination) &&
     matches(sku, warehouseSku) &&
-    matches(revision, warehouseItemRevision) &&
+    (revision === null || matches(revision, warehouseItemRevision)) &&
     unit === 'EA' &&
     matches(container_quantity, warehousePieces)
     ? { source, destination, sku, revision, unit, container_quantity }

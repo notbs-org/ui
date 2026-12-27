@@ -41,7 +41,6 @@ export function searchDestinations(modules: readonly ModuleManifest[]) {
 const pageWords: Readonly<Record<string, Message>> = {
   'company-setup': 'setupWords',
   'master-data-import': 'importWords',
-  'stock-import': 'stockImportWords',
   'stock-correction': 'stockCorrectionWords',
   'working-time': 'workingTimeWords',
 };

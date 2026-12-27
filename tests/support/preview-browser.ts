@@ -78,8 +78,8 @@ export async function checkNovaMotionCalculation(page: Page) {
 
 export async function checkApplicationReadiness(page: Page) {
   await page.getByRole('link', { name: 'Administration' }).click();
-  const diagnostics = page.getByRole('link', {
-    name: 'Diagnostics & logs',
+  const diagnostics = page.getByRole('button', {
+    name: 'Technical details',
     exact: true,
   });
   const health = page.getByRole('heading', { name: 'Application health' });

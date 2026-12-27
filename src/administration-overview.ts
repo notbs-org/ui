@@ -19,7 +19,7 @@ import type { Message } from './messages';
 import { Preferences } from './preferences';
 import { RecordList, RecordCell } from './record-list';
 import { Feedback, StatusLabel } from './ui';
-import { pendingUpdates, ServiceReleases } from './service-releases-api';
+import { ServiceReleases } from './service-releases-api';
 import { mailRoute } from './mail-api';
 import {
   mailWorkGrants,
@@ -33,8 +33,6 @@ interface Tile {
   readonly id: string;
   readonly title: Message;
   readonly status: Message;
-  /** Fills `{release}` in the status. */
-  readonly release?: string;
   readonly tone: Tone;
   readonly counts: readonly { label: Message; value: number; tone: Tone }[];
   readonly total?: number;
@@ -69,11 +67,11 @@ const MAIL_POLL_MS = 60_000;
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3>{{ t()(tile.title) }}</h3>
                 @if (tile.tone === 'neutral') {
-                  <p class="note">{{ status(tile) }}</p>
+                  <p class="note">{{ t()(tile.status) }}</p>
                 } @else {
                   <p>
                     <nabs-status-label [tone]="tile.tone">{{
-                      status(tile)
+                      t()(tile.status)
                     }}</nabs-status-label>
                   </p>
                 }
@@ -197,9 +195,7 @@ export class AdministrationOverview {
     // Containers and messaging live under Technical details below.
     ...(this.health.allowed() ? [this.checksTile()] : []),
     ...this.mailTile(),
-    ...(this.releases.allowed()
-      ? [...this.serverTile(), this.updatesTile()]
-      : []),
+    ...(this.releases.allowed() ? this.serverTile() : []),
   ]);
 
   private readonly api = inject(ArticleApi);
@@ -223,10 +219,6 @@ export class AdministrationOverview {
         lifetime.abort();
       });
     });
-  }
-
-  status(tile: Tile) {
-    return this.t()(tile.status).replace('{release}', tile.release ?? '');
   }
 
   private checksTile(): Tile {
@@ -353,43 +345,6 @@ export class AdministrationOverview {
         ],
       },
     ];
-  }
-
-  private updatesTile(): Tile {
-    const state = this.releases.state();
-    const pending = pendingUpdates(state);
-    const open = pending?.services ?? 0;
-    const newer = pending?.release ?? null;
-    return {
-      id: 'updates',
-      title: 'adminUpdatesSummary',
-      ...(newer ? { release: newer } : {}),
-      status:
-        state.kind === 'observed'
-          ? newer
-            ? 'adminUpdatesRelease'
-            : open
-              ? 'adminUpdatesSome'
-              : 'adminUpdatesNone'
-          : state.kind === 'host_unavailable'
-            ? 'adminUpdatesAgent'
-            : state.kind === 'loading'
-              ? 'busy'
-              : 'svcReleasesUnavailable',
-      tone:
-        state.kind === 'observed'
-          ? newer || open
-            ? 'warning'
-            : 'success'
-          : state.kind === 'host_unavailable'
-            ? 'warning'
-            : 'neutral',
-      // "0 services with updates" beside a new release only confuses.
-      counts: open
-        ? [{ label: 'adminServicesWithUpdates', value: open, tone: 'warning' }]
-        : [],
-      total: state.kind === 'observed' ? state.services.size : undefined,
-    };
   }
 }
 

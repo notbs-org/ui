@@ -239,9 +239,13 @@ export class WorkspaceModels {
   readonly assistantRows = computed(() => {
     const status = this.status();
     if (status?.kind !== 'observed') return [];
-    return (status.status.effective?.profiles ?? [])
-      .map((profile) => ({ profile, state: rowState(profile) }))
-      .sort((a, b) => rowOrder.indexOf(a.state) - rowOrder.indexOf(b.state));
+    return (
+      (status.status.effective?.profiles ?? [])
+        .map((profile) => ({ profile, state: rowState(profile) }))
+        // Short answers need a model of their own only where one is set up.
+        .filter((row) => row.profile.role !== 'fast' || row.state !== 'off')
+        .sort((a, b) => rowOrder.indexOf(a.state) - rowOrder.indexOf(b.state))
+    );
   });
   readonly assistantTrouble = computed(() =>
     this.assistantRows().some(
@@ -317,10 +321,6 @@ export class WorkspaceModels {
     unchanged: 'aiModelsFileUnchanged',
     restart_required: 'aiModelsRestartRequired',
     unavailable: 'aiModelsFileUnavailable',
-  } as const;
-  readonly capabilityLabels = {
-    text: 'aiModelsText',
-    structured_proposal: 'aiModelsStructured',
   } as const;
   readonly profileReasons = profileReasons;
   readonly budgetReasons = budgetReasons;

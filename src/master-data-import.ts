@@ -31,6 +31,7 @@ import {
   checkImport,
   importAccept,
   importGrants,
+  importRoute,
   templateColumns,
   readImport,
   stockCorrectionGrants,
@@ -49,6 +50,7 @@ import type { Message } from './messages';
 import { Preferences } from './preferences';
 import { recordScopeQuery } from './record-links';
 import { fileError, rowError } from './import-row-errors';
+import { RecordTabs } from './page-tabs';
 import { RecordLayout } from './record-layout';
 import { salesOrdersRoute } from './sales-api';
 import { readOrderLabels } from './sales-order-labels';
@@ -119,7 +121,7 @@ const sources = {
     results: ['created', 'updated', 'unchanged', 'error'],
   },
   stock: {
-    title: 'stockImportTitle',
+    title: 'importTitle',
     intro: 'stockImportIntro',
     hint: 'stockImportHint',
     apply: 'stockStepBook',
@@ -194,6 +196,7 @@ const shownRows = 200;
     NgTemplateOutlet,
     PageHeading,
     RecordLayout,
+    RecordTabs,
     RouterLink,
     TaskNavigator,
   ],
@@ -202,6 +205,13 @@ const shownRows = 200;
       [title]="t()(config.title)"
       [description]="t()(config.intro)"
     />
+    @if (tabs().length > 1) {
+      <nabs-record-tabs
+        [label]="t()('importSources')"
+        [tabs]="tabs()"
+        [current]="source"
+      />
+    }
     @let state = loaded();
     <nabs-record-layout>
       <nabs-task-navigator
@@ -295,9 +305,6 @@ const shownRows = 200;
               @if (canImportStock()) {
                 <p class="mt-3 mb-0 text-sm">
                   {{ t()('importStockHint') }}
-                  <a [routerLink]="stockImportRoute">{{
-                    t()('stockImportTitle')
-                  }}</a>
                 </p>
               }
             </div>
@@ -661,6 +668,25 @@ export class MasterDataImportPage {
       this.source === 'master' &&
       this.permissions().includes(stockCorrectionGrants.write),
   );
+  /** One menu entry, two kinds of lists; each is offered to who may bring it. */
+  protected readonly tabs = computed(() => {
+    const t = this.t();
+    const granted = this.permissions();
+    return [
+      {
+        id: 'master',
+        label: t('importSourceMaster'),
+        route: [importRoute],
+        grant: importGrants.check,
+      },
+      {
+        id: 'stock',
+        label: t('stockImportKind'),
+        route: [stockImportRoute],
+        grant: stockCorrectionGrants.write,
+      },
+    ].filter(({ grant }) => granted.includes(grant));
+  });
   private readonly rights = computed(() => ({
     purchasePrices: this.api.canSeePurchasePrices(),
     stock: this.canImportStock(),
@@ -819,6 +845,12 @@ export class MasterDataImportPage {
         if (!canCheck || !this.api.credentialStillCurrent()) {
           this.controller?.abort();
           this.loaded.set({ kind: 'denied' });
+          // The menu has one entry; who only counts stock starts there.
+          if (!id && this.canImportStock())
+            void this.router.navigate([stockImportRoute], {
+              queryParamsHandling: 'preserve',
+              replaceUrl: true,
+            });
           return;
         }
         if (!id) {

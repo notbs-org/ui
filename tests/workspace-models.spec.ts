@@ -386,7 +386,7 @@ test('fixture: eligible routes are saved explicitly, reopened and disabled witho
     name: 'Assistant',
     exact: true,
   });
-  const deep = page.getByRole('combobox', { name: 'Reasoning' });
+  const deep = page.getByRole('combobox', { name: 'Thorough answers' });
   await expect(page.getByText('Switched off')).toBeVisible();
   const edit = page.getByRole('button', { name: 'Change models' });
   await expect(toggle).toHaveCount(0);
@@ -430,7 +430,7 @@ test('fixture: eligible routes are saved explicitly, reopened and disabled witho
   });
   await expect(
     table.getByRole('row', {
-      name: 'Reasoning local-reasoning local-reasoning',
+      name: 'Thorough answers local-reasoning local-reasoning',
     }),
   ).toBeVisible();
   expect(
@@ -452,7 +452,9 @@ test('fixture: eligible routes are saved explicitly, reopened and disabled witho
   await toggle.press('Space');
   await save.press('Enter');
   await expect(
-    table.getByRole('row', { name: 'Reasoning local-reasoning No model' }),
+    table.getByRole('row', {
+      name: 'Thorough answers local-reasoning No model',
+    }),
   ).toBeVisible();
   expect(writes.at(-1)).toEqual({
     expected_revision: '1'.repeat(64),

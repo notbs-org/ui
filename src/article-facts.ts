@@ -106,18 +106,15 @@ type ManagementFacts = {
                 >{{ t()('stockAgesRange') }} {{ range(facts) }}</small
               >
             }
-          </span>
-        </li>
-        <li>
-          <span class="label">{{ t()('stockAgesLastIssue') }}</span>
-          <span class="value">
-            @if (facts.lastIssue; as day) {
-              {{ format().date(day) }}
-            } @else {
-              <span class="muted">{{
-                t()(facts.since ? 'stockAgesNever' : 'stockAgesUnknown')
-              }}</span>
-            }
+            <small class="muted">
+              @if (facts.lastIssue; as day) {
+                {{ t()('stockAgesLastIssue') }} {{ format().date(day) }}
+              } @else if (!facts.since) {
+                {{ t()('stockAgesUnknown') }}
+              } @else if (!facts.issuedLastYear) {
+                {{ t()('stockAgesNever') }}
+              }
+            </small>
           </span>
         </li>
       }
@@ -196,18 +193,13 @@ type ManagementFacts = {
           </span>
         </li>
       }
-      @if (showOrders() && api.canSeePurchasePrices()) {
-        @let figure = orderFigure();
+      @if (api.canSeePurchasePrices() && orderFigure()?.lastPrice; as price) {
         <li>
           <span class="label">{{ t()('insightLastPrice') }}</span>
           <span class="value">
-            @if (figure?.lastPrice; as price) {
-              {{ money(price.amount, price.currency) }}
-              @if (price.number) {
-                <small class="muted">{{ price.number }}</small>
-              }
-            } @else {
-              <span class="muted">—</span>
+            {{ money(price.amount, price.currency) }}
+            @if (price.number) {
+              <small class="muted">{{ price.number }}</small>
             }
           </span>
         </li>

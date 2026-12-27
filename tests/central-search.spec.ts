@@ -407,10 +407,10 @@ test('fixture: a page of the menu is found by its name and by other words for it
   const search = await openWorkspaceSearch(page);
   await search.fill('opening stock');
   await workspaceSearchDialog(page)
-    .getByRole('option', { name: /Import stock/ })
+    .getByRole('option', { name: /^Import/ })
     .click();
   await expect(page).toHaveURL(/\/stock\/import/);
   await expect(
-    page.getByRole('heading', { name: 'Import stock', level: 1 }),
+    page.getByRole('heading', { name: 'Import', level: 1 }),
   ).toBeVisible();
 });

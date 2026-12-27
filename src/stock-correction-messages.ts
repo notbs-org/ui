@@ -1,6 +1,5 @@
 export const stockCorrectionEn = {
   stockGroup: 'Stock',
-  stockImportTitle: 'Import stock',
   stockImportIntro:
     'Opening stock or counted stock from a spreadsheet. Nothing is booked before you book it.',
   stockImportHint:
@@ -39,7 +38,6 @@ export const stockCorrectionEn = {
     'This storage location cannot be used: it is closed, holds others or has no usable name',
   stockLocationNew: 'New',
   stockErrorHeader: 'no sheet has the columns sku and quantity',
-  stockImportWords: 'opening stock stocktaking inventory count upload',
   stockCorrectionWords: 'stocktaking inventory count',
   stockErrorRevision: 'Material revision is not valid',
   stockErrorQuantityMissing: 'Quantity missing',
@@ -105,7 +103,6 @@ export const stockCorrectionEn = {
 
 export const stockCorrectionDe: typeof stockCorrectionEn = {
   stockGroup: 'Bestand',
-  stockImportTitle: 'Bestand importieren',
   stockImportIntro:
     'Anfangsbestand oder gezählter Bestand aus einer Tabelle. Gebucht wird erst, wenn du buchst.',
   stockImportHint:
@@ -148,7 +145,6 @@ export const stockCorrectionDe: typeof stockCorrectionEn = {
   stockLocationNew: 'Neu',
   stockErrorHeader:
     'auf keinem Blatt stehen die Spalten sku und quantity (oder Artikelnummer und Menge)',
-  stockImportWords: 'Anfangsbestand Inventur einlesen',
   stockCorrectionWords: 'Inventur zählen',
   stockErrorRevision: 'Materialrevision ist ungültig',
   stockErrorQuantityMissing: 'Menge fehlt',

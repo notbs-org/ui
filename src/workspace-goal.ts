@@ -17,7 +17,6 @@ export type WorkspaceGoal =
   | { kind: 'article'; filter: ArticleQuery }
   | { kind: 'article-classes' }
   | { kind: 'classified-articles' }
-  | { kind: 'assign-classification' }
   | { kind: 'compose-class' }
   | { kind: 'partners'; role: PartnerRole | ''; query?: never }
   | { kind: 'partners'; role: PartnerRole; query: string }
@@ -116,12 +115,6 @@ export function parseWorkspaceGoal(
     )
   )
     return { kind: 'classified-articles' };
-  if (
-    /^(?:assign article classification|artikelklassifikation zuordnen)\.?$/iu.test(
-      text,
-    )
-  )
-    return { kind: 'assign-classification' };
   if (
     /^(?:compose an article class|artikelklasse zusammenstellen)\.?$/iu.test(
       text,

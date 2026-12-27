@@ -595,6 +595,7 @@ export class WarehouseWorkspace {
             label: 'warehouseWorkspace',
             route: warehouseRoute,
             queryParams: this.scopeQuery(),
+            fragment: 'all',
           },
         ]
       : [],
@@ -765,8 +766,22 @@ export class WarehouseWorkspace {
         ]);
       } else if (this.can('layout')) {
         this.catalogStarts.set([]);
-        await this.loadCatalog(signal, null);
+        if (await this.loadCatalog(signal, null)) await this.openOnly();
       }
+    });
+  }
+
+  /** With one warehouse there is nothing to choose; the breadcrumb still
+   * leads to the list, where another one is created. */
+  private async openOnly() {
+    const catalog = this.catalog();
+    if (catalog?.kind !== 'ok' || this.catalogPrefix() || this.section())
+      return;
+    const [only, ...others] = catalog.value.rows;
+    if (!only || others.length || catalog.value.next_after) return;
+    await this.router.navigate([warehouseRoute, only.id], {
+      queryParams: this.scopeQuery(),
+      replaceUrl: true,
     });
   }
 

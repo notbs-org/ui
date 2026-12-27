@@ -3,11 +3,13 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
+import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { ActionIcon } from './action-icon';
 import { ArticleNumberField } from './article-number-field';
 import { blank, RequiredFields } from './required-fields';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -16,7 +18,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { readStockedRevisions } from './article-stock-api';
 import {
   decodeTerms,
   sameBin,
@@ -30,11 +34,7 @@ import {
 } from './warehouse-bin-picker';
 import { Preferences } from './preferences';
 import { Feedback } from './ui';
-import {
-  warehouseItemRevision,
-  warehousePieces,
-  warehouseSku,
-} from './warehouse-api';
+import { warehousePieces, warehouseSku } from './warehouse-api';
 
 export interface PointReview {
   body: KanbanSetup;
@@ -51,6 +51,7 @@ export interface PointReview {
     HlmInput,
     HlmButton,
     HlmCheckbox,
+    HlmNativeSelectImports,
     RequiredFields,
     ActionIcon,
     Feedback,
@@ -88,19 +89,25 @@ export interface PointReview {
                 [disabled]="!form.controls.active.value"
               />
             </div>
-            <div class="field">
-              <label hlmLabel for="kanban-revision">{{
-                t()('stockRevision')
-              }}</label>
-              <input
-                hlmInput
-                id="kanban-revision"
-                formControlName="revision"
-                maxlength="32"
-                autocomplete="off"
-                required
-              />
-            </div>
+            @if (stocked(); as versions) {
+              <div class="field">
+                <label hlmLabel for="kanban-revision">{{
+                  t()('kanbanVersion')
+                }}</label>
+                <hlm-native-select
+                  class="block"
+                  selectId="kanban-revision"
+                  formControlName="revision"
+                >
+                  @for (version of versions; track version) {
+                    <option hlmNativeSelectOption [value]="version ?? ''">
+                      {{ version ?? t()('kanbanNoVersion') }}
+                    </option>
+                  }
+                </hlm-native-select>
+                <small>{{ t()('kanbanVersionHint') }}</small>
+              </div>
+            }
             <div class="field">
               <label hlmLabel for="kanban-quantity">{{
                 t()('kanbanContainer')
@@ -175,7 +182,7 @@ export interface PointReview {
         </section>
       </div>
       <div class="action-bar">
-        <button hlmBtn type="submit" #reviewTrigger>
+        <button hlmBtn type="submit" [disabled]="checking()" #reviewTrigger>
           <nabs-action-icon action="review" />
           {{ t()('kanbanReviewPoint') }}
         </button>
@@ -211,12 +218,29 @@ export class KanbanPointEditor implements OnInit {
   protected readonly source = signal<WarehouseBinChoice | null>(null);
   protected readonly destination = signal<WarehouseBinChoice | null>(null);
   protected readonly problem = signal<Message | null>(null);
+  protected readonly checking = signal(false);
+  /** Offered only when the article lies in stock in several versions. */
+  protected readonly stocked = signal<(string | null)[] | null>(null);
+  private readonly reading = new AbortController();
   protected readonly form = new FormGroup({
     sku: new FormControl('', { nonNullable: true }),
     revision: new FormControl('', { nonNullable: true }),
     quantity: new FormControl('', { nonNullable: true }),
     active: new FormControl(true, { nonNullable: true }),
   });
+
+  constructor() {
+    this.form.controls.sku.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((sku) => {
+        const terms = this.point()?.terms;
+        this.stocked.set(null);
+        this.form.controls.revision.setValue(
+          sku === terms?.sku ? (terms.revision ?? '') : '',
+        );
+      });
+    inject(DestroyRef).onDestroy(() => this.reading.abort());
+  }
 
   ngOnInit() {
     const point = this.point();
@@ -226,54 +250,85 @@ export class KanbanPointEditor implements OnInit {
     const { sku, revision, container_quantity } = point.terms;
     this.form.setValue({
       sku,
-      revision,
+      revision: revision ?? '',
       quantity: container_quantity,
       active: point.active,
     });
   }
 
-  protected review() {
+  /** The version a container is filled with is the one in stock. Null when
+   * the person has to choose between several, or nothing could be read. */
+  private async version(sku: string): Promise<{ label: string | null } | null> {
+    const terms = this.point()?.terms;
+    if (sku === terms?.sku) return { label: terms.revision };
+    if (this.stocked())
+      return { label: this.form.controls.revision.value || null };
+    this.checking.set(true);
+    const found = await readStockedRevisions(sku, {
+      headers: this.headers(),
+      signal: this.reading.signal,
+    });
+    this.checking.set(false);
+    if (this.reading.signal.aborted) return null;
+    if (found.kind === 'unavailable') {
+      this.problem.set('unavailable');
+      return null;
+    }
+    const versions = found.kind === 'ok' ? found.value : [];
+    if (versions.length < 2) return { label: versions[0] ?? null };
+    this.form.controls.revision.setValue(versions[0] ?? '');
+    this.stocked.set(versions);
+    this.problem.set('kanbanChooseVersion');
+    return null;
+  }
+
+  protected async review() {
+    if (this.checking()) return;
     const point = this.point();
     const input = this.form.getRawValue();
     const { active } = input;
     this.problem.set(null);
     // Empty required fields are marked and counted by the form.
-    if ([input.sku, input.revision, input.quantity].some(blank)) return;
+    if ([input.sku, input.quantity].some(blank)) return;
     const sku = input.sku.trim().toUpperCase();
-    const revision = input.revision.trim();
     const quantity = input.quantity.trim();
     const source = active ? this.source() : this.initialSource();
     const destination = active ? this.destination() : this.initialDestination();
-    const terms =
-      !active && point
-        ? point.terms
-        : decodeTerms({
-            source: source?.bin,
-            destination: destination?.bin,
-            sku,
-            revision,
-            unit: 'EA',
-            container_quantity: quantity,
-          });
-    if (terms && source && destination) {
-      this.reviewed.emit({
-        body: { expected_revision: point?.revision ?? 0, active, terms },
-        sourceLabel: source.label,
-        destinationLabel: destination.label,
-      });
+    const problem = !warehouseSku.test(sku)
+      ? 'stockInvalidSku'
+      : !warehousePieces.test(quantity)
+        ? 'kanbanInvalidContainer'
+        : !source || !destination
+          ? 'kanbanChooseBins'
+          : sameBin(source.bin, destination.bin)
+            ? 'kanbanSameBin'
+            : null;
+    if (problem || !source || !destination) {
+      this.problem.set(problem);
       return;
     }
-    this.problem.set(
-      !warehouseSku.test(sku)
-        ? 'stockInvalidSku'
-        : !warehouseItemRevision.test(revision)
-          ? 'kanbanInvalidRevision'
-          : !warehousePieces.test(quantity)
-            ? 'kanbanInvalidContainer'
-            : source && destination && sameBin(source.bin, destination.bin)
-              ? 'kanbanSameBin'
-              : 'kanbanChooseBins',
-    );
+    let terms = !active && point ? point.terms : null;
+    if (!terms) {
+      const version = await this.version(sku);
+      if (!version) return;
+      terms = decodeTerms({
+        source: source.bin,
+        destination: destination.bin,
+        sku,
+        revision: version.label,
+        unit: 'EA',
+        container_quantity: quantity,
+      });
+    }
+    if (!terms) {
+      this.problem.set('unavailable');
+      return;
+    }
+    this.reviewed.emit({
+      body: { expected_revision: point?.revision ?? 0, active, terms },
+      sourceLabel: source.label,
+      destinationLabel: destination.label,
+    });
   }
 
   focusReview() {

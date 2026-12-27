@@ -487,12 +487,6 @@ test('fixture: Workspace leads to inline-validated typed values saved in one ste
   await page.goto('/');
   await connect(page);
   const goal = await openWorkspaceSearch(page);
-  await goal.fill('Assign article classification');
-  await goal.press('Enter');
-  await expect(
-    page.getByRole('heading', { name: 'Assign article classification' }),
-  ).toBeVisible();
-  await openWorkspaceSearch(page);
   await goal.fill('Find article PART-215');
   await goal.press('Enter');
   await page

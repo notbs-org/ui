@@ -446,13 +446,13 @@ for (const viewport of [
     const detail = main.getByRole('link', { name: 'NM-01' });
     const href = await detail.getAttribute('href');
     await detail.click();
-    await main.getByRole('button', { name: 'Edit name' }).click();
+    await main.getByRole('button', { name: 'Edit', exact: true }).click();
     await main.getByLabel('Name', { exact: true }).fill('Motor 48 V');
-    await main.getByRole('button', { name: 'Save article' }).click();
+    await main.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(
       main.getByRole('heading', { name: 'Motor 48 V' }),
     ).toBeVisible();
-    await expect(main.getByText('Name saved.')).toBeVisible();
+    await expect(main.getByText('Saved.')).toBeVisible();
     // The save is read back next; other sections may reread on their own.
     const rename = `POST /v1/articles/${motor.id}/rename`;
     expect(calls.filter((call) => call === rename)).toHaveLength(1);
@@ -470,9 +470,9 @@ for (const viewport of [
         exact: false,
       }),
     ).toBeVisible();
-    await expect(main.getByRole('button', { name: 'Edit name' })).toHaveCount(
-      0,
-    );
+    await expect(
+      main.getByRole('button', { name: 'Edit', exact: true }),
+    ).toHaveCount(0);
     await chooseScope(page, { value: '2' });
     await expect(main.getByRole('heading', { name: 'Motor 48 V' })).toHaveCount(
       0,

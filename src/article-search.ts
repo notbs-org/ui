@@ -57,9 +57,6 @@ interface Continuation {
   template: `
     <nabs-page-heading [title]="t()(searchLabel)" />
     @if (allowed()) {
-      @if (assignment) {
-        <p>{{ t()('assignmentFindArticle') }}</p>
-      }
       <section class="card form-width">
         <h2 #resultHeading tabindex="-1">{{ t()('articleSearchResults') }}</h2>
         <nabs-feedback [message]="t()(notice())" />
@@ -153,18 +150,12 @@ interface Continuation {
 export class ArticleSearch {
   private readonly api = inject(ArticleApi);
   private readonly data = inject(ActivatedRoute).snapshot.data;
-  protected readonly assignment = this.data['assignClassification'] === true;
-  readonly searchLabel = this.assignment
-    ? 'assignmentGoal'
-    : this.data['exactName'] === true
-      ? 'articleNameSearch'
-      : 'articleSearch';
+  readonly searchLabel =
+    this.data['exactName'] === true ? 'articleNameSearch' : 'articleSearch';
   readonly t = inject(Preferences).t;
   readonly followUp = new FormControl('', { nonNullable: true });
   readonly selection = new FormControl('', { nonNullable: true });
-  readonly allowed = this.assignment
-    ? this.api.canAssignClassification
-    : this.api.canSearchArticles;
+  readonly allowed = this.api.canSearchArticles;
   readonly scopeLabel = computed(() => {
     const grant = this.api.grant();
     return grant ? this.api.scopeLabel(grant) : '';

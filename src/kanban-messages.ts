@@ -16,8 +16,11 @@ export const kanbanEn = {
   kanbanBins: 'From where to where',
   kanbanNext:
     'Check the settings first. Nothing is saved until you confirm them on the next step.',
-  kanbanInvalidRevision:
-    'Use only letters, digits, dots, hyphens and underscores for the material revision.',
+  kanbanVersion: 'Version',
+  kanbanNoVersion: 'Without version',
+  kanbanVersionHint: 'The containers are filled from this stock.',
+  kanbanChooseVersion:
+    'This article is in stock in several versions. Choose which one is refilled.',
   kanbanInvalidContainer:
     'Enter the container size as whole pieces from 1 to 1000000.',
   kanbanChooseBins: 'Choose the source bin and the destination bin.',
@@ -107,8 +110,11 @@ export const kanbanDe: Record<keyof typeof kanbanEn, string> = {
   kanbanBins: 'Von wo nach wo',
   kanbanNext:
     'Prüfe zuerst die Einstellungen. Gespeichert wird erst, wenn du sie im nächsten Schritt bestätigst.',
-  kanbanInvalidRevision:
-    'Verwende für die Materialrevision nur Buchstaben, Ziffern, Punkte, Binde- und Unterstriche.',
+  kanbanVersion: 'Version',
+  kanbanNoVersion: 'Ohne Version',
+  kanbanVersionHint: 'Aus diesem Bestand werden die Behälter gefüllt.',
+  kanbanChooseVersion:
+    'Von diesem Artikel liegen mehrere Versionen im Lager. Wähle, welche nachgefüllt wird.',
   kanbanInvalidContainer:
     'Gib die Behältergröße als ganze Stückzahl von 1 bis 1000000 ein.',
   kanbanChooseBins: 'Wähle den Quelllagerplatz und den Ziellagerplatz.',

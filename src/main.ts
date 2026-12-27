@@ -22,7 +22,6 @@ import {
   stockImportRoute,
 } from './master-data-import-api';
 import { stockCorrectionRoute } from './stock-correction-api';
-import { identityDirectoryGrant } from './identity-directory-api';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideBrnButtonConfig } from '@spartan-ng/helm/button';
 import {
@@ -169,10 +168,7 @@ import { deliveredUnitRead, deliveredUnitsRoute } from './delivered-unit-api';
 import { serviceCasesRoute } from './service-case-api';
 import { workingTimeGrants, workingTimeRoute } from './working-time-api';
 import { functionsManageGrant } from './company-functions';
-import {
-  articleSearchRoute,
-  assignmentSearchRoute,
-} from './workspace-goal-navigation';
+import { articleSearchRoute } from './workspace-goal-navigation';
 import { extendedSearchRoute } from './workspace-search-state';
 import { warehouseReaders, warehouseRoute } from './warehouse-api';
 import { shelfGrants } from './shelf-api';
@@ -249,7 +245,7 @@ const registration: ShellRegistration = {
               id: 'master-data-import',
               label: 'importTitle',
               route: importRoute,
-              permissions: [importGrants.check],
+              anyPermission: [importGrants.check, stockCorrectionGrants.write],
             },
             {
               id: 'master-data-duplicates',
@@ -348,12 +344,6 @@ const registration: ShellRegistration = {
               label: 'stockRuns',
               route: stockRunsRoute,
               anyPermission: [stockRunGrants.read, stockRunGrants.posting],
-            },
-            {
-              id: 'measured-materials',
-              label: 'measured',
-              route: measuredMaterialsRoute,
-              permissions: [measuredReadGrant],
             },
           ],
         },
@@ -506,12 +496,6 @@ const registration: ShellRegistration = {
               route: stockCorrectionRoute,
               permissions: [stockCorrectionGrants.read],
             },
-            {
-              id: 'stock-import',
-              label: 'stockImportTitle',
-              route: stockImportRoute,
-              permissions: [stockCorrectionGrants.write],
-            },
           ],
         },
       ],
@@ -628,7 +612,6 @@ const registration: ShellRegistration = {
               route: companiesRoute,
               // The company's own settings are here, too.
               anyPermission: [
-                identityDirectoryGrant,
                 assemblyGrants.settings,
                 mcpManageGrant,
                 functionsManageGrant,
@@ -680,7 +663,6 @@ const registration: ShellRegistration = {
       anyPermission: [
         ...platformDiagnosticsPermissions,
         workspaceModelsGrant,
-        identityDirectoryGrant,
         usersManageGrant,
         companyProfileRead,
         assemblyGrants.settings,
@@ -1080,14 +1062,6 @@ const routes: Routes = [
         data: { exactName: true, panel: 'product-guide' },
       },
       {
-        path: assignmentSearchRoute.slice('/products/'.length),
-        component: ArticleSearch,
-        data: {
-          assignClassification: true,
-          panel: 'classified-product-guide',
-        },
-      },
-      {
         path: 'new',
         component: ProductRegistration,
         canDeactivate: [confirmLeave],
@@ -1368,7 +1342,7 @@ const routes: Routes = [
     path: stockImportRoute.slice(1),
     loadComponent: () =>
       import('./master-data-import').then((page) => page.MasterDataImportPage),
-    data: { module: 'inventory', source: 'stock', panel: 'import-guide' },
+    data: { module: 'master-data', source: 'stock', panel: 'import-guide' },
   },
   {
     // The assistant links a booked correction by its article.

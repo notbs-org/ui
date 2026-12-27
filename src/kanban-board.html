@@ -621,8 +621,7 @@
                 [attr.aria-label]="
                   row.terms.sku +
                   ' · ' +
-                  row.terms.revision +
-                  ' · ' +
+                  (row.terms.revision ? row.terms.revision + ' · ' : '') +
                   date(row.signaled_at)
                 "
               >

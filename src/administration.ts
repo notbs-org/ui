@@ -195,9 +195,6 @@ export class AdministrationCompaniesPage {
   imports: [
     LucideChevronRight,
     HlmCollapsibleImports,
-    ActionIcon,
-    HlmButton,
-    RouterLink,
     AdminDatabases,
     AdminNats,
     AdminServices,
@@ -220,49 +217,6 @@ export class AdministrationCompaniesPage {
     } @else {
       @for (context of [api.diagnosticsContext()]; track context) {
         <nabs-administration-overview />
-        <div class="flex flex-wrap gap-2">
-          @if (api.canReadLogs() || api.canReadHealth()) {
-            <a
-              hlmBtn
-              variant="outline"
-              routerLink="."
-              fragment="logs"
-              (click)="showSection('logs')"
-            >
-              <nabs-action-icon action="history" />{{ t()('adminLogs') }}
-            </a>
-          }
-          @if (
-            api.canReadHealth() ||
-            api.canReadRuntime() ||
-            api.diagnosticsPermissions().includes('platform.services.read')
-          ) {
-            <a
-              hlmBtn
-              variant="outline"
-              routerLink="."
-              fragment="services"
-              (click)="showSection('services')"
-            >
-              <nabs-action-icon action="open" />{{ t()('adminServices') }}
-            </a>
-          }
-          @if (
-            api.canReadHealth() ||
-            api.diagnosticsPermissions().includes('platform.database.read') ||
-            api.diagnosticsPermissions().includes('platform.nats.read')
-          ) {
-            <a
-              hlmBtn
-              variant="outline"
-              routerLink="."
-              fragment="data"
-              (click)="showSection('data')"
-            >
-              <nabs-action-icon action="open" />{{ t()('adminData') }}
-            </a>
-          }
-        </div>
         <nabs-release-update />
         <nabs-maintenance />
         <!-- Services, logs, database and messaging are for the operator:
@@ -427,13 +381,6 @@ export class AdministrationSystem {
 
   technicalToggled(open: boolean) {
     this.technicalOpen.set(open);
-  }
-
-  showSection(target: string) {
-    // The router skips a second visit to the current fragment.
-    if (this.fragment() !== target) return;
-    this.technicalOpen.set(true);
-    this.focusRequest.set({ target });
   }
 
   openLogs(source: string) {

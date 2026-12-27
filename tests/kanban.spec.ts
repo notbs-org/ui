@@ -68,6 +68,18 @@ async function open(page: Page, reader = false) {
     expect(request.headers()['x-nabs-tenant']).toBe(tenant);
     if (request.headers()['x-nabs-organization'] !== organization)
       return route.fulfill({ status: 403 });
+    // The version comes from what is in stock, the person types none.
+    if (path === `${inventory}/article-stock/revisions`)
+      return route.fulfill({
+        json: {
+          revisions: [
+            {
+              product_revision: 'A',
+              warehouses: [{ in_stock: { value: '4000', unit: 'EA' } }],
+            },
+          ],
+        },
+      });
     const body =
       method === 'GET' ? undefined : (request.postDataJSON() as unknown);
     if (body) writes.push({ method, path, body });

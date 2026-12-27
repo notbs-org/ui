@@ -230,16 +230,6 @@ export function userName(user: AccessUser) {
                 let-user
                 hiddenLabel
               >
-                <a
-                  hlmBtn
-                  size="sm"
-                  variant="outline"
-                  [routerLink]="[usersRoute, user.id]"
-                  [attr.aria-label]="t()('accessManage') + ' ' + name(user)"
-                >
-                  <nabs-action-icon action="edit" />
-                  {{ t()('accessManage') }}
-                </a>
                 @if (absenceAvailable()) {
                   @let away = t()('accessAbsence');
                   <button
@@ -507,24 +497,6 @@ export class AdministrationUsers {
               (draft().get(role.id) ?? role.permissions).length
             }}</ng-template
           >
-          <ng-template
-            [nabsCellOf]="roles()"
-            nabsCell="accessManage"
-            [label]="t()('accessManage')"
-            let-role
-            hiddenLabel
-          >
-            <a
-              hlmBtn
-              size="sm"
-              variant="outline"
-              [routerLink]="[rolesRoute, role.id]"
-              [attr.aria-label]="t()('roleEdit') + ' ' + role.name"
-            >
-              <nabs-action-icon action="edit" />
-              {{ t()('roleEdit') }}
-            </a>
-          </ng-template>
         </nabs-record-list>
       </section>
       <section

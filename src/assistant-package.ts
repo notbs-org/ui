@@ -55,6 +55,8 @@ import type { Message } from './messages';
 import { BomArticles } from './bom-articles';
 import { Preferences } from './preferences';
 import { RecordList, type RecordColumn } from './record-list';
+import { RecordIcon } from './record-icon';
+import { readDocument } from './documents-api';
 import { recordScopeQuery } from './record-links';
 import { SearchCenter } from './search-center';
 import { Feedback, PageHeading, Section, StatusLabel } from './ui';
@@ -1130,6 +1132,7 @@ export class AssistantRequestPage extends ScopedPage {
     HlmButtonImports,
     HlmTableImports,
     PageHeading,
+    RecordIcon,
     RouterLink,
     Section,
   ],
@@ -1218,8 +1221,12 @@ export class AssistantRequestPage extends ScopedPage {
                     <a
                       [routerLink]="['/documents', error.documentId]"
                       [queryParams]="scopeQuery()"
-                      class="font-mono"
-                      >{{ error.documentId.slice(0, 8) }}</a
+                      ><nabs-record-icon
+                        class="me-1.5 align-[-0.15em]"
+                        kind="document"
+                      /><bdi>{{
+                        titles().get(error.documentId) ?? t()('storageDocument')
+                      }}</bdi></a
                     >
                   </td>
                   <td hlmTd>{{ error.version }}</td>
@@ -1259,6 +1266,7 @@ export class AssistantRequestPage extends ScopedPage {
 export class StoragePage extends ScopedPage {
   protected readonly documents = inject(DocumentsContext);
   protected readonly status = signal<StorageStatus | null>(null);
+  protected readonly titles = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly notice = signal<Message | null>(null);
 
   protected async load() {
@@ -1271,5 +1279,21 @@ export class StoragePage extends ScopedPage {
     if (this.lifetime.signal.aborted) return;
     this.status.set(read.kind === 'ok' ? read.value : null);
     this.notice.set(read.kind === 'ok' ? null : 'storageFailedLoad');
+    if (read.kind === 'ok') void this.name(read.value);
+  }
+
+  /** What could not be read is named, so the person knows which file it is. */
+  private async name(status: StorageStatus) {
+    const { headers, signal } = this.call();
+    const ids = new Set(
+      status.indexing.errors.map((error) => error.documentId),
+    );
+    const read = await Promise.all(
+      [...ids].map(async (id) => {
+        const result = await readDocument(id, headers, signal);
+        return result.ok ? [[id, result.value.title] as const] : [];
+      }),
+    );
+    if (!signal.aborted) this.titles.set(new Map(read.flat()));
   }
 }

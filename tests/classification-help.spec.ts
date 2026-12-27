@@ -14,7 +14,6 @@ const destinations = [
   `${catalog}/attributes`,
   `${catalog}/attributes/${revision}`,
   `${catalog}/attributes/new`,
-  '/products/assign-classification',
   `/products/${id}`,
 ];
 

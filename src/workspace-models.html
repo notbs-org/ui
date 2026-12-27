@@ -102,10 +102,6 @@
                             <dd>
                               <bdi>{{ profile.profileId }}</bdi>
                             </dd>
-                            @if (profile.capability; as capability) {
-                              <dt>{{ t()('aiModelsCapability') }}</dt>
-                              <dd>{{ t()(capabilityLabels[capability]) }}</dd>
-                            }
                             @if (profile.provider; as provider) {
                               <dt>{{ t()('aiModelsProviderModel') }}</dt>
                               <dd>

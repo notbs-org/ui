@@ -18,7 +18,6 @@ export async function reviewKanbanSetup(
     .getByRole('link', { name: 'Set up a replenishment point' })
     .click();
   await main.getByLabel('Article number').fill(sku);
-  await main.getByLabel('Material revision').fill('A');
   await main.getByLabel('Container size').fill('1000');
   await main
     .getByLabel('Source warehouse')

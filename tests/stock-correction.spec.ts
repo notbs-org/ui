@@ -403,10 +403,10 @@ test('A stock spreadsheet is checked, names the affected orders and is booked on
     return route.fulfill({ json: applies ? booked : checked });
   });
   await signIn(page, [read, write, 'sales.order.read']);
-  await page.getByRole('link', { name: 'Import stock', exact: true }).click();
+  await page.getByRole('link', { name: 'Import', exact: true }).click();
   const main = page.getByRole('main');
   await expect(
-    main.getByRole('heading', { name: 'Import stock', level: 1 }),
+    main.getByRole('heading', { name: 'Import', level: 1 }),
   ).toBeVisible();
   const template = main.getByRole('link', { name: 'Stock count' });
   expect(
@@ -490,7 +490,7 @@ test('Reading stock without the booking grant checks counts but books nothing', 
   );
   await signIn(page, [read]);
   await expect(
-    page.getByRole('link', { name: 'Import stock', exact: true }),
+    page.getByRole('link', { name: 'Import', exact: true }),
   ).toHaveCount(0);
   await page.getByRole('link', { name: 'Correct stock', exact: true }).click();
   const main = page.getByRole('main');
