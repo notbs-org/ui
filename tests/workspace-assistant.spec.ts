@@ -2593,7 +2593,7 @@ const restock = [
     quantity: { value: '3', unit: 'EA' },
   },
 ];
-for (const { command, details, title, shows, confirm, body, opens } of [
+for (const { command, details, title, shows, confirm, body, named, opens } of [
   {
     command: 'stock_purchase_order',
     details: { supplier, lines: restock },
@@ -2644,6 +2644,82 @@ for (const { command, details, title, shows, confirm, body, opens } of [
     confirm: 'Apply',
     body: {},
     opens: null,
+  },
+  {
+    command: 'goods_receipt',
+    details: {
+      purchase_order: {
+        id: quotationId,
+        purchase_order_number: 'PO-00000007',
+      },
+      supplier,
+      lines: [
+        {
+          sku: 'PLT-1',
+          ordered: { value: '10', unit: 'EA' },
+          received: { value: '0', unit: 'EA' },
+          open: { value: '10', unit: 'EA' },
+          quantity: { value: '8', unit: 'EA' },
+        },
+      ],
+    },
+    title: 'Prepared: goods receipt',
+    shows: ['Ordered: 10', 'Booking now: 8'],
+    confirm: 'Apply',
+    body: {},
+    opens: null,
+  },
+  {
+    command: 'quotation_issue',
+    details: {
+      quotation: { id: quotationId, revision: 1 },
+      customer,
+      lines: [{ sku: 'PLT-1', quantity: { value: '2', unit: 'EA' } }],
+      total: { amount: '75.00', currency: 'EUR' },
+    },
+    title: 'Prepared: issue the quotation',
+    shows: ['Article no.: PLT-1', 'Total: EUR 75.00'],
+    confirm: 'Apply',
+    body: { id: quotationId, quotation_number: 'SQ-00000012' },
+    named: 'SQ-00000012',
+    opens: ['Open the quotation', '/sales/quotations/'],
+  },
+  {
+    command: 'purchase_order_issue',
+    details: {
+      purchase_order: { id: quotationId },
+      supplier,
+      lines: [{ sku: 'PLT-1', quantity: { value: '2', unit: 'EA' } }],
+      total: { amount: '75.00', currency: 'EUR' },
+    },
+    title: 'Prepared: issue the purchase order',
+    shows: ['Synthetic Supply (SUP-SYN)', 'Total: EUR 75.00'],
+    confirm: 'Apply',
+    body: {
+      purchase_order_id: quotationId,
+      purchase_order_number: 'PO-00000007',
+    },
+    named: 'PO-00000007',
+    opens: ['Open purchase order', '/purchase-orders/'],
+  },
+  {
+    command: 'bill_of_materials',
+    details: {
+      article: { sku: 'FIX-DRIVE', name: 'Drive' },
+      lines: [
+        { sku: 'PLT-1', name: 'Plate', quantity: { value: '4', unit: 'EA' } },
+      ],
+    },
+    title: 'Prepared: draft bill of materials',
+    shows: ['Article no.: PLT-1', 'Quantity: 4'],
+    confirm: 'Apply',
+    body: { sku: 'FIX-DRIVE', revision: 'draft' },
+    named: 'FIX-DRIVE',
+    opens: [
+      'Open the bill of materials',
+      '/manufacturing/boms/',
+      'FIX-DRIVE/draft',
+    ],
   },
   {
     command: 'quotation_mail',
@@ -2702,7 +2778,7 @@ for (const { command, details, title, shows, confirm, body, opens } of [
     opens: ['Open purchase order', '/purchase-orders/'],
   },
 ] as const)
-  test(`fixture: a prepared ${command} is shown and carried out only on ${confirm}`, async ({
+  test(`fixture: a prepared ${command} (${shows[0]}) is shown and carried out only on ${confirm}`, async ({
     page,
   }) => {
     const proposal = (status = 'pending') => ({
@@ -2742,12 +2818,15 @@ for (const { command, details, title, shows, confirm, body, opens } of [
       await expect(card.getByRole('alert')).toHaveText(
         'The mail could not be sent: mailbox unavailable',
       );
+    // A record that gets its number only now is named with it.
     else
-      await expect(card.getByRole('status')).toHaveText('Applied and saved.');
+      await expect(card.getByRole('status')).toHaveText(
+        ['Applied and saved.', named].filter(Boolean).join(' '),
+      );
     if (opens)
       await expect(card.getByRole('link', { name: opens[0] })).toHaveAttribute(
         'href',
-        new RegExp(`^${opens[1]}${quotationId}\\?`),
+        new RegExp(`^${opens[1]}${opens[2] ?? quotationId}\\?`),
       );
     expect(calls).toEqual([`POST ${confirmation}`]);
   });

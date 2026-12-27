@@ -598,8 +598,7 @@ function decodeAnswer(value: unknown, grant: Grant): AssistantResult {
     !candidates ||
     (value['proposal'] !== undefined && (!proposal || candidates.length)) ||
     (proposal &&
-      (proposal.command === 'supplier_confirmation' ||
-        proposal.command === 'add_user' ||
+      (proposal.command === 'add_user' ||
         proposal.command === 'set_user_roles') &&
       (source !== 'deterministic' ||
         grounding !== 'verified' ||

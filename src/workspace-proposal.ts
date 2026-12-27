@@ -1,3 +1,4 @@
+import { bomExplorerRoute } from './bom-explorer-api';
 import { deliveredUnitsRoute } from './delivered-unit-api';
 import { ActionIcon } from './action-icon';
 import { refusalText } from './refusal';
@@ -96,6 +97,10 @@ const commandTitles: Readonly<Record<Proposal['command'], Message>> = {
   partner_registration: 'assistantProposalPartner',
   record_tagging: 'assistantProposalTagging',
   company_profile: 'assistantProposalCompany',
+  quotation_issue: 'assistantProposalQuotationIssue',
+  quotation_decision: 'assistantProposalQuotationDecision',
+  purchase_order_issue: 'assistantProposalPurchaseIssue',
+  bill_of_materials: 'assistantProposalBom',
 };
 const details: Readonly<Record<ProposalDetail, Message>> = {
   unit: 'unitProduct',
@@ -186,6 +191,7 @@ const outcomeLinks: Readonly<Record<string, Message>> = {
   [assemblyOrdersRoute]: 'assistantProposalOpenAssembly',
   [deliveredUnitsRoute]: 'assistantProposalOpenUnit',
   '/products': 'assistantProposalOpenArticle',
+  [bomExplorerRoute]: 'assistantProposalOpenBom',
   '/partners': 'assistantProposalOpenPartner',
   '/purchase-orders': 'orderRiskOpenPurchase',
   '/sales/invoices': 'assistantProposalOpenInvoice',
@@ -633,6 +639,8 @@ export class WorkspaceProposal {
     });
     switch (command) {
       case 'sales_quotation':
+      case 'quotation_issue':
+      case 'quotation_decision':
         return sales('quotation');
       case 'sales_order_from_quotation':
       case 'order_remainder_cancellation':
@@ -646,6 +654,7 @@ export class WorkspaceProposal {
       case 'purchase_order_drafts':
       case 'reorder_purchase_orders':
       case 'stock_purchase_order':
+      case 'purchase_order_issue':
         return purchase('purchase-order');
       case 'supplier_confirmation':
         return purchase('confirmation');

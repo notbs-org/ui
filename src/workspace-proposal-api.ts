@@ -1,3 +1,4 @@
+import { bomExplorerRoute } from './bom-explorer-api';
 import { refusalOf, type Refusal } from './refusal';
 import { decodeInvitation, type Invitation } from './access-api';
 import { deliveredUnitsRoute } from './delivered-unit-api';
@@ -45,7 +46,11 @@ export type ProposalCommand =
   | 'article_registration'
   | 'partner_registration'
   | 'record_tagging'
-  | 'company_profile';
+  | 'company_profile'
+  | 'quotation_issue'
+  | 'quotation_decision'
+  | 'purchase_order_issue'
+  | 'bill_of_materials';
 export type ProposalStatus =
   'pending' | 'expired' | 'confirming' | 'confirmed' | 'rejected' | 'cancelled';
 export type ProposalFact =
@@ -227,6 +232,10 @@ const commands: readonly ProposalCommand[] = [
   'partner_registration',
   'record_tagging',
   'company_profile',
+  'quotation_issue',
+  'quotation_decision',
+  'purchase_order_issue',
+  'bill_of_materials',
 ];
 const statuses: readonly ProposalStatus[] = [
   'pending',
@@ -319,7 +328,11 @@ function comparisons(lines: unknown): SupplierComparison[] | null {
   const rows: SupplierComparison[] = [];
   for (const line of lines) {
     if (!record(line)) return null;
-    const item = text(line['supplier_article_number']);
+    // The article's own number, or a text line's name, where the supplier has none.
+    const item =
+      text(line['supplier_article_number']) ??
+      text(line['sku'], 64) ??
+      text(line['name']);
     const ordered = terms(line['ordered']);
     const confirmed = terms(line['confirmed']);
     if (
@@ -349,7 +362,8 @@ function line(value: unknown): ProposalLine | null {
   if (receipt) {
     add('ordered', quantity(value['ordered']));
     add('received', quantity(value['received']));
-    add('booking', quantity(value['open']));
+    // What arrived now; without a count everything still open.
+    add('booking', quantity(value['quantity'] ?? value['open']));
     return facts;
   }
   add('quantity', quantity(value['quantity'] ?? value['ordered']));
@@ -789,6 +803,8 @@ function outcome(command: ProposalCommand, body: unknown): ProposalOutcome {
   const value = record(body) ? body : {};
   switch (command) {
     case 'sales_quotation':
+    case 'quotation_issue':
+    case 'quotation_decision':
       return {
         text: text(value['quotation_number'], 64),
         link: page('/sales/quotations', value['id']),
@@ -802,8 +818,9 @@ function outcome(command: ProposalCommand, body: unknown): ProposalOutcome {
     case 'order_delivery_date':
       return { text: null, link: page('/sales/orders', value['id']) };
     case 'stock_purchase_order':
+    case 'purchase_order_issue':
       return {
-        text: null,
+        text: text(value['purchase_order_number'], 64),
         link: page('/purchase-orders', value['purchase_order_id']),
       };
     case 'quotation_mail':
@@ -836,6 +853,13 @@ function outcome(command: ProposalCommand, body: unknown): ProposalOutcome {
       };
     case 'working_time':
       return { text: null, link: [workingTimeRoute] };
+    case 'bill_of_materials': {
+      const sku = text(value['sku'], 32);
+      return {
+        text: sku,
+        link: sku ? [bomExplorerRoute, sku, 'draft'] : null,
+      };
+    }
     case 'service_case':
       return {
         text: text(value['number'], 64),
