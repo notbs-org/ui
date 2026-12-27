@@ -506,8 +506,18 @@ class AssistantSteps {
                           <nabs-workspace-proposal
                             [proposal]="proposal"
                             [answer]="result.answer"
-                            (decided)="conversation.decide(proposal, $event)"
+                            (decided)="decided(proposal, $event, result.next)"
                           />
+                          @if (result.next && !proposal.decision) {
+                            <p class="note">
+                              {{
+                                t()('assistantNextStep').replace(
+                                  '{step}',
+                                  result.next
+                                )
+                              }}
+                            </p>
+                          }
                         }
                         @if (result.candidates.length) {
                           <p>{{ t()('assistantCandidates') }}</p>
@@ -955,6 +965,18 @@ export class WorkspaceAssistant {
   // A file is a spreadsheet to import (core#682): Master Data checks it
   // first, then the assistant answers with the dry run and a proposal.
   // `label` is shown in place of a question a page's action composed.
+  // The person asked for more than this change: once it is confirmed, the
+  // assistant prepares the next one. Each is confirmed on its own.
+  protected decided(
+    proposal: Proposal,
+    decision: ProposalDecision,
+    next?: string,
+  ) {
+    this.conversation.decide(proposal, decision);
+    if (next && decision.kind === 'confirmed')
+      void this.ask(this.t()('assistantGoOn').replace('{step}', next));
+  }
+
   async ask(text: string, file?: File, label?: string, about?: AssistantAbout) {
     const context = this.context();
     const question = text.trim();

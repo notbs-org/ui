@@ -2593,6 +2593,52 @@ const restock = [
     quantity: { value: '3', unit: 'EA' },
   },
 ];
+test('fixture: the assistant goes on by itself once the person confirmed', async ({
+  page,
+}) => {
+  const asked: Record<string, unknown>[] = [];
+  await intercept(page, (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({
+      json:
+        asked.length === 1
+          ? proposalAnswer({
+              proposal: quotationProposal(),
+              next: 'issue the quotation',
+            })
+          : proposalAnswer({ answer: 'Until when is it valid?' }),
+    });
+  });
+  await routeProposal(page, (route) =>
+    route.fulfill({
+      status: 201,
+      json: {
+        proposal: quotationProposal('confirmed'),
+        replayed: false,
+        result: {
+          service: 'sales',
+          status: 201,
+          body: { id: quotationId, quotation_number: null },
+        },
+      },
+    }),
+  );
+  const { prompt, panel } = await open(page);
+  await ask(prompt, 'Can you quote two drives and issue it?');
+  await expect(panel).toContainText(
+    'After you apply it, I go on: issue the quotation',
+  );
+  expect(asked).toHaveLength(1);
+  await panel.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(panel).toContainText('Until when is it valid?');
+  expect(asked.map(({ text }) => text)).toEqual([
+    'Can you quote two drives and issue it?',
+    'Go on: issue the quotation',
+  ]);
+  expect(asked[1]['session_id']).toBe(asked[0]['session_id']);
+  await expect(panel).not.toContainText('After you apply it');
+});
+
 for (const { command, details, title, shows, confirm, body, named, opens } of [
   {
     command: 'stock_purchase_order',

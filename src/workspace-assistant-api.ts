@@ -102,6 +102,8 @@ export type AssistantResult =
       answer: string | null;
       /** A text for the customer, apart from what is said to the person. */
       customerText?: string;
+      // What the assistant does once the prepared change is confirmed.
+      next?: string;
       evidence: Evidence[];
       sources: AssistantSource[];
       documents: DocumentCitation[];
@@ -610,7 +612,7 @@ function decodeAnswer(value: unknown, grant: Grant): AssistantResult {
         typeof answer === 'string' &&
         answer.trim()) ||
     !Array.isArray(steps) ||
-    steps.length > 32
+    steps.length > 128
   )
     return invalid;
   const results: Evidence[] = [];
@@ -623,6 +625,11 @@ function decodeAnswer(value: unknown, grant: Grant): AssistantResult {
     answer: typeof answer === 'string' ? answer : null,
     ...(typeof value['customer_text'] === 'string'
       ? { customerText: value['customer_text'] }
+      : {}),
+    ...(proposal &&
+    typeof value['next'] === 'string' &&
+    value['next'].length <= 200
+      ? { next: value['next'] }
       : {}),
     evidence: results,
     sources: cited.sources,
