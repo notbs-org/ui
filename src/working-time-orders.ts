@@ -7,7 +7,9 @@ import {
   type Signal,
 } from '@angular/core';
 import { ArticleApi } from './article-api';
+import { readArticleCatalog } from './article-catalog-api';
 import {
+  assemblableArticles,
   assemblyGrants,
   listAssemblyOrders,
   type AssemblyOrder,
@@ -26,8 +28,8 @@ import { workKey, workNumbers, type WorkSubject } from './working-time-api';
 const most = 5;
 type Filter = Parameters<typeof readSalesDirectory>[2];
 
-/** Finds what somebody works on: orders, assembly orders and service cases,
- * by number, customer, article or what the case is about. */
+/** Finds what somebody works on: orders, assembly orders, assemblies built
+ * beforehand and service cases, by number, customer, article or problem. */
 @Injectable({ providedIn: 'root' })
 export class WorkFinder {
   private readonly api = inject(ArticleApi);
@@ -46,11 +48,13 @@ export class WorkFinder {
             this.orders({ field: 'order_number', value: numbers[0].number }),
             this.assemblies({ number: numbers[1].number }),
             this.cases({ number: numbers[2].number }),
+            this.builds(text),
           ].map((read) => read(signal))
         : [
             this.ofCustomers(text, signal),
             this.orders(null, text)(signal),
             this.assemblies({ state: 'open' }, text)(signal),
+            this.builds(text)(signal),
             this.cases({ state: 'open', order: 'due' }, text)(signal),
           ],
     );
@@ -153,6 +157,41 @@ export class WorkFinder {
           label: [order.articleName ?? order.sku, order.salesOrderNumber]
             .filter(Boolean)
             .join(' · '),
+        }))
+        .slice(0, most);
+    };
+  }
+
+  /** Articles the company assembles itself, by name or number. */
+  private builds(text: string) {
+    return async (signal: AbortSignal): Promise<WorkSubject[]> => {
+      if (
+        !this.may(assemblyGrants.read) ||
+        !this.may('master-data.article.read')
+      )
+        return [];
+      const headers = this.api.requestHeaders();
+      const read = await readArticleCatalog(
+        { query: text },
+        null,
+        'relevance',
+        headers,
+        signal,
+      );
+      if ('error' in read || !read.page.items.length) return [];
+      const own = await assemblableArticles(
+        read.page.items.map(({ sku }) => sku),
+        headers,
+        signal,
+      );
+      if (own.kind !== 'ok') return [];
+      return read.page.items
+        .filter(({ sku }) => own.value.has(sku))
+        .map(({ id, sku, name }) => ({
+          kind: 'assembly' as const,
+          id,
+          number: sku,
+          label: name,
         }))
         .slice(0, most);
     };

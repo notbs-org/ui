@@ -356,3 +356,61 @@ test('fixture: the name of a customer finds the order', async ({
     /SO-272/,
   );
 });
+
+test('fixture: an assembly built beforehand is found by its name like an order', async ({
+  page,
+  baseURL,
+}) => {
+  const motor = {
+    id: '00000000-0000-4000-8000-000000094001',
+    tenant: scope.tenant_id,
+    organization: scope.organization_id,
+    sku: 'BG-4002',
+    name: 'Drive unit',
+    revision: 1,
+    management: { lifecycle: 'active', preferred: false },
+  };
+  const bought = {
+    ...motor,
+    id: '00000000-0000-4000-8000-000000094002',
+    sku: 'PRT-9001',
+    name: 'Drive belt',
+  };
+  const work = workingTime([
+    { kind: 'assembly', id: motor.id, number: motor.sku, label: motor.name },
+  ]);
+  await open(
+    page,
+    baseURL,
+    [record, 'master-data.article.read', 'manufacturing.assembly-order.read'],
+    work,
+  );
+  await page.route('**/v1/articles:catalog', (route) =>
+    route.fulfill({
+      json: { items: [motor, bought], next_after: null, truncated: false },
+    }),
+  );
+  await page.route('**/v1/manufacturing/assemblable-articles?*', (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { sku: motor.sku, assemblable: true, revisions: ['v1.0'] },
+          { sku: bought.sku, assemblable: false, revisions: [] },
+        ],
+      },
+    }),
+  );
+  const header = page.getByRole('banner');
+  await header
+    .getByRole('button', { name: 'What are you working on?' })
+    .click();
+  const box = page.getByRole('dialog', { name: 'Working time' });
+  await box.getByLabel('What are you working on?').fill('drive');
+  await expect(box).toContainText('Drive unit');
+  // What the company buys is no work of its own.
+  await expect(box).not.toContainText('Drive belt');
+  await page.keyboard.press('Enter');
+  await expect(
+    header.getByRole('button', { name: /^Working on/ }),
+  ).toContainText('BG-4002');
+});

@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
 import {
+  LucideBoxes,
   LucideHammer,
   LucidePencil,
   LucideShoppingCart,
@@ -11,14 +12,21 @@ import type { WorkSubject } from './working-time-api';
 export const workColor: Record<WorkSubject['kind'], string> = {
   sales_order: 'var(--info)',
   assembly_order: 'var(--warning)',
+  assembly: 'var(--warning)',
   service_case: 'var(--success)',
   other: 'var(--muted)',
 };
 
-/** The symbol of an order, an assembly order, a service case or other work. */
+/** The symbol of an order, an assembly order, an assembly, a service case or other work. */
 @Component({
   selector: 'nabs-work-badge',
-  imports: [LucideHammer, LucidePencil, LucideShoppingCart, LucideWrench],
+  imports: [
+    LucideBoxes,
+    LucideHammer,
+    LucidePencil,
+    LucideShoppingCart,
+    LucideWrench,
+  ],
   host: {
     class: 'grid size-8 flex-none place-items-center rounded-lg',
     'aria-hidden': 'true',
@@ -33,6 +41,9 @@ export const workColor: Record<WorkSubject['kind'], string> = {
       }
       @case ('assembly_order') {
         <svg lucideHammer size="18"></svg>
+      }
+      @case ('assembly') {
+        <svg lucideBoxes size="18"></svg>
       }
       @case ('service_case') {
         <svg lucideWrench size="18"></svg>

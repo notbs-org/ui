@@ -75,10 +75,12 @@ export class WorkFacts {
   }
 
   private async read(
-    { kind, id }: WorkSubject,
+    { kind, id, number, label }: WorkSubject,
     signal: AbortSignal,
   ): Promise<Facts | null> {
     if (!id) return null;
+    if (kind === 'assembly' && number)
+      return { articles: [{ sku: number, name: label, text: null }], tags: [] };
     const headers = this.api.requestHeaders();
     const may = (permission: string) =>
       this.api.grant()?.permissions.includes(permission);

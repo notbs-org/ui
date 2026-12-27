@@ -12,7 +12,12 @@ export const workingTimeGrants = {
 } as const;
 const path = '/v1/workspace/working-time';
 
-export type WorkRecordKind = 'sales_order' | 'assembly_order' | 'service_case';
+export type WorkRecordKind =
+  | 'sales_order'
+  | 'assembly_order'
+  | 'service_case'
+  /** An article with a bill of materials, built beforehand. */
+  | 'assembly';
 export interface WorkSubject {
   /** `other`: one's own words, recorded before that ended. */
   kind: WorkRecordKind | 'other';
@@ -71,7 +76,13 @@ const text = (value: unknown) =>
 const count = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0;
 const revision = ({ revision }: Fields) => (count(revision) ? revision : 0);
-const kinds = ['sales_order', 'assembly_order', 'service_case', 'other'];
+const kinds = [
+  'sales_order',
+  'assembly_order',
+  'service_case',
+  'assembly',
+  'other',
+];
 
 function decodeSubject(value: unknown): WorkSubject | null {
   if (!object(value) || !kinds.includes(value['kind'] as string)) return null;
@@ -280,6 +291,7 @@ export function workLink({ kind, id }: WorkSubject): string[] | null {
       sales_order: salesOrdersRoute,
       assembly_order: assemblyOrdersRoute,
       service_case: serviceCasesRoute,
+      assembly: '/articles',
     }[kind],
     id,
   ];

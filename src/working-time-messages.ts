@@ -8,7 +8,7 @@ export const workingTimeEn = {
     'You make or assemble yourselves, with bills of materials and assembly orders.',
   functionWorkingTime: 'Record working time',
   functionWorkingTimeHint:
-    '"I am working on this" on orders, assembly orders and service cases, so you know what an order cost. Not a time clock.',
+    '"I am working on this" on orders, assemblies and service cases, so you know what an order cost. Not a time clock.',
   functionBankStatement: 'Take payments from the bank statement',
   functionBankStatementHint:
     'Read the file of your bank and record the payments received on the invoices. No accounting.',
@@ -25,7 +25,7 @@ export const workingTimeEn = {
   workingTimeWhatHint: 'Number, customer or article',
   workingTimeChoose: 'Which one do you mean?',
   workingTimeNothing:
-    'Nothing found. Time belongs to an order, an assembly order or a service case.',
+    'Nothing found. Time belongs to an order, an assembly order, an assembly or a service case.',
   workingTimeStart: 'Start',
   workingTimeRunning: 'Running since {time}',
   workingTimeRecent: 'Go on with',
@@ -105,7 +105,7 @@ export const workingTimeDe: Record<keyof typeof workingTimeEn, string> = {
     'Ihr fertigt oder montiert selbst, mit Stücklisten und Montageaufträgen.',
   functionWorkingTime: 'Arbeitszeit erfassen',
   functionWorkingTimeHint:
-    '„Ich arbeite daran“ an Aufträgen, Montageaufträgen und Servicefällen, damit ihr wisst, was ein Auftrag gekostet hat. Keine Stechuhr.',
+    '„Ich arbeite daran“ an Aufträgen, Baugruppen und Servicefällen, damit ihr wisst, was ein Auftrag gekostet hat. Keine Stechuhr.',
   functionBankStatement: 'Zahlungen aus dem Kontoauszug übernehmen',
   functionBankStatementHint:
     'Die Datei eurer Bank einlesen und Zahlungseingänge bei den Rechnungen eintragen. Keine Buchhaltung.',
@@ -122,7 +122,7 @@ export const workingTimeDe: Record<keyof typeof workingTimeEn, string> = {
   workingTimeWhatHint: 'Nummer, Kunde oder Artikel',
   workingTimeChoose: 'Was davon meinst du?',
   workingTimeNothing:
-    'Nichts gefunden. Zeit gehört zu einem Auftrag, Montageauftrag oder Servicefall.',
+    'Nichts gefunden. Zeit gehört zu einem Auftrag, Montageauftrag, Servicefall oder einer Baugruppe.',
   workingTimeStart: 'Los',
   workingTimeRunning: 'Läuft seit {time}',
   workingTimeRecent: 'Weiter mit',
