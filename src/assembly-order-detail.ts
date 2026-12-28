@@ -47,6 +47,7 @@ import { evidenceLink, OrderRisk } from './order-risk';
 import type { RecordStage } from './record-file-api';
 import { salesOrderChangeGrant } from './sales-order-command-api';
 import type { Message } from './messages';
+import { assembledPieces } from './order-assembly';
 import type { OwnerRead } from './owner-client';
 import { bomExplorerRoute } from './bom-explorer-api';
 import { partnerRead, partnersRoute } from './partner-api';
@@ -70,7 +71,7 @@ import {
   Section,
   StatusLabel,
 } from './ui';
-import { status, Values } from './values';
+import { inARow, status, Values } from './values';
 
 const refreshEvery = 5_000;
 
@@ -331,7 +332,14 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
             <dt>{{ t()('assemblyDone') }}</dt>
             <dd>{{ progress(saved) }}</dd>
           </dl>
-          @if (canShip()) {
+          @if (quantityNote(); as text) {
+            <p class="mt-3 mb-0 flex flex-wrap items-center gap-2">
+              <nabs-status-label tone="warning" icon="attention">{{
+                t()('assemblyOrderChanged')
+              }}</nabs-status-label>
+              <span>{{ text }}</span>
+            </p>
+          } @else if (canShip()) {
             <p class="mt-3 mb-0">{{ t()('assemblyNothingOpen') }}</p>
           }
           @if (lateText(); as text) {
@@ -475,9 +483,9 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
         @if (saved.completions.length) {
           <nabs-section [title]="t()('assemblyCompletions')">
             <ul class="m-0 grid list-none gap-2 p-0">
-              @for (done of saved.completions; track done.commandId) {
+              @for (done of completions(); track done.id) {
                 <li>
-                  {{ format().instant(done.completedAt) }}:
+                  {{ done.when }}:
                   {{ format().quantity(done.quantity.toString(), 'EA') }}
                   @if (done.serialNumbers.length) {
                     ·
@@ -843,6 +851,43 @@ export class AssemblyOrderDetail {
       ) ?? null
     );
   });
+  /** The order's quantity was changed after this assembly order was made. */
+  protected readonly quantityNote = computed(() => {
+    const order = this.order();
+    const line = this.salesOrder()?.lines.find(
+      ({ id }) => id?.toLowerCase() === order?.lineId,
+    );
+    if (!order || !line || order.state === 'cancelled') return '';
+    const own = this.siblings().filter(({ lineId }) => lineId === order.lineId);
+    // This order counts as it was read last; without the others nothing is said.
+    if (!own.some(({ id }) => id === order.id)) return '';
+    const ordered = Number(line.pieces);
+    const planned = assembledPieces(own);
+    if (planned > ordered)
+      return this.t()('assemblySurplus')
+        .replace('{ordered}', String(ordered))
+        .replace('{count}', String(planned - ordered));
+    return planned < ordered && order.state === 'completed'
+      ? this.t()('assemblyOrderNeedsMore')
+          .replace('{ordered}', String(ordered))
+          .replace('{planned}', String(planned))
+      : '';
+  });
+  /** Pieces reported one after the other are one line: "11:10 – 11:16". */
+  protected readonly completions = computed(() =>
+    inARow(this.order()?.completions ?? [], (done) => done.completedAt).flatMap(
+      (run) => {
+        const [first, last] = [run[0], run.at(-1)];
+        if (!first || !last) return [];
+        return {
+          id: first.commandId,
+          when: this.format().period(first.completedAt, last.completedAt),
+          quantity: run.reduce((sum, done) => sum + done.quantity, 0),
+          serialNumbers: run.flatMap((done) => done.serialNumbers),
+        };
+      },
+    ),
+  );
   protected aheadOf(row: ComponentRow) {
     return this.siblings().filter(
       ({ lineId, state }) => lineId === row.lineId && state !== 'cancelled',

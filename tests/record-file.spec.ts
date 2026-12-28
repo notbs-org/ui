@@ -673,3 +673,57 @@ test('fixture: the file of a cancelled order says so instead of a failed status'
   ).toHaveCount(0);
   expect(unexpected).toEqual([]);
 });
+
+test('fixture: pieces a machine reports one by one are one entry that names a program', async ({
+  page,
+  baseURL,
+}) => {
+  const piece = (
+    minute: number,
+    lines = '1 x MCH-1',
+    name = 'service-account-api-1',
+  ) => ({
+    id: `assembly-order:${purchase.id}:completed:${minute}`,
+    at: `2026-12-16T10:${String(minute).padStart(2, '0')}:00Z`,
+    record: { kind: 'assembly-order', id: purchase.id, number: 'AO-00000001' },
+    source: 'user',
+    actor: {
+      id:
+        name === 'Sam Example'
+          ? '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d'
+          : '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0e',
+      name,
+    },
+    title: {
+      key: 'assembly-order.completed',
+      params: { number: 'AO-00000001', lines },
+      text: 'Assembled',
+    },
+    refs: [],
+    attachments: [],
+    severity: 'info',
+  });
+  await serve(page, baseURL);
+  await page.route(`**/v1/sales/orders/${orderId}/file`, (route) =>
+    route.fulfill({
+      json: {
+        ...file,
+        entries: [
+          piece(20, '1 x MCH-1', 'Sam Example'),
+          piece(12),
+          piece(11, '2 x MCH-1'),
+          piece(10),
+          piece(9, '1 x MCH-2'),
+        ],
+      },
+    }),
+  );
+  await visit(page, `/sales/orders/${orderId}/file`);
+  const timeline = page.getByRole('main').getByRole('tabpanel');
+  await expect(timeline.getByText('Assembled for AO-00000001')).toHaveCount(3);
+  await expect(timeline).toContainText('4 x MCH-1');
+  await expect(timeline).toContainText('1 x MCH-2');
+  await expect(timeline).toContainText('Sam Example');
+  await expect(timeline).toContainText('Source: Connected program');
+  await expect(timeline).not.toContainText('service-account');
+});

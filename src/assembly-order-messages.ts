@@ -106,6 +106,11 @@ export const assemblyEn = {
   assemblyNoneLeft:
     'Fewer pieces of this line are left to assemble. The order was read again.',
   assemblyToBuild: '{count} to assemble',
+  assemblyOrderChanged: 'Order quantity changed',
+  assemblySurplus:
+    'The order needs only {ordered}. Built or planned beyond that: {count}.',
+  assemblyOrderNeedsMore:
+    'The order needs {ordered}. Built or planned so far: {planned}. The order shows whether pieces are still missing.',
   assemblyOrdersUnavailable:
     'The assembly orders of this order could not be read. Try again.',
   assistantProposalAssembly: 'Prepared: assembly order',
@@ -223,6 +228,11 @@ export const assemblyDe: Record<keyof typeof assemblyEn, string> = {
   assemblyNoneLeft:
     'Für diese Position sind weniger Stück offen. Der Auftrag wurde neu gelesen.',
   assemblyToBuild: '{count} zu montieren',
+  assemblyOrderChanged: 'Auftragsmenge geändert',
+  assemblySurplus:
+    'Der Auftrag braucht nur {ordered}. Darüber hinaus gebaut oder geplant: {count}.',
+  assemblyOrderNeedsMore:
+    'Der Auftrag braucht {ordered}. Bisher gebaut oder geplant: {planned}. Ob noch Stücke fehlen, steht im Auftrag.',
   assemblyOrdersUnavailable:
     'Die Montageaufträge dieses Auftrags konnten nicht gelesen werden. Versuche es erneut.',
   assistantProposalAssembly: 'Vorbereitet: Montageauftrag',

@@ -66,7 +66,7 @@ import {
   recordScopeStatus,
 } from './record-links';
 import { recordState, recordTitle, recordVariant } from './record-texts';
-import { timelineItems } from './record-timeline';
+import { joinCompletions, timelineItems } from './record-timeline';
 import { readSalesOrderDetail, salesOrdersRoute } from './sales-api';
 import {
   receiptOrder,
@@ -511,7 +511,7 @@ export class SalesOrderFile {
     const file = this.timeline();
     return typeof file === 'object'
       ? timelineItems(
-          file,
+          { ...file, entries: joinCompletions(file.entries, this.locale()) },
           this.locale(),
           salesRecordRoute(this.scopeQuery(), file),
         )

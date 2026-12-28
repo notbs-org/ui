@@ -21,6 +21,7 @@ import {
   LucideMail,
   LucideOctagonExclamationPoint,
   LucidePaperclip,
+  LucidePlug,
   LucideReceipt,
   LucideSparkles,
   LucideTriangleExclamationPoint,
@@ -38,12 +39,13 @@ import {
   type RecordRef,
   type Timeline,
   type TimelineAttachment,
+  type TimelineEntry,
   type TimelineSource,
 } from './record-file-api';
 import { RecordIcon } from './record-icon';
 import { recordTitle, recordVariant } from './record-texts';
 import { StatusLabel } from './ui';
-import type { Tone } from './values';
+import { formatInstantDay, inARow, type Tone } from './values';
 
 /** Where a linked record opens in the UI; null when it has no page here. */
 export type RecordRoute = (
@@ -61,7 +63,7 @@ export interface TimelineRefView {
 export interface TimelineItem {
   readonly id: string;
   readonly at: string;
-  readonly source: TimelineSource;
+  readonly source: TimelineSource | 'program';
   readonly severity: EntrySeverity;
   readonly title: string;
   /** Short facts under the title, joined with a dot. */
@@ -81,8 +83,9 @@ export interface TimelineItem {
   readonly dateOnly?: boolean;
 }
 
-export const sourceNames: Record<TimelineSource, Message> = {
+export const sourceNames: Record<TimelineItem['source'], Message> = {
   user: 'recordSourceUser',
+  program: 'recordSourceProgram',
   assistant: 'recordSourceAssistant',
   mail: 'recordSourceMail',
   document: 'recordSourceDocument',
@@ -95,8 +98,9 @@ export const sourceNames: Record<TimelineSource, Message> = {
   unrecorded: 'recordSourceUnrecorded',
 };
 
-const sourceIcons: Record<TimelineSource, Type<unknown>> = {
+const sourceIcons: Record<TimelineItem['source'], Type<unknown>> = {
   user: LucideUser,
+  program: LucidePlug,
   assistant: LucideSparkles,
   mail: LucideMail,
   document: LucideFileText,
@@ -108,6 +112,47 @@ const sourceIcons: Record<TimelineSource, Type<unknown>> = {
   system: LucideCog,
   unrecorded: LucideCircleDashed,
 };
+
+/** An API access signs in as this account, never a person. */
+const programAccount = 'service-account-';
+const piecesOf = /^(\d+)( x .+)$/;
+
+/**
+ * Pieces that a machine reports one by one are one entry with their sum,
+ * at the time of the latest. Everything else stays as the owner wrote it.
+ */
+export function joinCompletions(
+  entries: readonly TimelineEntry[],
+  locale: string,
+): TimelineEntry[] {
+  const pieces = (entry: TimelineEntry) =>
+    entry.title.key === 'assembly-order.completed'
+      ? piecesOf.exec(entry.title.params['lines'] ?? '')
+      : null;
+  const together = (a: TimelineEntry, b: TimelineEntry) =>
+    !!pieces(a) &&
+    pieces(a)?.[2] === pieces(b)?.[2] &&
+    a.record.id === b.record.id &&
+    a.actor?.id === b.actor?.id &&
+    formatInstantDay(locale, a.at) === formatInstantDay(locale, b.at);
+  return inARow(entries, ({ at }) => at, together).map((run) => {
+    const latest = run.reduce((a, b) =>
+      Date.parse(b.at) > Date.parse(a.at) ? b : a,
+    );
+    if (run.length === 1) return latest;
+    const sum = run.reduce((all, e) => all + Number(pieces(e)?.[1]), 0);
+    return {
+      ...latest,
+      title: {
+        ...latest.title,
+        params: {
+          ...latest.title.params,
+          lines: `${sum}${pieces(latest)?.[2]}`,
+        },
+      },
+    };
+  });
+}
 
 /**
  * The view of an owner timeline: the title and detail line in the reader's
@@ -130,6 +175,7 @@ export function timelineItems(
       : null;
   return timeline.entries.map((entry) => {
     const detail = recordVariant(locale, entry.title, 'detail');
+    const program = !!entry.actor?.name?.startsWith(programAccount);
     const refs = [entry.record, ...entry.refs]
       .filter((record) => record.id !== self)
       .map(view)
@@ -140,10 +186,10 @@ export function timelineItems(
     return {
       id: entry.id,
       at: entry.at,
-      source: entry.source,
+      source: program ? 'program' : entry.source,
       severity: entry.severity,
       title: recordTitle(locale, entry.title),
-      context: [detail, entry.actor?.name].filter(
+      context: [detail, program ? null : entry.actor?.name].filter(
         (part): part is string => !!part,
       ),
       refs,
@@ -435,7 +481,7 @@ export class RecordTimeline {
         ? LucideTriangleExclamationPoint
         : sourceIcons[item.source];
   }
-  protected sourceLabel(source: TimelineSource) {
+  protected sourceLabel(source: TimelineItem['source']) {
     const t = this.t();
     return t('recordSourceLabel').replace('{source}', t(sourceNames[source]));
   }
@@ -501,7 +547,10 @@ export class TimelinePeek {
             ? timelineItems(
                 {
                   ...result.value,
-                  entries: result.value.entries.slice(0, count),
+                  entries: joinCompletions(result.value.entries, locale).slice(
+                    0,
+                    count,
+                  ),
                 },
                 locale,
                 () => null,

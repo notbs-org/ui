@@ -43,6 +43,9 @@ export type AssemblyLine = {
   assemblies: AssemblyOrder[];
   /** Pieces not yet in an assembly order or in stock. */
   toBuild: number;
+  /** Pieces the line orders, and those in assembly orders beyond them. */
+  ordered: number;
+  surplus: number;
   /** The person may create an assembly order for this line. */
   canCreate: boolean;
 };
@@ -120,11 +123,21 @@ export async function readOrderAssembly(
       name: line.name,
       assemblies: own,
       toBuild,
+      ordered: Number(line.pieces),
+      surplus: Math.max(0, assembledPieces(own) - Number(line.pieces)),
       canCreate: mayCreate && assemblable.has(line.sku) && !!stock,
     });
   }
   return result.length ? { kind: 'ok', lines: result } : null;
 }
+
+/** Pieces built or planned; a cancelled assembly order builds nothing more. */
+export const assembledPieces = (orders: readonly AssemblyOrder[]) =>
+  orders.reduce(
+    (sum, order) =>
+      sum + (order.state === 'cancelled' ? order.completed : order.quantity),
+    0,
+  );
 
 /** "1 of 2 finished" for an order line, or that it was cancelled. */
 export function assemblySummary(
@@ -210,6 +223,18 @@ export function assemblySummary(
                       >{{ t()(state(order)) }}</nabs-status-label
                     >
                     <span>{{ progress(order) }}</span>
+                  </span>
+                }
+                @if (line.surplus > 0) {
+                  <span class="flex flex-wrap items-center gap-2">
+                    <nabs-status-label tone="warning" icon="attention">{{
+                      t()('assemblyOrderChanged')
+                    }}</nabs-status-label>
+                    <span>{{
+                      t()('assemblySurplus')
+                        .replace('{ordered}', line.ordered.toString())
+                        .replace('{count}', line.surplus.toString())
+                    }}</span>
                   </span>
                 }
                 @if (line.toBuild > 0) {

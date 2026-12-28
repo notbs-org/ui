@@ -211,6 +211,36 @@ export function formatInstant(locale: string, instant: string) {
   }).format(new Date(instant));
 }
 
+/** From one recorded instant to a later one: "28.12.2026, 11:10 – 11:16". */
+export function formatPeriod(locale: string, from: string, to: string) {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).formatRange(new Date(from), new Date(to));
+}
+
+const pause = 15 * 60_000;
+/** Neighbours with no longer pause than a quarter of an hour, as a machine
+ * reports its pieces. `same` keeps apart what does not belong together. */
+export function inARow<T>(
+  items: readonly T[],
+  at: (item: T) => string,
+  same: (a: T, b: T) => boolean = () => true,
+): T[][] {
+  const runs: T[][] = [];
+  for (const item of items) {
+    const last = runs.at(-1)?.at(-1);
+    if (
+      last &&
+      Math.abs(Date.parse(at(item)) - Date.parse(at(last))) <= pause &&
+      same(last, item)
+    )
+      runs.at(-1)?.push(item);
+    else runs.push([item]);
+  }
+  return runs;
+}
+
 /** The day of a recorded instant in the reader's zone. */
 export function formatInstantDay(locale: string, instant: string) {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
@@ -462,6 +492,7 @@ export class Values {
       percent: (value: string) => formatPercent(locale, value),
       date: (date: string) => formatDate(locale, date),
       instant: (instant: string) => formatInstant(locale, instant),
+      period: (from: string, to: string) => formatPeriod(locale, from, to),
       instantDay: (instant: string) => formatInstantDay(locale, instant),
       status: (kind: StatusKind, state: string) =>
         this.t()(status(kind, state).label),

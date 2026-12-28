@@ -649,9 +649,22 @@ test('fixture: the notice about missing parts goes once their purchase order is 
 });
 
 // The Virtual Factory finding: a machine reports pieces while the page is open.
-async function openAssembly(page: Page, baseURL: string | undefined) {
+async function openAssembly(
+  page: Page,
+  baseURL: string | undefined,
+  ordered?: () => string,
+) {
   const { scenario } = await serve(page, baseURL);
   await createAssembly(page);
+  // The order's quantity was changed since.
+  if (ordered)
+    await page.route('**/v1/sales/order-directory**', (route) => {
+      const { order } = scenario.entry as unknown as {
+        order: { lines: { quantity: { value: string } }[] };
+      };
+      for (const { quantity } of order.lines) quantity.value = ordered();
+      return route.fallback();
+    });
   const created = scenario.handle(
     'GET',
     '/v1/manufacturing/assembly-orders',
@@ -766,4 +779,36 @@ test('fixture: an open entry stays as it is while a machine reports, and is repe
 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(line.main).toContainText('1 of 2 finished');
+});
+
+// The Virtual Factory finding: the order changes while it is being built.
+test('fixture: an assembly order says when its order needs more or fewer pieces', async ({
+  page,
+  baseURL,
+}) => {
+  let pieces = '1';
+  const line = await openAssembly(page, baseURL, () => pieces);
+  await expect(line.main).toContainText(
+    'The order needs only 1. Built or planned beyond that: 1.',
+  );
+  await visit(page, orderPage);
+  await expect(page.getByRole('region', { name: 'Assembly' })).toContainText(
+    'The order needs only 1.',
+  );
+
+  pieces = '3';
+  line.scenario.receive('SPR-2005', 1);
+  line.machine();
+  line.machine();
+  await page.getByRole('link', { name: 'AO-00000001' }).first().click();
+  await expect(line.main).toContainText(
+    'The order needs 3. Built or planned so far: 2.',
+  );
+  await expect(line.main).not.toContainText('ready to ship');
+  await expect(line.main).toContainText('Order quantity changed');
+  // Two pieces right after each other are one line with both numbers.
+  const finished = line.main.getByRole('listitem').filter({
+    hasText: 'NM-FILLER-000001',
+  });
+  await expect(finished.first()).toContainText('NM-FILLER-000002');
 });
