@@ -112,7 +112,7 @@ import { OrderViews } from './order-views';
 import { salesOrderFileSegment } from './sales-order-flow';
 
 /** How often an open order is read again, in milliseconds. */
-const refreshEvery = 15_000;
+const refreshEvery = 5_000;
 type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
 
 @Component({

@@ -4,7 +4,9 @@ import {
   effect,
   inject,
   signal,
+  type TemplateRef,
   type Type,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -14,6 +16,7 @@ import {
   LucideOctagonExclamationPoint,
   LucideReceiptText,
   LucideShoppingCart,
+  LucideStickyNote,
   LucideTrendingUp,
   LucideTriangleExclamationPoint,
   LucideTruck,
@@ -36,6 +39,10 @@ import {
   type PartnerRecord,
 } from './partner-api';
 import { PartnerTabs, partnerFileTitle } from './partner-tabs';
+import { ConfirmDialog } from './confirm-dialog';
+import { PartnerContacts } from './partner-contacts';
+import { PartnerNoteForm, PartnerNotes } from './partner-notes';
+import { finishNote, readNotes, type PartnerNote } from './partner-notes-api';
 import { PartnerMerged } from './partner-merged';
 import {
   readPartnerFile,
@@ -45,7 +52,7 @@ import {
 } from './partner-file-api';
 import { Preferences } from './preferences';
 import type { RecordRef, TimelineEntry } from './record-file-api';
-import { RecordFile } from './record-file';
+import { RecordFile, type FileTab } from './record-file';
 import { RecordIcon } from './record-icon';
 import {
   recordLinkScope,
@@ -67,6 +74,7 @@ const sectionNames: Record<FileSection, Message> = {
   goods_receipts: 'partnerFileSectionGoodsReceipts',
   supplier_invoices: 'partnerFileSectionSupplierInvoices',
   service_cases: 'serviceCases',
+  notes: 'notes',
   mail: 'partnerFileSectionMail',
 };
 
@@ -134,7 +142,11 @@ type Read = 'busy' | 'denied' | 'missing' | 'failed' | File;
     LucideOctagonExclamationPoint,
     LucideTriangleExclamationPoint,
     PageHeading,
+    ConfirmDialog,
+    PartnerContacts,
     PartnerMerged,
+    PartnerNoteForm,
+    PartnerNotes,
     PartnerTabs,
     RecordFile,
     RecordIcon,
@@ -174,7 +186,14 @@ type Read = 'busy' | 'denied' | 'missing' | 'failed' | File;
         [subtitle]="subtitle()"
         [crumbs]="crumbs()"
         [items]="items()"
+        [tabs]="tabs()"
       >
+        @if (!partner()?.mergedInto) {
+          <button actions hlmBtn type="button" (click)="noteForm.open()">
+            <nabs-action-icon action="create" />
+            {{ t()('noteAdd') }}
+          </button>
+        }
         <nabs-partner-tabs
           notice
           [partner]="file.partner.id"
@@ -249,6 +268,22 @@ type Read = 'busy' | 'denied' | 'missing' | 'failed' | File;
                         {{ item.next }}
                       </p>
                     }
+                    @if (item.kind === 'partner-note') {
+                      <button
+                        hlmBtn
+                        size="sm"
+                        variant="outline"
+                        type="button"
+                        class="mt-1 justify-self-start"
+                        [attr.aria-label]="
+                          t()('noteDoneThis').replace('{text}', item.text)
+                        "
+                        (click)="finish(item.id)"
+                      >
+                        <nabs-action-icon action="choose" />
+                        {{ t()('noteDone') }}
+                      </button>
+                    }
                     @if (item.label) {
                       <p class="m-0 inline-flex items-center gap-1 text-sm">
                         <nabs-record-icon [kind]="item.kind" />
@@ -277,6 +312,13 @@ type Read = 'busy' | 'denied' | 'missing' | 'failed' | File;
             </p>
           }
         </section>
+        @if (partner(); as row) {
+          <nabs-partner-contacts
+            facts
+            [partner]="row"
+            (saved)="partner.set($event)"
+          />
+        }
         <div timelineEnd class="mt-3">
           @if (file.nextBefore) {
             <button
@@ -298,6 +340,21 @@ type Read = 'busy' | 'denied' | 'missing' | 'failed' | File;
           }
         </div>
       </nabs-record-file>
+      <ng-template #notesTab>
+        <nabs-partner-notes
+          [notes]="notes()"
+          (edit)="noteForm.open($event)"
+          (remove)="askRemove($event)"
+          (changed)="refresh()"
+        />
+      </ng-template>
+      <nabs-partner-note-form
+        #noteForm
+        [partner]="file.partner.id"
+        [name]="file.partner.name"
+        (saved)="refresh()"
+      />
+      <nabs-confirm-dialog (confirmed)="notesList()?.delete($event)" />
     }
   `,
 })
@@ -353,6 +410,27 @@ export class PartnerFile {
   /** Says what the partner was merged into or which duplicates it took over. */
   protected readonly partner = signal<PartnerRecord | null>(null);
   protected readonly partners = partnersRoute;
+  /** Null when they cannot be read. */
+  protected readonly notes = signal<readonly PartnerNote[] | null>(null);
+  private readonly notesTab = viewChild<TemplateRef<unknown>>('notesTab');
+  protected readonly notesList = viewChild(PartnerNotes);
+  private readonly confirm =
+    viewChild<ConfirmDialog<PartnerNote>>(ConfirmDialog);
+  protected readonly tabs = computed((): FileTab[] => {
+    const template = this.notesTab();
+    const notes = this.notes();
+    return template
+      ? [
+          {
+            id: 'notes',
+            label: this.t()('notes'),
+            icon: LucideStickyNote,
+            template,
+            ...(notes ? { count: notes.length } : {}),
+          },
+        ]
+      : [];
+  });
   private controller = new AbortController();
 
   constructor() {
@@ -366,6 +444,8 @@ export class PartnerFile {
       this.read.set('busy');
       this.more.set('idle');
       this.partner.set(null);
+      this.notes.set(null);
+      void this.readNotes(access.id, controller);
       const { headers, signal } = this.call(controller);
       void readPartner(headers, signal, access.id).then((result) => {
         if (!signal.aborted && result.kind === 'ready')
@@ -384,6 +464,43 @@ export class PartnerFile {
           );
         },
       );
+    });
+  }
+
+  private async readNotes(id: string, controller: AbortController) {
+    const result = await readNotes(id, this.call(controller));
+    if (!controller.signal.aborted)
+      this.notes.set(result.kind === 'ok' ? result.value : null);
+  }
+
+  /** Reads notes, chronicle and what is to do again, without a flicker. */
+  protected refresh() {
+    const id = this.partnerId();
+    const controller = this.controller;
+    if (!id) return;
+    void this.readNotes(id, controller);
+    void readPartnerFile(id, null, this.call(controller)).then((result) => {
+      if (!controller.signal.aborted && result.kind === 'ok') {
+        this.read.set(result.value);
+        this.more.set('idle');
+      }
+    });
+  }
+
+  protected async finish(id: string) {
+    const done = await finishNote(id, this.call(this.controller));
+    if (done.kind === 'ok') this.refresh();
+  }
+
+  protected askRemove(note: PartnerNote) {
+    const t = this.t();
+    this.confirm()?.ask({
+      value: note,
+      title: t('noteRemoveTitle'),
+      text: note.text,
+      action: t('noteDelete'),
+      icon: 'delete',
+      destructive: true,
     });
   }
 
@@ -575,6 +692,7 @@ export class PartnerFile {
       return {
         severity: item.severity,
         kind: item.record.kind,
+        id: item.record.id,
         // "…, fällig 01.01.2027" follows the title without its full stop.
         text: due
           ? `${recordTitle(locale, item.title).replace(/\.$/, '')}, ${due}`

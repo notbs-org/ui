@@ -11,6 +11,7 @@ import {
   LucidePackage,
   LucideReceiptText,
   LucideShoppingCart,
+  LucideStickyNote,
   LucideTruck,
   LucideWrench,
 } from '@lucide/angular';
@@ -39,6 +40,7 @@ export type RecordKind =
   | 'partner'
   | 'delivered-unit'
   | 'mail'
+  | 'note'
   | 'document';
 
 /** One symbol per record type, the same as in the process bar. */
@@ -53,6 +55,7 @@ const icons: Record<RecordKind, Type<unknown>> = {
   partner: LucideBuilding2,
   'delivered-unit': LucideWrench,
   mail: LucideMail,
+  note: LucideStickyNote,
   document: LucideFiles,
 };
 
@@ -65,6 +68,7 @@ const aliases: Readonly<Record<string, RecordKind>> = {
   'recurring-invoice': 'invoice',
   assembly: 'assembly-order',
   'service-case': 'delivered-unit',
+  'partner-note': 'note',
   'sales-order-availability': 'sales-order',
   'delivery-date-proposal': 'sales-order',
   'article-stock': 'article',

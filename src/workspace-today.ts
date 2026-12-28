@@ -31,6 +31,7 @@ import {
   type TodayItem,
   type TodayView,
 } from './workspace-today-api';
+import { finishNote } from './partner-notes-api';
 import {
   TaskActions,
   TaskException,
@@ -228,6 +229,25 @@ const day = () => new Date().toISOString().slice(0, 10);
                             <span>{{ t()(next.label) }}</span>
                           </a>
                         }
+                        @if (item.kind === 'note-reminder') {
+                          <button
+                            hlmBtn
+                            size="sm"
+                            variant="outline"
+                            type="button"
+                            [disabled]="finishing()"
+                            [attr.aria-label]="
+                              t()('noteDoneThis').replace(
+                                '{text}',
+                                text(item.title)
+                              )
+                            "
+                            (click)="finish(item)"
+                          >
+                            <nabs-action-icon action="choose" />
+                            <span>{{ t()('noteDone') }}</span>
+                          </button>
+                        }
                         @if (own) {
                           <nabs-task-actions
                             [task]="own.task"
@@ -325,6 +345,7 @@ export class WorkspaceToday {
   } as const;
   /** The chosen viewpoint; null follows the person's roles. */
   private readonly selected = signal<TodayView | null>(null);
+  protected readonly finishing = signal(false);
   private readonly attempt = signal(0);
   protected readonly read = signal<OwnerRead<Today> | null>(null);
   /** The last answer stays while another viewpoint loads. */
@@ -390,6 +411,18 @@ export class WorkspaceToday {
 
   protected reload() {
     this.attempt.update((n) => n + 1);
+  }
+
+  /** Somebody came back to what they had noted. */
+  protected async finish(item: TodayItem) {
+    this.finishing.set(true);
+    await finishNote(item.record.id, {
+      headers: this.api.requestHeaders(),
+      signal: AbortSignal.timeout(15_000),
+    });
+    this.finishing.set(false);
+    // Either way the list says how it is now.
+    this.feed.reload();
   }
 
   protected visible(items: readonly TodayItem[]) {

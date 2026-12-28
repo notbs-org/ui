@@ -16,12 +16,13 @@ import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ArticleApi } from './article-api';
 import {
   listMail,
-  mailAddress,
+  mailRecipients,
   mailGrants,
   mailsSent,
   mailTemplate,
@@ -70,6 +71,7 @@ export type DeliveryNoteMail = {
     HlmDialogImports,
     HlmInputImports,
     HlmLabelImports,
+    HlmNativeSelectImports,
     HlmTextarea,
     Feedback,
     ReactiveFormsModule,
@@ -134,7 +136,21 @@ export type DeliveryNoteMail = {
               }
               <dt>{{ t()('mailTo') }}</dt>
               <dd class="m-0">
-                <bdi>{{ mail.to }}</bdi>
+                @if (mail.people.length > 1) {
+                  <hlm-native-select
+                    class="w-full min-w-0"
+                    [aria-label]="t()('mailTo')"
+                    [formControl]="to"
+                  >
+                    @for (person of mail.people; track person.address) {
+                      <option hlmNativeSelectOption [value]="person.address">
+                        {{ person.label }}
+                      </option>
+                    }
+                  </hlm-native-select>
+                } @else {
+                  <bdi>{{ mail.people[0].address }}</bdi>
+                }
               </dd>
               <dt>{{ t()('mailAttachment') }}</dt>
               <dd class="m-0 flex flex-wrap items-center gap-2">
@@ -347,12 +363,14 @@ export class RecordMail {
   protected readonly draft = signal<{
     /** The address it leaves from, where answers go; null: not readable. */
     from: string | null;
-    to: string;
+    /** Who can get it, the main contact first. */
+    people: { address: string; label: string }[];
     files: { document_id: string; version: number }[];
     /** off: no e-invoice is offered; missing: Sales cannot render it. */
     xml: 'off' | 'ready' | 'missing';
   } | null>(null);
   protected readonly withXml = signal(false);
+  protected readonly to = new FormControl('', { nonNullable: true });
   protected readonly subject = new FormControl('', { nonNullable: true });
   protected readonly text = new FormControl('', { nonNullable: true });
   readonly busy = signal(false);
@@ -508,8 +526,8 @@ export class RecordMail {
       return;
     }
     const { partner } = result;
-    const to = partner.profile ? mailAddress(partner.profile.contact) : null;
-    if (!to) {
+    const people = mailRecipients(partner);
+    if (!people.length) {
       this.notice.set({ key: 'mailNoRecipient', tone: 'error' });
       return;
     }
@@ -523,7 +541,8 @@ export class RecordMail {
     this.text.setValue(template.text);
     this.notice.set(null);
     this.withXml.set(xml === 'ready');
-    this.draft.set({ from, to, files, xml });
+    this.to.setValue(people[0].address);
+    this.draft.set({ from, people, files, xml });
     this.dialog()?.open();
   }
 
@@ -575,13 +594,14 @@ export class RecordMail {
               : []),
           ];
     const files = draft.files;
-    const key = JSON.stringify([record, draft, prints, subject, text]);
+    const to = this.to.value;
+    const key = JSON.stringify([record, to, files, prints, subject, text]);
     const again = this.retry?.key === key;
     if (this.retry?.key !== key) this.retry = { key, id: crypto.randomUUID() };
     const result = await sendRecordMail(
       this.retry.id,
       record,
-      { to: draft.to, subject, text },
+      { to, subject, text },
       this.api.requestHeaders(),
       signal,
       files,

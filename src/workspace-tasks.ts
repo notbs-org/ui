@@ -49,6 +49,7 @@ import {
   takeOverTask,
   taskIcon,
   taskLink,
+  taskRecord,
   taskSources,
   type Absence,
   type TaskList,
@@ -866,7 +867,7 @@ export class WorkspaceTasks {
   }
 
   protected link(task: WorkTask) {
-    return taskLink(task.record, this.feed.scopeQuery());
+    return taskLink(taskRecord(task), this.feed.scopeQuery());
   }
 
   protected absentText(me: Absence) {

@@ -97,8 +97,8 @@ const en: Record<string, string> = {
   'sales-order.reason.missing-parts#next':
     'Order the missing parts from the order, or reserve stock.',
   'sales-order.reason.supply-after-due':
-    'Purchase order {purchase_order} arrives on {supply_date}, after the delivery date {due_date}.',
-  'sales-order.reason.supply-after-due#short': 'Supply delay',
+    'Purchase order {purchase_order} is expected on {supply_date}, after the delivery date {due_date}.',
+  'sales-order.reason.supply-after-due#short': 'Goods too late',
   'sales-order.reason.supply-after-due#next':
     'Ask the supplier for an earlier delivery or agree a new date with the customer.',
   'sales-order.reason.draft-after-due':
@@ -186,6 +186,7 @@ const en: Record<string, string> = {
     'Invoice {invoice} from {supplier} is due for payment',
   'task.recurring-invoice-due': 'Issue the invoice “{title}” for {customer}',
   'task.sales-invoice-overdue': 'Invoice {invoice} to {customer} is overdue',
+  'task.note-reminder': '{partner}: {note}',
   'task.quotation-follow-up': 'Ask {customer} about quotation {quotation}',
   'task.sales-order-ship': 'Ship order {order} to {customer}',
   'task.supplier-confirmation-mail':
@@ -214,6 +215,9 @@ const en: Record<string, string> = {
   'notification.export.finished':
     'The export of {invoices} invoices from {from} to {to} is ready',
   // Customer and supplier files (Registry workspace)
+  'partner-file.note': '{text}',
+  'partner-file.reminder': 'Reminder: {text}',
+  'partner-file.next.reminder': '{name} wanted to come back to it.',
   'partner-file.sales-order': 'Order {number?#|draft}',
   'partner-file.sales-order#detail':
     '{total} {currency}{due_date? · delivery #}',
@@ -357,8 +361,8 @@ const de: Record<string, string> = {
   'sales-order.reason.missing-parts#next':
     'Fehlende Teile aus dem Auftrag bestellen oder Bestand reservieren.',
   'sales-order.reason.supply-after-due':
-    'Bestellung {purchase_order} kommt erst am {supply_date}, nach dem Liefertermin {due_date}.',
-  'sales-order.reason.supply-after-due#short': 'Lieferverzug',
+    'Bestellung {purchase_order} wird erst am {supply_date} erwartet, nach dem Liefertermin {due_date}.',
+  'sales-order.reason.supply-after-due#short': 'Ware zu spät',
   'sales-order.reason.supply-after-due#next':
     'Frühere Lieferung mit dem Lieferanten klären oder neuen Termin mit dem Kunden abstimmen.',
   'sales-order.reason.draft-after-due':
@@ -447,6 +451,7 @@ const de: Record<string, string> = {
   'task.recurring-invoice-due': 'Rechnung „{title}“ an {customer} stellen',
   'task.sales-invoice-overdue':
     'Rechnung {invoice} an {customer} ist überfällig',
+  'task.note-reminder': '{partner}: {note}',
   'task.quotation-follow-up':
     'Bei {customer} zu Angebot {quotation} nachfassen',
   'task.sales-order-ship': 'Auftrag {order} an {customer} liefern',
@@ -477,6 +482,9 @@ const de: Record<string, string> = {
     'Der Assistent hat vorbereitet: {summary}',
   'notification.export.finished':
     'Der Export von {invoices} Rechnungen vom {from} bis {to} ist fertig',
+  'partner-file.note': '{text}',
+  'partner-file.reminder': 'Wiedervorlage: {text}',
+  'partner-file.next.reminder': '{name} wollte darauf zurückkommen.',
   'partner-file.sales-order': 'Auftrag {number?#|(Entwurf)}',
   'partner-file.sales-order#detail':
     '{total} {currency}{due_date? · Liefertermin #}',

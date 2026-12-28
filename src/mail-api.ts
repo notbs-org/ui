@@ -26,6 +26,27 @@ const instant = (value: unknown): value is string =>
 const optional = <T>(value: unknown, check: (v: unknown) => v is T) =>
   value === null || check(value);
 
+/** Who gets mail at a customer or supplier, the main contact first. */
+export function mailRecipients(partner: {
+  profile: { contact: string | null } | null;
+  contacts: readonly {
+    name: string;
+    role: string | null;
+    email: string | null;
+  }[];
+}): { address: string; label: string }[] {
+  const people = new Map<string, string>();
+  const main = mailAddress(partner.profile?.contact ?? null);
+  if (main) people.set(main, main);
+  for (const { name, role, email } of partner.contacts)
+    if (email)
+      people.set(
+        email,
+        `${name === email ? '' : `${name}${role ? `, ${role}` : ''} · `}${email}`,
+      );
+  return [...people].map(([address, label]) => ({ address, label }));
+}
+
 /** The first plain mail address in a free-text contact such as
  * "Erika Muster, einkauf@kunde.example", as Registry finds it. */
 export function mailAddress(contact: string | null): string | null {

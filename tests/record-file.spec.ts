@@ -279,7 +279,7 @@ test('fixture: the order board shows the owner columns and opens the order file'
     'Some parts could not be read (Documents)', // no right to read quotations
   );
   await expect(main).toContainText(
-    'Purchase order PO-00000007 arrives on Jan 10, 2027, after the delivery date Jan 5, 2027.',
+    'Purchase order PO-00000007 is expected on Jan 10, 2027, after the delivery date Jan 5, 2027.',
   );
   await expect(main).toContainText(
     '1 article is neither in stock nor ordered.',

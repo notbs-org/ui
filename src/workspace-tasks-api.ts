@@ -15,6 +15,7 @@ import {
   type OwnerWrite,
 } from './owner-client';
 import type { OwnerText } from './record-file-api';
+import { partnersRoute } from './partner-api';
 import { salesOrdersRoute } from './sales-api';
 import { recurringInvoicesRoute } from './service-invoice-api';
 import { salesOrderFileSegment } from './sales-order-flow';
@@ -333,6 +334,7 @@ const icons: Record<string, ActionName> = {
   'partner-duplicate': 'copy',
   'assistant-request': 'mail',
   'quotation-follow-up': 'reply',
+  'note-reminder': 'late',
   'sales-order-ship': 'dispatch',
   'supplier-confirmation-mail': 'confirm',
   reorder: 'reorder',
@@ -343,6 +345,14 @@ const icons: Record<string, ActionName> = {
 /** The icon of a step; a new kind shows a neutral one. */
 export function taskIcon(kind: string): ActionName {
   return icons[kind] ?? 'info';
+}
+
+/** What opens for an item: its record, for a note the customer or supplier
+ * it is about. */
+export function taskRecord(task: Pick<WorkTask, 'record' | 'refs'>) {
+  return task.record.kind === 'partner-note'
+    ? (task.refs.find(({ kind }) => kind === 'partner') ?? task.record)
+    : task.record;
 }
 
 /** Where the item's record opens: orders open their file, mail its
@@ -357,6 +367,8 @@ export function taskLink(
       route: [salesOrdersRoute, record.id, salesOrderFileSegment],
       queryParams: scope,
     };
+  if (record.kind === 'partner')
+    return { route: [partnersRoute, record.id, 'file'], queryParams: scope };
   if (record.kind === 'mail')
     return { route: [inboundMailRoute, record.id], queryParams: scope };
   if (record.kind === 'mailbox')

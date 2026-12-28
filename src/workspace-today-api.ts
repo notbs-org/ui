@@ -3,7 +3,12 @@ import { goodsReceiptRoute } from './goods-receipt-route';
 import type { Message } from './messages';
 import { ownerRead, type OwnerRead } from './owner-client';
 import { salesOrdersRoute } from './sales-api';
-import { decodeTask, taskLink, type WorkTask } from './workspace-tasks-api';
+import {
+  decodeTask,
+  taskLink,
+  taskRecord,
+  type WorkTask,
+} from './workspace-tasks-api';
 
 // "Heute" (Registry GET /v1/workspace/today): the task list's open items
 // seen from one role's viewpoint, sorted by business impact. The default
@@ -99,6 +104,7 @@ const steps: Record<string, { label: Message; icon: ActionName }> = {
   'quotation-issue': { label: 'todayStep_issue', icon: 'send' },
   'quotation-customer': { label: 'chooseCustomer', icon: 'choose' },
   'quotation-convert': { label: 'todayStep_convert', icon: 'create' },
+  'note-reminder': { label: 'todayStep_reminder', icon: 'open' },
   'quotation-follow-up': { label: 'todayStep_followUp', icon: 'reply' },
   'sales-order-confirm': { label: 'todayStep_confirm', icon: 'confirm' },
   'sales-order-blocked': { label: 'todayStep_resolve', icon: 'open' },
@@ -136,6 +142,6 @@ export function todayStep(
     case 'goods-receipt-expected':
       return { ...step, route: [goodsReceiptRoute, id], queryParams: scope };
   }
-  const link = taskLink(task.record, scope);
+  const link = taskLink(taskRecord(task), scope);
   return link ? { ...step, ...link } : null;
 }

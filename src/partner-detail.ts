@@ -80,6 +80,7 @@ import { FactGrid, RecordLayout } from './record-layout';
 import { TaskNavigator, type WorkTask } from './task-navigator';
 import { Feedback, PageHeading, StatusLabel, type Crumb } from './ui';
 import { mailAddress } from './mail-api';
+import { PartnerContacts } from './partner-contacts';
 import { PartnerMail } from './partner-mail';
 import { Values } from './values';
 import { DocumentTitle } from './document-title';
@@ -155,6 +156,7 @@ function savedProfile(
     RequiredFields,
     ActionIcon,
     ActionGroup,
+    PartnerContacts,
     PartnerMail,
     BusinessDocuments,
     FactGrid,
@@ -330,16 +332,6 @@ function savedProfile(
                   </div>
                   @if (row.profile || row.addresses) {
                     <div class="field">
-                      <label hlmLabel for="edit-partner-contact">{{
-                        t()('partnerContactName')
-                      }}</label>
-                      <input
-                        hlmInput
-                        id="edit-partner-contact"
-                        formControlName="contact"
-                      />
-                    </div>
-                    <div class="field">
                       <label hlmLabel for="edit-partner-currency">{{
                         t()('partnerCurrency')
                       }}</label>
@@ -434,16 +426,6 @@ function savedProfile(
             <h2 id="partner-terms-heading">{{ t()('partnerTerms') }}</h2>
             @if (row.profile; as profile) {
               <dl class="entity-details">
-                <dt>{{ t()('partnerContactName') }}</dt>
-                <dd>{{ profile.contact ?? t()('partnerContactNone') }}</dd>
-                <dt>{{ t()('mailAddress') }}</dt>
-                <dd>
-                  @if (mailAddress(profile.contact); as address) {
-                    <bdi>{{ address }}</bdi>
-                  } @else {
-                    {{ t()('mailAddressNone') }}
-                  }
-                </dd>
                 <dt>{{ t()('partnerCurrency') }}</dt>
                 <dd>{{ profile.currency }}</dd>
                 <dt>{{ t()('language') }}</dt>
@@ -461,6 +443,7 @@ function savedProfile(
               <p>{{ t()('partnerProfileMissing') }}</p>
             }
           </section>
+          <nabs-partner-contacts [partner]="row" (saved)="refreshed($event)" />
         </nabs-fact-grid>
         @if (row.profile && mailAddress(row.profile.contact); as address) {
           <nabs-partner-mail [address]="address" />
@@ -892,7 +875,6 @@ export class PartnerDetail {
   });
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true }),
-    contact: new FormControl('', { nonNullable: true }),
     currency: new FormControl('', { nonNullable: true }),
     language: new FormControl('', { nonNullable: true }),
     paymentDays: new FormControl<number | null>(null),
@@ -982,7 +964,6 @@ export class PartnerDetail {
     this.form.reset({
       name: partner.name,
       ...partner.profile,
-      contact: partner.profile?.contact ?? '',
       vatId: partner.profile?.vatId ?? '',
       cashDiscount: shownCashDiscount(
         partner.profile?.cashDiscount,
@@ -994,6 +975,13 @@ export class PartnerDetail {
     afterNextRender(() => this.editName()?.nativeElement.focus(), {
       injector: this.injector,
     });
+  }
+
+  /** The contacts were changed, or somebody else changed the partner. */
+  protected refreshed(partner: PartnerRecord) {
+    const request = this.request();
+    if (request)
+      this.loaded.set({ request, result: { kind: 'ready', partner } });
   }
 
   protected closeEditor() {
@@ -1014,7 +1002,7 @@ export class PartnerDetail {
       !this.api.credentialStillCurrent()
     )
       return;
-    const { name, contact, currency, language, paymentDays, vatId } =
+    const { name, currency, language, paymentDays, vatId } =
       this.form.getRawValue();
     if (this.form.invalid) {
       // Empty required fields are marked and counted by the form.
@@ -1037,7 +1025,8 @@ export class PartnerDetail {
     // Empty terms are left out; Master Data then applies the company default.
     const filled = (value: string) => value.trim() || null;
     const terms: PartnerTermsEdit = {
-      contact: filled(contact),
+      // The contacts have their own form; left out, theirs would go.
+      contact: partner.profile?.contact ?? null,
       currency: filled(currency)?.toUpperCase() ?? null,
       language: filled(language)?.toLowerCase() ?? null,
       paymentDays: typeof paymentDays === 'number' ? paymentDays : null,

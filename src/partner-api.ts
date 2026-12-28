@@ -244,6 +244,14 @@ export interface PartnerProfile {
   cashDiscount: CashDiscount | null;
 }
 
+/** Somebody to talk to at the customer or supplier. */
+export interface PartnerContact {
+  name: string;
+  role: string | null;
+  email: string | null;
+  phone: string | null;
+}
+
 export interface Addresses {
   billing: Address;
   delivery: Address;
@@ -286,6 +294,8 @@ export interface PartnerRecord extends PartnerReference {
   revision: number;
   profile: PartnerProfile | null;
   addresses: Addresses | null;
+  /** The first is the main contact, who is also in the profile. */
+  contacts: PartnerContact[];
 }
 
 function label(value: unknown): value is string {
@@ -295,6 +305,17 @@ function label(value: unknown): value is string {
     Array.from(value).length <= 120 &&
     !/\p{Cc}/u.test(value)
   );
+}
+
+function decodeContact(value: unknown): PartnerContact | null {
+  if (!record(value) || !label(value['name'])) return null;
+  const known = (key: string) => (label(value[key]) ? value[key] : null);
+  return {
+    name: value['name'],
+    role: known('role'),
+    email: known('email'),
+    phone: known('phone'),
+  };
 }
 
 function decodeAddress(value: unknown): Address | null {
@@ -419,6 +440,9 @@ function decodePartner(
     revision: value['revision'],
     profile,
     addresses: addresses ?? profile?.addresses ?? null,
+    contacts: (Array.isArray(value['contacts']) ? value['contacts'] : [])
+      .map(decodeContact)
+      .filter((contact) => contact !== null),
   };
 }
 
@@ -634,6 +658,35 @@ export async function setPartnerAddresses(
           billing: wireAddress(addresses.billing),
           delivery: wireAddress(addresses.delivery),
         },
+      },
+      headers,
+      signal,
+    );
+    return response.status === 204
+      ? { kind: 'acknowledged' }
+      : partnerWriteFailure(response.status);
+  } catch {
+    return { kind: 'uncertain' };
+  }
+}
+
+/** Replaces the list of contacts; the first becomes the main contact. */
+export async function setPartnerContacts(
+  partner: PartnerRecord,
+  contacts: readonly PartnerContact[],
+  headers: Record<string, string>,
+  signal: AbortSignal,
+): Promise<{ kind: 'acknowledged' } | PartnerWriteFailure> {
+  try {
+    const response = await writePartner(
+      `/v1/partners/${partner.id}/set-contacts`,
+      {
+        expected_revision: partner.revision,
+        contacts: contacts.map((contact) =>
+          Object.fromEntries(
+            Object.entries(contact).filter(([, value]) => value !== null),
+          ),
+        ),
       },
       headers,
       signal,

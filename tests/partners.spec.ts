@@ -311,8 +311,8 @@ test('fixture: page by role and open the scoped profile by keyboard', async ({
     /Delivery Road 20\s*10115 Berlin\s*Germany/,
   );
   const terms = main.locator('#partner-terms dd');
-  await expect(terms.nth(3)).toHaveText('German');
-  await expect(terms.nth(4)).toHaveText('0 days');
+  await expect(terms.nth(1)).toHaveText('German');
+  await expect(terms.nth(2)).toHaveText('0 days');
   // Explanations live in the help panel, not between the record facts.
   await expect(main.getByText('The payment period recorded')).toHaveCount(0);
   const help = page.getByRole('button', { name: 'View help' });
@@ -466,7 +466,7 @@ test('fixture: German mobile catalog and detail support keyboard and axe', async
     page.getByText('An die Rechnungsanschrift liefern'),
   ).toBeVisible();
   await expect(
-    page.getByText('Es sind kein Kontakt und keine Zahlungsbedingungen'),
+    page.getByText('Es sind keine Zahlungsbedingungen'),
   ).toBeVisible();
   expect(
     (await new AxeBuilder({ page }).include('main').analyze()).violations,
@@ -967,7 +967,7 @@ test('fixture: name and terms of a partner are saved with the reviewed revision'
   });
 });
 
-test('fixture: a partner with only an address gets its contact and terms later', async ({
+test('fixture: a partner with only an address gets its terms later', async ({
   page,
 }) => {
   let record: Record<string, unknown> = {
@@ -1010,7 +1010,7 @@ test('fixture: a partner with only an address gets its contact and terms later',
   }, scopedDetail);
   const main = page.getByRole('main');
   const terms = main.getByRole('region', { name: 'Commercial terms' });
-  await expect(terms).toContainText('No contact or payment terms');
+  await expect(terms).toContainText('No payment terms');
   // A new name alone gives the partner no terms.
   await main.getByRole('button', { name: 'Edit partner' }).click();
   await main.getByLabel('Name', { exact: true }).fill('Synthetic Works');
@@ -1018,16 +1018,14 @@ test('fixture: a partner with only an address gets its contact and terms later',
   await expect(main.getByText('Partner saved')).toBeVisible();
   expect(commands).toEqual([{ expected_revision: 1, name: 'Synthetic Works' }]);
   await main.getByRole('button', { name: 'Edit partner' }).click();
-  await main
-    .getByLabel('Contact', { exact: true })
-    .fill('Synthetic buyer <buyer@example.com>');
+  await main.getByLabel('Payment term in days').fill('14');
   await main.getByRole('button', { name: 'Save partner' }).click();
   // The empty terms got the company default.
   await expect(main.getByText('Partner saved')).toBeVisible();
   expect(commands[1]).toEqual({
     expected_revision: 2,
     name: 'Synthetic Works',
-    profile_details: { contact: 'Synthetic buyer <buyer@example.com>' },
+    profile_details: { payment_days: 14 },
   });
-  await expect(terms).toContainText('30 days');
+  await expect(terms).toContainText('14 days');
 });

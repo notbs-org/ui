@@ -177,6 +177,8 @@ async function serve(
             ...merges,
           },
         });
+      if (url.pathname === `/v1/workspace/partners/${customerId}/notes`)
+        return route.fulfill({ json: { items: [] } });
       if (url.pathname !== `/v1/workspace/partners/${customerId}/file`)
         return undefined;
       reads.push(url.search);

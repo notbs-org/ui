@@ -135,6 +135,15 @@ async function serve(
             ...scope,
             schema_version: 1,
             roles: ['customer'],
+            contacts: [
+              { name: 'Mara Lind', email: 'mara.lind@atlas.example' },
+              {
+                name: 'Jo Sample',
+                role: 'Goods receipt',
+                email: 'receipt@atlas.example',
+              },
+              { name: 'Kim Sample', phone: '+49 711 000000' },
+            ],
             profile: {
               contact: 'Mara Lind <mara.lind@atlas.example>',
               currency: 'EUR',
@@ -305,10 +314,17 @@ test('fixture: a shipped order reads as fulfilled and sends its confirmation and
     name: 'Send delivery note DN-00000002',
   });
   await expect(note).toContainText('DN-00000002.pdf');
+  // Another contact than the main one gets this mail.
+  await expect(note.getByLabel('To').getByRole('option')).toHaveText([
+    'Mara Lind · mara.lind@atlas.example',
+    'Jo Sample, Goods receipt · receipt@atlas.example',
+  ]);
+  await note.getByLabel('To').selectOption('receipt@atlas.example');
   await note.getByRole('button', { name: 'Send mail' }).click();
   await expect(note).toHaveCount(0);
   expect(sent).toHaveLength(2);
   expect(sent[1]).toMatchObject({
+    to: ['receipt@atlas.example'],
     attachments: [
       { ...record, print: 'delivery-note', shipment_id: shipmentId },
     ],

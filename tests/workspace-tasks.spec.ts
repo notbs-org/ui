@@ -325,3 +325,69 @@ test('fixture: a mail to the assistant opens as the person’s request and is ma
   await expect(main.getByRole('button', { name: 'Done' })).toHaveCount(0);
   expect(unexpected).toEqual([]);
 });
+
+test('fixture: a due reminder opens the customer and is done with one click', async ({
+  page,
+  baseURL,
+}) => {
+  const noteId = '7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e70';
+  const reminder = {
+    id: `note-reminder:${noteId}`,
+    kind: 'note-reminder',
+    record: { kind: 'partner-note', id: noteId },
+    area: 'personal',
+    title: {
+      key: 'task.note-reminder',
+      params: { partner: 'Synthetic Bakery', note: 'Ask about the budget' },
+      text: 'Synthetic Bakery: Ask about the budget',
+    },
+    refs: [{ kind: 'partner', id: orderId }],
+    due: '2020-01-05',
+    severity: 'info',
+    derived_at: '2026-12-18T10:00:00Z',
+  };
+  let done = false;
+  const unexpected = await serve(page, baseURL, (route, url) => {
+    const items = done ? [] : [reminder];
+    if (url.pathname === '/v1/workspace/tasks')
+      return route.fulfill({
+        json: {
+          mine: items.map((item) => ({ ...item, shared: false })),
+          unowned: [],
+          others: [],
+          shared: false,
+          me: away,
+          incomplete: [],
+        },
+      });
+    if (url.pathname === '/v1/workspace/today')
+      return route.fulfill({
+        json: {
+          ...today('management'),
+          items: items.map((item) => ({ ...item, impact: 410 })),
+        },
+      });
+    if (url.pathname === `/v1/workspace/notes/${noteId}/done`) {
+      done = true;
+      return route.fulfill({
+        json: {
+          id: noteId,
+          text: 'Ask about the budget',
+          at: '2020-01-01T09:00:00Z',
+          remind_on: null,
+          person: { id: orderId, name: null },
+        },
+      });
+    }
+    return undefined;
+  });
+  const row = page.getByRole('region', { name: /^Today/ });
+  await expect(row.getByRole('link', { name: /^Open file/ })).toHaveAttribute(
+    'href',
+    new RegExp(`^/partners/${orderId}/file\\?`),
+  );
+  await row.getByRole('button', { name: /^Done/ }).click();
+  await expect(row.getByText('Ask about the budget')).toHaveCount(0);
+  expect(done).toBe(true);
+  expect(unexpected).toEqual([]);
+});

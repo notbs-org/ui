@@ -55,6 +55,7 @@ import { kanbanDe, kanbanEn } from './kanban-messages';
 import { calculationDe, calculationEn } from './calculation-messages';
 import { quotationDe, quotationEn } from './quotation-messages';
 import { navigatorDe, navigatorEn } from './navigator-messages';
+import { partnerNotesDe, partnerNotesEn } from './partner-notes-messages';
 import { partnerFileDe, partnerFileEn } from './partner-file-messages';
 import { partnerPageDe, partnerPageEn } from './partner-page-messages';
 import { supplyDe, supplyEn } from './supply-messages';
@@ -147,6 +148,7 @@ const en = {
   ...quotationEn,
   ...navigatorEn,
   ...partnerFileEn,
+  ...partnerNotesEn,
   ...partnerPageEn,
   ...supplyEn,
   ...measuredEn,
@@ -536,7 +538,7 @@ const en = {
   paymentDaysExample:
     'Example: A value of 30 means a 30-day payment period. Check the invoice for its actual due date.',
   partnerProfileMissing:
-    'No contact or payment terms are recorded. “Edit partner details” adds them once an address is recorded.',
+    'No payment terms are recorded. “Edit partner details” adds them once an address is recorded.',
   partnerAddressesMissing: 'No billing or delivery address is recorded.',
   partnerNotFound:
     'No partner with this ID was found in the selected organization.',
@@ -1110,6 +1112,7 @@ const de: typeof en = {
   ...quotationDe,
   ...navigatorDe,
   ...partnerFileDe,
+  ...partnerNotesDe,
   ...partnerPageDe,
   ...supplyDe,
   ...measuredDe,
@@ -1512,7 +1515,7 @@ const de: typeof en = {
   paymentDaysExample:
     'Beispiel: Der Wert 30 steht für eine Zahlungsfrist von 30 Tagen. Prüfe das konkrete Fälligkeitsdatum auf der Rechnung.',
   partnerProfileMissing:
-    'Es sind kein Kontakt und keine Zahlungsbedingungen hinterlegt. Sobald eine Anschrift hinterlegt ist, ergänzt du sie über „Geschäftspartnerdaten bearbeiten“.',
+    'Es sind keine Zahlungsbedingungen hinterlegt. Sobald eine Anschrift hinterlegt ist, ergänzt du sie über „Geschäftspartnerdaten bearbeiten“.',
   partnerAddressesMissing:
     'Es ist keine Rechnungs- oder Lieferanschrift hinterlegt.',
   partnerNotFound:
