@@ -12,7 +12,8 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import { columnLabel } from './assistant-columns';
-import { validSku } from './bom-pin';
+import { bomExplorerRoute } from './bom-explorer-api';
+import { validRevision, validSku, type RevisionPin } from './bom-pin';
 import type { Message } from './messages';
 import {
   downloadExport,
@@ -64,6 +65,8 @@ export type AnswerTable = {
   // The owner's record kind (`quotation`, `article`, …) and service.
   kind: string | null;
   service: string | null;
+  // The version whose findings these are; they are listed on its own page.
+  checked?: RevisionPin;
 };
 
 // Lists the whole result can be browsed in, by the table's record kind.
@@ -123,19 +126,23 @@ const fileLabels = {
 export function moreRows(
   table: AnswerTable,
   answer: string | null,
-): { count: number; route: string } | null {
+): { count: number; route: string; view?: 'analysis' } | null {
   // Sales and Procurement both call their records `invoice`.
   const kind =
     table.kind === 'invoice' && table.service
       ? `${table.service}_invoice`
       : table.kind;
-  const route =
-    kind && Object.hasOwn(listRoutes, kind) ? listRoutes[kind] : undefined;
+  const route = table.checked
+    ? `${bomExplorerRoute}/${table.checked.sku}/${table.checked.revision}`
+    : kind && Object.hasOwn(listRoutes, kind)
+      ? listRoutes[kind]
+      : undefined;
   if (!route) return null;
   const hidden = table.total - table.rows.length;
   const named = /(?:^|[\s,;])(\d{1,7}) (?:weitere|more)\b/u.exec(answer ?? '');
   const count = hidden > 0 ? hidden : named ? Number(named[1]) : 0;
-  return count > 0 ? { count, route } : null;
+  if (count <= 0) return null;
+  return table.checked ? { count, route, view: 'analysis' } : { count, route };
 }
 
 const numberRoutes = {
@@ -275,7 +282,18 @@ export function decodeAnswerTable(
     total: value['total'],
     kind: text(value['kind']),
     service: record(query) ? text(query['service']) : null,
+    ...checkedVersion(query),
   };
+}
+
+function checkedVersion(query: unknown): { checked?: RevisionPin } {
+  if (!record(query) || query['tool'] !== 'bom_plausibility') return {};
+  const { sku, revision } = record(query['arguments'])
+    ? query['arguments']
+    : {};
+  return validSku(sku) && validRevision(revision)
+    ? { checked: { sku, revision } }
+    : {};
 }
 
 @Component({

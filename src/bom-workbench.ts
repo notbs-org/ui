@@ -12,7 +12,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { RouterLink, type Params } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink, type Params } from '@angular/router';
 import {
   LucideArrowUpDown,
   LucideBoxes,
@@ -197,6 +198,7 @@ function amount(value: Money | undefined) {
   styleUrl: './bom-workbench.css',
 })
 export class BomWorkbench {
+  private readonly query = toSignal(inject(ActivatedRoute).queryParamMap);
   readonly detail = input.required<BomDetailRecord>();
   readonly connect = input.required<(signal: AbortSignal) => BomOwner>();
   readonly scope = input<Params>();
@@ -449,6 +451,11 @@ export class BomWorkbench {
   );
 
   constructor() {
+    // The assistant links to its findings: they open at once.
+    effect(() => {
+      const analysis = this.query()?.get('view') === 'analysis';
+      if (analysis && this.detail()) untracked(() => this.show('analysis'));
+    });
     offerExport(() => {
       const shown = this.structure();
       return shown.state === 'done' && this.view() === 'structure'

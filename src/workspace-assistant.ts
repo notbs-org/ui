@@ -475,7 +475,11 @@ class AssistantSteps {
                                 variant="link"
                                 class="h-auto px-0"
                                 [routerLink]="more.route"
-                                [queryParams]="scopeQuery()"
+                                [queryParams]="
+                                  more.view
+                                    ? { ...scopeQuery(), view: more.view }
+                                    : scopeQuery()
+                                "
                                 (click)="checkLink($event)"
                               >
                                 <svg

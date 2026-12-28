@@ -86,7 +86,8 @@ export class BomDetail {
   });
   private readonly scope = computed(() => {
     const params = this.query();
-    return this.pin() && params.keys.length === 2
+    const keys = params.keys.filter((key) => key !== 'view');
+    return this.pin() && keys.length === 2
       ? (recordLinkScope(params) ?? 'invalid')
       : 'invalid';
   });

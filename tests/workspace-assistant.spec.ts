@@ -678,6 +678,18 @@ test('fixture: a result with more rows links to its full list', async ({
     { answer: 'Open sales quotations: 37.', result: result('quotation', 37) },
     // A kind without a list gets no link.
     { answer: 'Open sales quotations: 37.', result: result('offer', 37) },
+    // Findings are listed at their bill of materials, not among the articles.
+    {
+      answer: '114 findings, 31 of them errors.',
+      result: {
+        ...result('article', 114),
+        query: {
+          service: 'manufacturing',
+          tool: 'bom_plausibility',
+          arguments: { sku: 'NM-PACKER', revision: 'draft' },
+        },
+      },
+    },
   ];
   await intercept(page, (route) =>
     route.fulfill({
@@ -715,6 +727,13 @@ test('fixture: a result with more rows links to its full list', async ({
   await expect(
     panel.getByRole('link', { name: /^Show \d+ more$/ }),
   ).toHaveCount(2);
+  await ask(prompt, 'Is NM-PACKER plausible?');
+  await expect(
+    panel.getByRole('link', { name: 'Show 111 more' }),
+  ).toHaveAttribute(
+    'href',
+    `/manufacturing/boms/NM-PACKER/draft?tenant=${tenant}&organization=${organization}&view=analysis`,
+  );
 });
 
 // Invoice answers (core#847): sources open the invoice pages, export paths

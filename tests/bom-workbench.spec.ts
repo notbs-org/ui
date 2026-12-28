@@ -439,3 +439,17 @@ test('releasing asks one question and opens the new version', async ({
   await expect(page).toHaveURL(/\/NM-PACKER\/v1\.1\?/);
   expect(released).toEqual({ expected_version: 1, replaces_previous: true });
 });
+
+test('a link to the findings opens the analysis at once', async ({ page }) => {
+  await openWorkbench(page, 'v1.0');
+  const analysis = page
+    .getByRole('main')
+    .getByRole('tab', { name: /^Analysis/ });
+  await expect(analysis).toHaveAttribute('aria-selected', 'false');
+  // The assistant stands beside the page, so the link may lead to the same one.
+  await page.evaluate((target) => {
+    history.pushState(null, '', target);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, `/manufacturing/boms/NM-PACKER/v1.0?${scope}&view=analysis`);
+  await expect(analysis).toHaveAttribute('aria-selected', 'true');
+});
