@@ -55,6 +55,7 @@ const line = (index, position, revision) => ({
   name: stockRunArticles[index].name,
   position,
   pieces: 1,
+  quantity: { value: '1', unit: 'EA' },
   unit: 'EA',
   ...(revision ? { revision, kind: 'assembly' } : { kind: 'component' }),
 });

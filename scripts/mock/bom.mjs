@@ -106,12 +106,14 @@ const draft = {
     },
   },
 };
+const ea = (pieces) => ({ value: String(pieces), unit });
 const assemblyLine = (position, record, pieces) => ({
   position,
   sku: record.sku,
   revision: record.revision,
   name: record.name,
   pieces,
+  quantity: ea(pieces),
   unit,
   kind: 'assembly',
 });
@@ -120,6 +122,7 @@ const partLine = (position, sku, name, pieces) => ({
   sku,
   name,
   pieces,
+  quantity: ea(pieces),
   unit,
   kind: 'component',
 });
@@ -259,6 +262,7 @@ function explode(record, quantity, path, level) {
         path: `${path}>${line.sku}`,
         level,
         pieces_per_parent: line.pieces,
+        quantity_per_parent: ea(line.pieces),
         children: [],
       };
     const child = [...released_, ...stockRunBoms].find(
@@ -275,6 +279,7 @@ function explode(record, quantity, path, level) {
       path: childPath,
       level,
       pieces_per_parent: line.pieces,
+      quantity_per_parent: ea(line.pieces),
       children: explode(child, BigInt(total), childPath, level + 1),
     };
   });
@@ -322,7 +327,14 @@ function usagePaths(sku) {
   const found = [];
   const walk = (record, steps) => {
     for (const line of lines[record.identifier]) {
-      const next = [...steps, { ...reference(record), pieces: line.pieces }];
+      const next = [
+        ...steps,
+        {
+          ...reference(record),
+          pieces: line.pieces,
+          quantity: ea(line.pieces),
+        },
+      ];
       if (line.sku === sku) found.push(next);
       else if (line.kind === 'assembly')
         walk(
@@ -477,6 +489,7 @@ export function simulateBom(path, query, method, mode) {
         relation: 'direct',
         parent: reference(last),
         pieces: last.pieces,
+        quantity: ea(last.pieces),
       });
     }
     const items =
@@ -489,6 +502,7 @@ export function simulateBom(path, query, method, mode) {
               top_level: reference(steps[0]),
               steps,
               quantity_per_top_level_piece: product(steps),
+              unit,
             }))
           : paths.length
             ? [
@@ -496,6 +510,7 @@ export function simulateBom(path, query, method, mode) {
                   cursor: parent.identifier,
                   top_level: reference(parent),
                   path_count: paths.length,
+                  unit,
                   quantity_per_top_level_piece: String(
                     paths.reduce(
                       (sum, steps) => sum + BigInt(product(steps)),
@@ -630,7 +645,9 @@ function plausibility(record) {
         name: part.name,
         evidence: {
           quantity: String(part.quantity),
+          unit,
           reference_quantity: String(other.quantity),
+          reference_unit: unit,
           percent: signed(percent(part.quantity, other.quantity)),
         },
         suggestion: `Check the quantity of ${part.name}: ${part.quantity} pieces here, ${other.quantity} in ${against}.`,
@@ -652,6 +669,7 @@ function plausibility(record) {
         name: other.name,
         evidence: {
           reference_quantity: String(other.quantity),
+          reference_unit: unit,
           ...(other.price === undefined
             ? {}
             : {
@@ -677,7 +695,9 @@ function plausibility(record) {
       name: part.name,
       evidence: {
         quantity: String(part.quantity),
+        unit,
         reference_quantity: String(other.quantity),
+        reference_unit: unit,
         ...(part.price === undefined
           ? {}
           : {
@@ -704,7 +724,7 @@ function plausibility(record) {
       code: 'extra_part',
       sku: part.sku,
       name: part.name,
-      evidence: { quantity: String(part.quantity) },
+      evidence: { quantity: String(part.quantity), unit },
       suggestion: `${part.name} is not in ${against}; check that it belongs here.`,
     });
   const cost = sum(ours);

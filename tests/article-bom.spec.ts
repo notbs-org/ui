@@ -51,6 +51,7 @@ function node(
     path,
     level,
     pieces_per_parent: pieces,
+    quantity_per_parent: { value: String(pieces), unit: 'EA' },
     children,
   };
 }
@@ -204,8 +205,13 @@ async function openArticle(
           cursor: steps.join('>'),
           relation: steps.length > 1 ? 'indirect' : 'direct',
           top_level: reference(steps[0]),
-          steps: steps.map((step) => ({ ...reference(step), pieces: 1 })),
+          steps: steps.map((step) => ({
+            ...reference(step),
+            pieces: 1,
+            quantity: { value: '1', unit: 'EA' },
+          })),
           quantity_per_top_level_piece: '1',
+          unit: 'EA',
         })),
       });
     }
