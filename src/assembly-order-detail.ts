@@ -21,9 +21,11 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { merge } from 'rxjs';
 import { LucideBoxes, LucideHammer, LucideTruck } from '@lucide/angular';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { ActionIcon } from './action-icon';
 import { ArticleApi, isArticleId, salesOrderRead } from './article-api';
 import {
@@ -32,6 +34,9 @@ import {
   assemblyOrdersRoute,
   buildable,
   completeAssemblyOrder,
+  standing,
+  takeBackCompletion,
+  type AssemblyCompletion,
   createAssemblyOrder,
   fitLateParts,
   lowerAssemblyOrder,
@@ -75,6 +80,17 @@ import {
 } from './ui';
 import { inARow, status, Values } from './values';
 
+/** Inventory's stable reasons that a reader can do something about. */
+const assemblyRefusals: Record<string, Message | undefined> = {
+  order_cancelled: 'assemblyWhyOrderCancelled',
+  already_shipped: 'assemblyWhyShipped',
+  already_installed: 'assemblyWhyInstalled',
+  not_in_stock: 'assemblyWhyNotInStock',
+  serial_number_used: 'assemblyWhySerialUsed',
+  serial_number_count: 'assemblySerialsCount',
+  product_file_started: 'assemblyWhyFileStarted',
+};
+
 const refreshEvery = 5_000;
 
 type ComponentRow = {
@@ -93,6 +109,7 @@ type SalesOrder = Extract<
   Awaited<ReturnType<typeof readSalesOrderDetail>>,
   { kind: 'found' }
 >['order'];
+type Refused = { kind: string; problem?: string; reason?: string };
 type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
 
 // One assembly order (core#854): which order and article it builds, its
@@ -111,9 +128,11 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
     ActionIcon,
     Feedback,
     HlmButtonImports,
+    HlmCheckbox,
     HlmDialogImports,
     HlmInputImports,
     HlmLabelImports,
+    HlmNativeSelectImports,
     OrderRisk,
     PageHeading,
     ProcessStrip,
@@ -501,14 +520,46 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
           <nabs-section [title]="t()('assemblyCompletions')">
             <ul class="m-0 grid list-none gap-2 p-0">
               @for (done of completions(); track done.id) {
-                <li>
-                  {{ done.when }}:
-                  {{ format().quantity(done.quantity.toString(), 'EA') }}
-                  @if (done.serialNumbers.length) {
-                    ·
-                    <bdi class="font-mono">{{
-                      done.serialNumbers.join(', ')
-                    }}</bdi>
+                <li class="grid gap-1">
+                  <div class="flex min-h-8 flex-wrap items-center gap-x-2">
+                    <span>
+                      {{ done.when }}:
+                      {{ format().quantity(done.quantity.toString(), 'EA') }}
+                      @if (done.serialNumbers.length) {
+                        ·
+                        <bdi class="font-mono">{{
+                          done.serialNumbers.join(', ')
+                        }}</bdi>
+                      }
+                    </span>
+                    @if (canTakeBack() && done.left.length) {
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        [disabled]="busy()"
+                        [title]="t()('assemblyTakeBack')"
+                        [attr.aria-label]="
+                          t()('assemblyTakeBackOf').replace('{when}', done.when)
+                        "
+                        (click)="openTakeBack(done.left)"
+                      >
+                        <nabs-action-icon action="undo" />
+                      </button>
+                    }
+                  </div>
+                  @for (back of done.takeBacks; track back.commandId) {
+                    <p class="m-0 ps-4 text-sm text-muted-foreground">
+                      {{ back.text }}
+                      @if (back.serialNumbers.length) {
+                        ·
+                        <bdi class="font-mono">{{
+                          back.serialNumbers.join(', ')
+                        }}</bdi>
+                      }
+                      · {{ back.reason }}
+                    </p>
                   }
                 </li>
               }
@@ -594,6 +645,120 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
             >
               <nabs-action-icon action="finish" />
               {{ t()(short() ? 'assemblyFinishAnyway' : 'assemblyFinish') }}
+            </button>
+          </hlm-dialog-footer>
+        </hlm-dialog-content>
+      </hlm-dialog>
+      <hlm-dialog #takeBackDialog (closed)="closed()">
+        <hlm-dialog-content
+          *hlmDialogPortal="let ctx"
+          class="sm:max-w-md"
+          [closeLabel]="t()('shellClose')"
+        >
+          <hlm-dialog-header>
+            <h2 hlmDialogTitle>{{ t()('assemblyTakeBackTitle') }}</h2>
+            <p hlmDialogDescription>{{ t()('assemblyTakeBackHelp') }}</p>
+          </hlm-dialog-header>
+          <form
+            id="assembly-order-take-back"
+            class="grid gap-3"
+            (submit)="$event.preventDefault(); takeBack()"
+          >
+            @if (reports().length > 1) {
+              <div class="grid gap-1.5">
+                <label hlmLabel for="assembly-take-back-report">{{
+                  t()('assemblyTakeBackReport')
+                }}</label>
+                <hlm-native-select
+                  selectId="assembly-take-back-report"
+                  [formControl]="report"
+                >
+                  @for (done of reports(); track done.commandId) {
+                    <option hlmNativeSelectOption [value]="done.commandId">
+                      {{ format().period(done.completedAt, done.completedAt) }}
+                      ·
+                      {{ format().quantity(done.quantity.toString(), 'EA') }}
+                    </option>
+                  }
+                </hlm-native-select>
+              </div>
+            }
+            @if (reported(); as done) {
+              @if (done.serialNumbers.length) {
+                <fieldset class="m-0 grid gap-2 border-0 p-0">
+                  <legend class="mb-1.5 p-0 text-sm font-medium">
+                    {{ t()('assemblyTakeBackSerials') }}
+                  </legend>
+                  <div class="grid max-h-48 gap-2 overflow-y-auto">
+                    @for (serial of done.serialNumbers; track serial) {
+                      <div class="flex items-center gap-2">
+                        <hlm-checkbox
+                          [inputId]="'take-back-' + serial"
+                          [checked]="chosen().has(serial)"
+                          (checkedChange)="choose(serial, $event)"
+                        />
+                        <label
+                          hlmLabel
+                          class="font-mono"
+                          [for]="'take-back-' + serial"
+                          >{{ serial }}</label
+                        >
+                      </div>
+                    }
+                  </div>
+                </fieldset>
+              } @else {
+                <div class="grid gap-1.5">
+                  <label hlmLabel for="assembly-take-back-quantity">{{
+                    t()('assemblyTakeBackQuantity')
+                  }}</label>
+                  <input
+                    hlmInput
+                    id="assembly-take-back-quantity"
+                    class="sm:max-w-48"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    [formControl]="backQuantity"
+                  />
+                </div>
+              }
+            }
+            <div class="grid gap-1.5">
+              <label hlmLabel for="assembly-take-back-reason">{{
+                t()('assemblyTakeBackReason')
+              }}</label>
+              <input
+                hlmInput
+                id="assembly-take-back-reason"
+                maxlength="200"
+                autocomplete="off"
+                [formControl]="reason"
+              />
+            </div>
+            <nabs-feedback
+              [tone]="dialogNotice() ? 'error' : 'neutral'"
+              [message]="dialogNotice() ?? (busy() ? t()('busy') : '')"
+            />
+          </form>
+          <hlm-dialog-footer>
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              [disabled]="busy()"
+              (click)="ctx.close()"
+            >
+              <nabs-action-icon action="cancel" />
+              {{ t()('cancel') }}
+            </button>
+            <button
+              hlmBtn
+              type="submit"
+              form="assembly-order-take-back"
+              [disabled]="busy()"
+            >
+              <nabs-action-icon action="undo" />
+              {{ t()('assemblyTakeBack') }}
             </button>
           </hlm-dialog-footer>
         </hlm-dialog-content>
@@ -969,19 +1134,49 @@ export class AssemblyOrderDetail {
       : '';
   });
   /** Pieces reported one after the other are one line: "11:10 – 11:16". */
-  protected readonly completions = computed(() =>
-    inARow(this.order()?.completions ?? [], (done) => done.completedAt).flatMap(
+  protected readonly completions = computed(() => {
+    const order = this.order();
+    if (!order) return [];
+    return inARow(order.completions, (done) => done.completedAt).flatMap(
       (run) => {
         const [first, last] = [run[0], run.at(-1)];
         if (!first || !last) return [];
+        const ids = new Set(run.map(({ commandId }) => commandId));
         return {
           id: first.commandId,
           when: this.format().period(first.completedAt, last.completedAt),
           quantity: run.reduce((sum, done) => sum + done.quantity, 0),
           serialNumbers: run.flatMap((done) => done.serialNumbers),
+          left: run
+            .map((done) => standing(order, done))
+            .filter((done) => done.quantity > 0),
+          takeBacks: order.takeBacks
+            .filter((back) => ids.has(back.completionId))
+            .map((back) => ({
+              ...back,
+              text: [
+                this.t()('assemblyTakenBackLine').replace(
+                  '{pieces}',
+                  this.format().quantity(String(back.quantity), 'EA'),
+                ),
+                this.format().period(back.takenBackAt, back.takenBackAt),
+                back.takenBackBy,
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            })),
         };
       },
-    ),
+    );
+  });
+  protected readonly canTakeBack = computed(
+    () =>
+      this.order()?.state !== 'cancelled' &&
+      this.may(
+        assemblyGrants.create,
+        assemblyGrants.complete,
+        assemblyGrants.stock,
+      ),
   );
   protected aheadOf(row: ComponentRow) {
     return this.siblings().filter(
@@ -1196,6 +1391,23 @@ export class AssemblyOrderDetail {
   protected readonly quantity = new FormControl('', { nonNullable: true });
   protected readonly total = new FormControl('', { nonNullable: true });
   protected readonly serials = new FormControl('', { nonNullable: true });
+  private readonly takeBackDialog = viewChild<HlmDialog>('takeBackDialog');
+  /** The reports of the line whose pieces are taken back, with what is left. */
+  protected readonly reports = signal<readonly AssemblyCompletion[]>([]);
+  protected readonly report = new FormControl('', { nonNullable: true });
+  private readonly reportId = toSignal(this.report.valueChanges, {
+    initialValue: '',
+  });
+  protected readonly reported = computed(() =>
+    this.reports().find(({ commandId }) => commandId === this.reportId()),
+  );
+  protected readonly backQuantity = new FormControl('', { nonNullable: true });
+  protected readonly reason = new FormControl('', { nonNullable: true });
+  /** The serial numbers to take back; a single one needs no choice. */
+  protected readonly chosen = linkedSignal<ReadonlySet<string>>(() => {
+    const serials = this.reported()?.serialNumbers ?? [];
+    return new Set(serials.length === 1 ? serials : []);
+  });
   protected readonly busy = signal(false);
   protected readonly dialogNotice = signal<string | null>(null);
   /** The entry Inventory refused for missing parts; sent again it finishes. */
@@ -1218,7 +1430,8 @@ export class AssemblyOrderDetail {
       (this.order()?.state === 'open' || this.behind()) &&
       !this.busy() &&
       this.dialog()?.stateComputed() !== 'open' &&
-      this.lowerDialog()?.stateComputed() !== 'open',
+      this.lowerDialog()?.stateComputed() !== 'open' &&
+      this.takeBackDialog()?.stateComputed() !== 'open',
   );
   private readonly abort = new AbortController();
   protected readonly allowedText = computed(() => {
@@ -1237,6 +1450,9 @@ export class AssemblyOrderDetail {
       this.quantity.valueChanges,
       this.serials.valueChanges,
       this.total.valueChanges,
+      this.report.valueChanges,
+      this.backQuantity.valueChanges,
+      this.reason.valueChanges,
     )
       .pipe(takeUntilDestroyed())
       .subscribe(() => {
@@ -1371,16 +1587,18 @@ export class AssemblyOrderDetail {
     return { ...this.scopeQuery(), unit };
   }
 
-  private failed(kind: string, problem?: string) {
-    this.notice.set({
-      text:
-        kind === 'denied'
-          ? this.t()('assemblyWriteDenied')
-          : kind === 'unknown'
-            ? this.t()('assemblyWriteUnknown')
-            : this.t()('assemblyRefused').replace('{detail}', problem ?? ''),
-      tone: 'error',
-    });
+  /** In the reader's words where Inventory's reason is known. */
+  private refused(result: Refused) {
+    if (result.kind === 'denied') return this.t()('assemblyWriteDenied');
+    if (result.kind === 'unknown') return this.t()('assemblyWriteUnknown');
+    const text = assemblyRefusals[result.reason ?? ''];
+    return text
+      ? this.t()(text)
+      : this.t()('assemblyRefused').replace('{detail}', result.problem ?? '');
+  }
+
+  private failed(result: Refused) {
+    this.notice.set({ text: this.refused(result), tone: 'error' });
   }
 
   private unitId: string | null = null;
@@ -1400,9 +1618,9 @@ export class AssemblyOrderDetail {
     if (this.abort.signal.aborted) return;
     this.busy.set(false);
     // A lost answer is asked again with the same ID.
-    if (result.kind === 'unknown') return this.failed(result.kind);
+    if (result.kind === 'unknown') return this.failed(result);
     this.unitId = null;
-    if (result.kind !== 'ok') return this.failed(result.kind, result.problem);
+    if (result.kind !== 'ok') return this.failed(result);
     const unit = result.value.units.find(({ id }) => id === unitId);
     if (unit)
       await this.router.navigate([deliveredUnitsRoute, unit.serial], {
@@ -1430,9 +1648,9 @@ export class AssemblyOrderDetail {
     );
     if (this.abort.signal.aborted) return;
     this.busy.set(false);
-    if (result.kind === 'unknown') return this.failed(result.kind);
+    if (result.kind === 'unknown') return this.failed(result);
     this.ahead = null;
-    if (result.kind !== 'ok') return this.failed(result.kind, result.problem);
+    if (result.kind !== 'ok') return this.failed(result);
     this.notice.set({
       text: this.t()('assemblyBuildAheadDone')
         .replace('{number}', result.value.number)
@@ -1495,16 +1713,7 @@ export class AssemblyOrderDetail {
     if (this.abort.signal.aborted) return;
     this.busy.set(false);
     if (result.kind !== 'ok') {
-      this.dialogNotice.set(
-        result.kind === 'denied'
-          ? this.t()('assemblyWriteDenied')
-          : result.kind === 'unknown'
-            ? this.t()('assemblyWriteUnknown')
-            : this.t()('assemblyRefused').replace(
-                '{detail}',
-                result.problem ?? '',
-              ),
-      );
+      this.dialogNotice.set(this.refused(result));
       return;
     }
     this.read.set({ kind: 'ok', value: result.value });
@@ -1514,6 +1723,78 @@ export class AssemblyOrderDetail {
         '{count}',
         String(count),
       ),
+      tone: 'success',
+    });
+    await this.loadRest(result.value, this.abort.signal);
+  }
+
+  /** The last report is proposed: a mistake is mostly seen at once. */
+  protected openTakeBack(reports: readonly AssemblyCompletion[]) {
+    this.reports.set(reports);
+    this.report.setValue(reports.at(-1)?.commandId ?? '');
+    this.backQuantity.setValue('1');
+    this.reason.setValue('');
+    this.dialogNotice.set(null);
+    this.notice.set(null);
+    this.takeBackDialog()?.open();
+  }
+
+  protected choose(serial: string, taken: boolean) {
+    const chosen = new Set(this.chosen());
+    if (taken) chosen.add(serial);
+    else chosen.delete(serial);
+    this.chosen.set(chosen);
+    this.dialogNotice.set(null);
+  }
+
+  protected async takeBack() {
+    const order = this.order();
+    const done = this.reported();
+    if (!order || !done || this.busy()) return;
+    const serialNumbers = [...this.chosen()];
+    const typed = this.backQuantity.value.trim();
+    const count = done.serialNumbers.length
+      ? serialNumbers.length
+      : /^[1-9][0-9]{0,6}$/.test(typed)
+        ? Number(typed)
+        : 0;
+    const reason = this.reason.value.trim();
+    if (!count || count > done.quantity || !reason) {
+      this.dialogNotice.set(
+        !reason && count && count <= done.quantity
+          ? this.t()('assemblyTakeBackNoReason')
+          : done.serialNumbers.length
+            ? this.t()('assemblyTakeBackNoSerial')
+            : this.t()('assemblyTakeBackInvalid').replace(
+                '{most}',
+                String(done.quantity),
+              ),
+      );
+      return;
+    }
+    const facts = { completionId: done.commandId, serialNumbers, reason };
+    const key = JSON.stringify([order.id, count, facts]);
+    if (this.command?.key !== key)
+      this.command = { key, id: crypto.randomUUID() };
+    this.busy.set(true);
+    this.dialogNotice.set(null);
+    const result = await takeBackCompletion(
+      order.id,
+      { commandId: this.command.id, quantity: count, ...facts },
+      this.api.requestHeaders(),
+      this.abort.signal,
+    );
+    if (this.abort.signal.aborted) return;
+    this.busy.set(false);
+    if (result.kind !== 'unknown') this.command = null;
+    if (result.kind !== 'ok') {
+      this.dialogNotice.set(this.refused(result));
+      return;
+    }
+    this.read.set({ kind: 'ok', value: result.value });
+    this.takeBackDialog()?.close();
+    this.notice.set({
+      text: this.t()('assemblyTakenBack').replace('{count}', String(count)),
       tone: 'success',
     });
     await this.loadRest(result.value, this.abort.signal);
@@ -1652,15 +1933,6 @@ export class AssemblyOrderDetail {
       }
     }
     this.busy.set(false);
-    this.dialogNotice.set(
-      result.kind === 'denied'
-        ? this.t()('assemblyWriteDenied')
-        : result.kind === 'unknown'
-          ? this.t()('assemblyWriteUnknown')
-          : this.t()('assemblyRefused').replace(
-              '{detail}',
-              result.problem ?? '',
-            ),
-    );
+    this.dialogNotice.set(this.refused(result));
   }
 }

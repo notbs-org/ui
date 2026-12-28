@@ -5,12 +5,13 @@ import {
   ownerRead,
   ownerRequest,
   ownerWrite,
+  reasonOf,
   writeOutcome,
   type OwnerRead,
   type OwnerWrite,
 } from './owner-client';
 
-// Assembly to order (manufacturing-v1 1.7.0, inventory-v1 1.22.0, core#854):
+// Assembly to order (manufacturing-v1 1.21.0, inventory-v1 1.35.0, core#854):
 // Manufacturing builds pieces of a Sales order line from the released BOM of
 // its article; Inventory reserves the components and books a completion.
 // The browser shows both and sends only the person's confirmed command.
@@ -56,6 +57,16 @@ export type AssemblyCompletion = {
   serialNumbers: string[];
   completedAt: string;
 };
+/** Pieces of a completion that were reported by mistake (1.21). */
+export type AssemblyTakeBack = {
+  commandId: string;
+  completionId: string;
+  quantity: number;
+  serialNumbers: string[];
+  reason: string;
+  takenBackBy: string | null;
+  takenBackAt: string;
+};
 export type AssemblyOrder = {
   id: string;
   number: string;
@@ -75,6 +86,7 @@ export type AssemblyOrder = {
   open: number;
   components: AssemblyComponent[];
   completions: AssemblyCompletion[];
+  takeBacks: AssemblyTakeBack[];
   createdAt: string;
 };
 export type AssemblyStockComponent = {
@@ -164,22 +176,67 @@ function decodeComponent(value: unknown): AssemblyComponent | null {
     : null;
 }
 
+function decodeSerials(value: unknown): string[] | null {
+  const serials = value ?? [];
+  return Array.isArray(serials) &&
+    serials.every((serial) => typeof serial === 'string' && serial.length <= 64)
+    ? serials
+    : null;
+}
+
 function decodeCompletion(value: unknown): AssemblyCompletion | null {
   if (!object(value)) return null;
   const quantity = pieces(value['quantity']);
-  const serials = value['serial_numbers'] ?? [];
+  const serialNumbers = decodeSerials(value['serial_numbers']);
   return id(value['command_id']) &&
     quantity !== null &&
     instant(value['completed_at']) &&
-    Array.isArray(serials) &&
-    serials.every((serial) => typeof serial === 'string' && serial.length <= 64)
+    serialNumbers
     ? {
         commandId: value['command_id'],
         quantity,
-        serialNumbers: serials as string[],
+        serialNumbers,
         completedAt: value['completed_at'],
       }
     : null;
+}
+
+function decodeTakeBack(value: unknown): AssemblyTakeBack | null {
+  if (!object(value)) return null;
+  const quantity = pieces(value['quantity']);
+  const serialNumbers = decodeSerials(value['serial_numbers']);
+  const { reason, taken_back_by_name: name } = value;
+  return id(value['command_id']) &&
+    id(value['completion_id']) &&
+    quantity !== null &&
+    serialNumbers &&
+    typeof reason === 'string' &&
+    reason.length <= 200 &&
+    instant(value['taken_back_at'])
+    ? {
+        commandId: value['command_id'],
+        completionId: value['completion_id'],
+        quantity,
+        serialNumbers,
+        reason,
+        takenBackBy: typeof name === 'string' ? name.slice(0, 200) : null,
+        takenBackAt: value['taken_back_at'],
+      }
+    : null;
+}
+
+/** What still stands of a completion: its pieces, without those taken back. */
+export function standing(
+  { takeBacks }: AssemblyOrder,
+  done: AssemblyCompletion,
+): AssemblyCompletion {
+  const back = takeBacks.filter((item) => item.completionId === done.commandId);
+  const gone = new Set(back.flatMap((item) => item.serialNumbers));
+  return {
+    ...done,
+    quantity: back.reduce((left, item) => left - item.quantity, done.quantity),
+    serialNumbers: done.serialNumbers.filter((serial) => !gone.has(serial)),
+  };
 }
 
 export function decodeAssemblyOrder(value: unknown): AssemblyOrder | null {
@@ -192,6 +249,11 @@ export function decodeAssemblyOrder(value: unknown): AssemblyOrder | null {
     : null;
   const completions = Array.isArray(value['completions'])
     ? value['completions'].slice(0, 1000).map(decodeCompletion)
+    : null;
+  const takeBacks = Array.isArray(value['take_backs'] ?? [])
+    ? ((value['take_backs'] ?? []) as unknown[])
+        .slice(0, 1000)
+        .map(decodeTakeBack)
     : null;
   const {
     assembly_order_number: number,
@@ -224,6 +286,8 @@ export function decodeAssemblyOrder(value: unknown): AssemblyOrder | null {
     components.some((item) => !item) ||
     !completions ||
     completions.some((item) => !item) ||
+    !takeBacks ||
+    takeBacks.some((item) => !item) ||
     !instant(value['created_at'])
   )
     return null;
@@ -252,6 +316,7 @@ export function decodeAssemblyOrder(value: unknown): AssemblyOrder | null {
     open,
     components: components as AssemblyComponent[],
     completions: completions as AssemblyCompletion[],
+    takeBacks: takeBacks as AssemblyTakeBack[],
     createdAt: value['created_at'],
   };
 }
@@ -472,6 +537,36 @@ export function lowerAssemblyOrder(
   );
 }
 
+/** Takes pieces of one completion back that were reported by mistake; their
+ * parts are reserved for this order again (manufacturing 1.21). */
+export function takeBackCompletion(
+  orderId: string,
+  command: {
+    commandId: string;
+    completionId: string;
+    quantity: number;
+    serialNumbers: readonly string[];
+    reason: string;
+  },
+  headers: Headers,
+  signal: AbortSignal,
+): Promise<OwnerWrite<AssemblyOrder>> {
+  return ownerWrite(
+    `${ordersPath}/${orderId}/take-backs`,
+    {
+      command_id: command.commandId,
+      completion_id: command.completionId,
+      quantity: ea(command.quantity),
+      ...(command.serialNumbers.length
+        ? { serial_numbers: command.serialNumbers }
+        : {}),
+      reason: command.reason,
+    },
+    { headers, signal },
+    decodeAssemblyOrder,
+  );
+}
+
 /** A refused completion with Inventory's facts (manufacturing 1.8): the
  * components still to reserve, or the pieces left to complete. */
 export type AssemblyCompletionResult =
@@ -479,6 +574,7 @@ export type AssemblyCompletionResult =
   | {
       kind: 'conflict';
       problem?: string;
+      reason?: string;
       missing: ({ sku: string } & PartFigure)[];
       piecesLeft: number | null;
     };
@@ -520,8 +616,10 @@ export async function completeAssemblyOrder(
               : [];
           })
         : [];
+      const reason = reasonOf(facts);
       return {
         kind: 'conflict',
+        ...(reason ? { reason } : {}),
         ...(typeof facts['code'] === 'string'
           ? { problem: facts['code'] }
           : {}),

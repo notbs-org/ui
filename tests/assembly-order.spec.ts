@@ -856,6 +856,47 @@ test('fixture: the rest of an assembly order is not built any more', async ({
   await expect(open).toHaveCount(0);
 });
 
+test('fixture: a piece reported by mistake is taken back and finished again', async ({
+  page,
+  baseURL,
+}) => {
+  const line = await openAssembly(page, baseURL);
+  line.machine();
+  await page.clock.runFor(5_000);
+  await expect(line.main).toContainText('1 of 2 finished');
+  const undo = line.main.getByRole('button', { name: /^Take back the report/ });
+  await undo.click();
+  const dialog = page.getByRole('dialog');
+  const confirm = dialog.getByRole('button', { name: 'Take back' });
+  // The only serial number is chosen already; a reason is needed.
+  await expect(dialog.getByRole('checkbox')).toBeChecked();
+  await confirm.click();
+  await expect(dialog).toContainText('Enter a reason.');
+  await dialog.getByLabel('Reason').fill('Counted twice');
+  await confirm.click();
+  await expect(line.main).toContainText('Taken back: 1 EA.');
+  await expect(line.main).toContainText('0 of 2 finished');
+  // The report stays, with the take-back next to it.
+  await expect(line.main).toContainText('Counted twice');
+  await expect(undo).toHaveCount(0);
+
+  line.machine();
+  await page.clock.runFor(5_000);
+  await expect(line.main).toContainText('1 of 2 finished');
+  // A delivered piece is not taken back; the refusal says what to do.
+  await page.route('**/take-backs', (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/problem+json',
+      json: { code: 'inventory_refused', reason: 'already_shipped' },
+    }),
+  );
+  await undo.click();
+  await dialog.getByLabel('Reason').fill('Counted twice');
+  await confirm.click();
+  await expect(dialog).toContainText('Book the return from the customer');
+});
+
 test('fixture: an assembly order without a finished piece is dropped', async ({
   page,
   baseURL,

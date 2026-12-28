@@ -69,6 +69,8 @@ const en: Record<string, string> = {
   'assembly-order.completed#detail': '{lines}',
   'assembly-order.lowered':
     'Assembly order {number}: {quantity} instead of {lines}',
+  'assembly-order.taken-back': 'Report taken back for {number}',
+  'assembly-order.taken-back#detail': '{lines} · {reason}',
   // Documents linked to the record (Documents)
   'document.linked': 'Document added: {title}',
   'document.revised': 'Document revised: {title}',
@@ -330,6 +332,8 @@ const de: Record<string, string> = {
   'assembly-order.completed': 'Fertig montiert für {number}',
   'assembly-order.completed#detail': '{lines}',
   'assembly-order.lowered': 'Montageauftrag {number}: {quantity} statt {lines}',
+  'assembly-order.taken-back': 'Fertigmeldung zurückgenommen für {number}',
+  'assembly-order.taken-back#detail': '{lines} · {reason}',
   'document.linked': 'Dokument hinzugefügt: {title}',
   'document.revised': 'Dokument überarbeitet: {title}',
   'document.revised#detail': 'Version {version}',

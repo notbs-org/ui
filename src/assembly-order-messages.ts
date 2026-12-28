@@ -104,6 +104,31 @@ export const assemblyEn = {
   assemblyWriteUnknown:
     'The answer was lost. Try again; nothing is booked twice.',
   assemblyCompletions: 'Finished pieces',
+  assemblyTakeBack: 'Take back',
+  assemblyTakeBackOf: 'Take back the report of {when}',
+  assemblyTakeBackTitle: 'Take back finished pieces',
+  assemblyTakeBackHelp:
+    'For pieces reported by mistake. They leave the stock, their parts come back and are reserved for this order again.',
+  assemblyTakeBackReport: 'Report',
+  assemblyTakeBackSerials: 'Serial numbers',
+  assemblyTakeBackQuantity: 'Pieces to take back',
+  assemblyTakeBackReason: 'Reason',
+  assemblyTakeBackNoReason: 'Enter a reason.',
+  assemblyTakeBackNoSerial: 'Choose at least one serial number.',
+  assemblyTakeBackInvalid: 'Enter whole pieces from 1 to {most}.',
+  assemblyTakenBack: 'Taken back: {count} EA. They are open again.',
+  assemblyTakenBackLine: 'Taken back: {pieces}',
+  assemblyWhyOrderCancelled:
+    'The customer order was cancelled. Correct the stock in the warehouse instead.',
+  assemblyWhyShipped:
+    'It has already been delivered. Book the return from the customer instead.',
+  assemblyWhyInstalled: 'It is already built into another assembly.',
+  assemblyWhyNotInStock:
+    'The finished pieces are no longer in stock. Check the stock in the warehouse.',
+  assemblyWhySerialUsed:
+    'A serial number is already in use. Enter another one.',
+  assemblyWhyFileStarted:
+    'A product file is already started for this order. Finish it with its serial number.',
   assemblyNothingOpen:
     'Everything is finished; what the order needs is reserved for it and ready to ship.',
   assemblyCreate: 'Create assembly',
@@ -238,6 +263,32 @@ export const assemblyDe: Record<keyof typeof assemblyEn, string> = {
   assemblyWriteUnknown:
     'Die Antwort ging verloren. Versuche es erneut; nichts wird doppelt gebucht.',
   assemblyCompletions: 'Fertigmeldungen',
+  assemblyTakeBack: 'Zurücknehmen',
+  assemblyTakeBackOf: 'Meldung von {when} zurücknehmen',
+  assemblyTakeBackTitle: 'Fertige Stück zurücknehmen',
+  assemblyTakeBackHelp:
+    'Für versehentlich gemeldete Stück. Sie gehen aus dem Lager, ihre Teile kommen zurück und sind wieder für diesen Auftrag reserviert.',
+  assemblyTakeBackReport: 'Meldung',
+  assemblyTakeBackSerials: 'Seriennummern',
+  assemblyTakeBackQuantity: 'Stück zurücknehmen',
+  assemblyTakeBackReason: 'Grund',
+  assemblyTakeBackNoReason: 'Gib einen Grund ein.',
+  assemblyTakeBackNoSerial: 'Wähle mindestens eine Seriennummer.',
+  assemblyTakeBackInvalid: 'Gib ganze Stück von 1 bis {most} ein.',
+  assemblyTakenBack: 'Zurückgenommen: {count} Stück. Sie sind wieder offen.',
+  assemblyTakenBackLine: 'Zurückgenommen: {pieces}',
+  assemblyWhyOrderCancelled:
+    'Der Kundenauftrag wurde storniert. Korrigiere stattdessen den Bestand im Lager.',
+  assemblyWhyShipped:
+    'Das Stück ist schon ausgeliefert. Buche stattdessen die Rücknahme vom Kunden.',
+  assemblyWhyInstalled:
+    'Das Stück ist schon in eine andere Baugruppe eingebaut.',
+  assemblyWhyNotInStock:
+    'Die fertigen Stück sind nicht mehr im Lager. Prüfe dort den Bestand.',
+  assemblyWhySerialUsed:
+    'Eine Seriennummer ist schon vergeben. Gib eine andere ein.',
+  assemblyWhyFileStarted:
+    'Für diesen Auftrag ist schon eine Produktakte begonnen. Melde sie mit ihrer Seriennummer fertig.',
   assemblyNothingOpen:
     'Alles fertig; was der Auftrag braucht, ist für ihn reserviert und versandbereit.',
   assemblyCreate: 'Montage anlegen',

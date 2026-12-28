@@ -15,6 +15,8 @@ export type OwnerWrite<T> =
   | {
       kind: 'denied' | 'missing' | 'conflict' | 'invalid' | 'unknown';
       problem?: string;
+      /** The owner's stable code within `problem`, such as `already_shipped`. */
+      reason?: string;
       /** Why the owner refused, when it says so (core#855). */
       refusal?: Refusal;
     };
@@ -56,11 +58,18 @@ export function ownerRequest(
   });
 }
 
+export function reasonOf(problem: Record<string, unknown>): string | null {
+  const { reason } = problem;
+  return typeof reason === 'string' && /^[a-z_]{1,40}$/.test(reason)
+    ? reason
+    : null;
+}
+
 /** The machine-readable `code` (or `type`) of a problem+json answer, and
  * the refusal it explains. */
 async function problemOf(
   response: Response,
-): Promise<{ problem?: string; refusal?: Refusal }> {
+): Promise<{ problem?: string; reason?: string; refusal?: Refusal }> {
   const type = response.headers.get('Content-Type')?.split(';')[0]?.trim();
   if (type !== 'application/problem+json') {
     void response.body?.cancel().catch(() => undefined);
@@ -81,8 +90,10 @@ async function problemOf(
     typeof detail === 'string' ? detail : null,
     fields,
   );
+  const reason = reasonOf(fields);
   return {
     ...(problem ? { problem } : {}),
+    ...(reason ? { reason } : {}),
     ...(refusal ? { refusal } : {}),
   };
 }

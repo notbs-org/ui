@@ -38,6 +38,7 @@ const orderPath = new RegExp(`^${ordersPath}/([0-9a-f-]{36})$`);
 const completionPath = new RegExp(
   `^${ordersPath}/([0-9a-f-]{36})/completions$`,
 );
+const takeBackPath = new RegExp(`^${ordersPath}/([0-9a-f-]{36})/take-backs$`);
 const quantityPath = new RegExp(`^${ordersPath}/([0-9a-f-]{36})/quantity$`);
 const latePartsPath =
   /^\/v1\/inventory\/assembly-orders\/([0-9a-f-]{36})\/late-parts$/;
@@ -64,6 +65,11 @@ export function assemblyPermission(method, path, query) {
       ? ['manufacturing.assembly-order.create']
       : ['manufacturing.assembly-order.read'];
   if (orderPath.test(path)) return ['manufacturing.assembly-order.read'];
+  if (takeBackPath.test(path))
+    return [
+      'manufacturing.assembly-order.create',
+      'manufacturing.assembly-order.complete',
+    ];
   if (quantityPath.test(path)) return ['manufacturing.assembly-order.create'];
   if ([completionPath, latePartsPath, unitsPath].some((p) => p.test(path)))
     return ['manufacturing.assembly-order.complete'];
@@ -207,6 +213,7 @@ export function createAssemblyScenario(
         quantity: ea(part.per * assembly.quantity),
       })),
       completions: assembly.completions,
+      ...(assembly.takeBacks ? { take_backs: assembly.takeBacks } : {}),
       created_by: actor,
       created_at: assembly.createdAt,
     };
@@ -375,6 +382,54 @@ export function createAssemblyScenario(
       free.set(sku, free.get(sku) + back);
     }
     return { status: 200, json: view(assembly) };
+  };
+
+  /** Pieces reported by mistake: their parts are reserved again. */
+  const takeBack = (assembly, body) => {
+    const taken = (assembly.takeBacks ??= []);
+    if (taken.some((item) => item.command_id === body?.command_id))
+      return { status: 200, json: view(assembly) };
+    const count = Number(body?.quantity?.value);
+    const done = assembly.completions.find(
+      (item) => item.command_id === body?.completion_id,
+    );
+    const numbers = body?.serial_numbers ?? done?.serial_numbers ?? [];
+    if (!numbers.every((value) => ready.includes(value)))
+      return {
+        status: 409,
+        problem: true,
+        json: {
+          status: 409,
+          code: 'inventory_refused',
+          detail: 'It has been shipped',
+          reason: 'already_shipped',
+        },
+      };
+    for (const value of numbers) {
+      ready.splice(ready.indexOf(value), 1);
+      (assembly.units ??= []).push({
+        instance_id: crypto.randomUUID(),
+        serial_number: value,
+        finished: false,
+      });
+    }
+    for (const { sku, per } of components) {
+      const used = per * count;
+      assembly.consumed.set(sku, assembly.consumed.get(sku) - used);
+      assembly.reserved.set(sku, assembly.reserved.get(sku) + used);
+    }
+    assembly.completed -= count;
+    taken.push({
+      command_id: body.command_id,
+      completion_id: body.completion_id,
+      quantity: body.quantity,
+      serial_numbers: numbers,
+      reason: body.reason,
+      taken_back_by: actor,
+      ...(actorName ? { taken_back_by_name: actorName } : {}),
+      taken_back_at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    });
+    return { status: 201, json: view(assembly) };
   };
 
   const complete = (assembly, body) => {
@@ -640,6 +695,13 @@ export function createAssemblyScenario(
       const found = assemblies.find((a) => a.id === completion[1]);
       return found
         ? complete(found, body)
+        : problem(404, 'not_found', 'No such assembly order');
+    }
+    const back = takeBackPath.exec(path);
+    if (back && method === 'POST') {
+      const found = assemblies.find((a) => a.id === back[1]);
+      return found
+        ? takeBack(found, body)
         : problem(404, 'not_found', 'No such assembly order');
     }
     const fewer = quantityPath.exec(path);
