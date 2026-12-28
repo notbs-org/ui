@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { workloadScenario } from '../scripts/mock/workload.mjs';
+import { workingTime } from '../scripts/mock/working-time.mjs';
 import { openFixtureWorkspace, scope } from './support/fixture';
 
 // The costs of a running order, what is ready to bill, deliveries abroad and
@@ -142,6 +144,14 @@ async function serve(
 ) {
   const reads: URL[] = [];
   const posted: Record<string, unknown>[] = [];
+  const plan = workloadScenario([
+    {
+      id: orderId,
+      number: 'SO-00000111',
+      customer: 'Alpen Fördertechnik GmbH',
+    },
+  ]);
+  const company = workingTime();
   await openFixtureWorkspace(page, baseURL, grants, (route, url) => {
     const path = url.pathname;
     if (route.request().method() === 'POST') {
@@ -155,6 +165,14 @@ async function serve(
       return undefined;
     }
     reads.push(url);
+    const own =
+      plan.handle('GET', path, null, { permissions: grants }) ??
+      (path === '/v1/registry/functions'
+        ? company.handle('GET', path, url.searchParams, null, {
+            permissions: grants,
+          })
+        : null);
+    if (own) return route.fulfill({ status: own.status, json: own.json });
     switch (path) {
       case '/v1/sales/order-directory/combined':
       case '/v1/sales/order-directory':
@@ -297,4 +315,23 @@ test('fixture: an invoice to another EU country takes the suggested case', async
   expect(posted[0]).toMatchObject({
     vat_rates: [{ line_id: lineId, percent: '0', tax_case: 'eu_delivery' }],
   });
+});
+
+test('fixture: the order file shows the work steps of the order', async ({
+  page,
+  baseURL,
+}) => {
+  await serve(page, baseURL, [
+    'sales.order.read',
+    'manufacturing.workload.read',
+  ]);
+  await visit(page, `/sales/orders/${orderId}/file?${query}`);
+  const main = page.getByRole('main');
+  await main.getByRole('tab', { name: 'Work steps' }).click();
+  await expect(main.getByText('5-axis milling').first()).toBeVisible();
+  await expect(main).toContainText('44 h');
+  // Without the right to change them, there is nothing to report or edit.
+  await expect(
+    main.getByRole('button', { name: 'Report as done' }),
+  ).toHaveCount(0);
 });
