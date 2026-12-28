@@ -126,7 +126,7 @@ test('fixture: the key figures show whether the purchase price is good', async (
   // The chart tells about the purchase next to the pointer.
   const point = panel.getByTestId('price-point');
   await expect(point.getByRole('link')).toHaveText('PO-00000003');
-  const plot = panel.getByRole('img', { name: /^Price per piece from/ });
+  const plot = panel.getByRole('img', { name: /^Unit price from/ });
   await plot.click({ position: { x: 5, y: 40 } });
   await expect(point).toContainText('EUR 5.00');
   await expect(point.getByRole('link')).toHaveAttribute(

@@ -276,8 +276,6 @@
                       {{ part.name }}
                       @if (part.lot) {
                         · {{ t()('unitLotText').replace('{lot}', part.lot) }}
-                      } @else if (places().length > 1) {
-                        <span>{{ t()('goodsReceiptNoShelfYet') }}</span>
                       }
                     </span>
                     <button

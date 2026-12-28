@@ -41,7 +41,6 @@ export const goodsReceiptEn = {
   goodsReceiptFor: 'for',
   goodsReceiptToStock: 'for stock',
   goodsReceiptLiesIn: 'already lies in {shelf}',
-  goodsReceiptNoShelfYet: 'on no shelf yet',
   goodsReceiptShelves: 'Shelves',
   goodsReceiptCounted: 'Counted',
   goodsReceiptOutlined: 'Outlined is the shelf where the article already lies.',
@@ -128,7 +127,6 @@ export const goodsReceiptDe: typeof goodsReceiptEn = {
   goodsReceiptFor: 'für',
   goodsReceiptToStock: 'fürs Lager',
   goodsReceiptLiesIn: 'liegt schon in {shelf}',
-  goodsReceiptNoShelfYet: 'noch in keinem Regal',
   goodsReceiptShelves: 'Regale',
   goodsReceiptCounted: 'Gezählt',
   goodsReceiptOutlined:
