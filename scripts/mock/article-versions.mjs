@@ -144,6 +144,7 @@ export function createArticleVersionScenario(
           json: {
             article_id: articleId,
             current_version_id: current(articleId)?.id ?? null,
+            stock: { unit: 'EA', increment: '1' },
             items: [...list]
               .sort(
                 (a, b) =>

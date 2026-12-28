@@ -95,6 +95,7 @@ const versions = ['v1.0', 'v2.0'].map((label, index) => ({
 export const stockRunVersions = (article_id) => ({
   article_id,
   current_version_id: versions[1].id,
+  stock: { unit: 'EA', increment: '1' },
   items: versions.map((item) => ({ ...item, article_id })).reverse(),
 });
 
