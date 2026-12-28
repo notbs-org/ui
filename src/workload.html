@@ -395,11 +395,15 @@
                     </td>
                     <th hlmTd scope="row" class="text-start sm:min-w-48">
                       @if (job.kind === 'order') {
-                        <nabs-record-link kind="sales-order" [ref]="job.id">{{
-                          name(job)
-                        }}</nabs-record-link>
+                        <nabs-record-link
+                          class="whitespace-nowrap"
+                          kind="sales-order"
+                          [ref]="job.id"
+                          >{{ name(job) }}</nabs-record-link
+                        >
                       } @else {
                         <a
+                          class="whitespace-nowrap"
                           [routerLink]="quotationRoute(job.id)"
                           [queryParams]="scope()"
                           >{{ name(job) }}</a

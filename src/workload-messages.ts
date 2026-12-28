@@ -136,7 +136,7 @@ export const workloadDe = {
   workloadRetry: 'Erneut versuchen',
   workloadTruncated:
     'Es gibt mehr offene Aufträge oder Angebote, als hier gezählt werden.',
-  workloadLate: 'Wird nicht rechtzeitig fertig',
+  workloadLate: 'Wird zu spät',
   workloadNoSteps: 'Ohne Stunden',
   workloadNoStepsHint:
     'Auch diese Aufträge kosten Zeit, aber niemand hat gesagt, wie viel. Ergänze ihre Arbeitsschritte.',
