@@ -791,12 +791,21 @@ test('fixture: an assembly order says when its order needs more or fewer pieces'
   await expect(line.main).toContainText(
     'The order needs only 1. Built or planned beyond that: 1.',
   );
-  await visit(page, orderPage);
-  await expect(page.getByRole('region', { name: 'Assembly' })).toContainText(
-    'The order needs only 1.',
+  // Sales changes the quantity while the page is open.
+  pieces = '3';
+  await page.clock.runFor(5_000);
+  await expect(line.main).toContainText(
+    'The order needs 3. Built or planned so far: 2.',
   );
+  await expect(line.main).not.toContainText('Order quantity changed');
+  pieces = '1';
+  await visit(page, orderPage);
+  const assembly = page.getByRole('region', { name: 'Assembly' });
+  await expect(assembly).toContainText('The order needs only 1.');
 
   pieces = '3';
+  await page.clock.runFor(15_000);
+  await expect(assembly).not.toContainText('Order quantity changed');
   line.scenario.receive('SPR-2005', 1);
   line.machine();
   line.machine();

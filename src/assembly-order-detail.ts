@@ -9,6 +9,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { whileVisible } from './while-visible';
 import { RecordIcon } from './record-icon';
 import { ArticleVersionBadge, PartIcon } from './article-version';
 import { AssistantPanel } from './assistant-panel';
@@ -335,9 +336,11 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
           </dl>
           @if (quantityNote(); as text) {
             <p class="mt-3 mb-0 flex flex-wrap items-center gap-2">
-              <nabs-status-label tone="warning" icon="attention">{{
-                t()('assemblyOrderChanged')
-              }}</nabs-status-label>
+              @if (saved.state === 'completed' || surplus()) {
+                <nabs-status-label tone="warning" icon="attention">{{
+                  t()('assemblyOrderChanged')
+                }}</nabs-status-label>
+              }
               <span>{{ text }}</span>
             </p>
           } @else if (canShip()) {
@@ -856,23 +859,32 @@ export class AssemblyOrderDetail {
       ) ?? null
     );
   });
-  /** The order's quantity was changed after this assembly order was made. */
-  protected readonly quantityNote = computed(() => {
+  /** Pieces the line needs, and those its assembly orders have built or planned. */
+  private readonly needed = computed(() => {
     const order = this.order();
     const line = this.salesOrder()?.lines.find(
       ({ id }) => id?.toLowerCase() === order?.lineId,
     );
-    if (!order || !line || order.state === 'cancelled') return '';
+    if (!order || !line || order.state === 'cancelled') return null;
     const own = this.siblings().filter(({ lineId }) => lineId === order.lineId);
     // This order counts as it was read last; without the others nothing is said.
-    if (!own.some(({ id }) => id === order.id)) return '';
-    const ordered = Number(line.pieces);
-    const planned = assembledPieces(own);
-    if (planned > ordered)
+    if (!own.some(({ id }) => id === order.id)) return null;
+    return { ordered: Number(line.pieces), planned: assembledPieces(own) };
+  });
+  protected readonly surplus = computed(() => {
+    const needed = this.needed();
+    return needed ? Math.max(needed.planned - needed.ordered, 0) : 0;
+  });
+  /** The order needs more or fewer pieces than its assembly orders make. */
+  protected readonly quantityNote = computed(() => {
+    const needed = this.needed();
+    if (!needed) return '';
+    const { ordered, planned } = needed;
+    if (this.surplus())
       return this.t()('assemblySurplus')
         .replace('{ordered}', String(ordered))
-        .replace('{count}', String(planned - ordered));
-    return planned < ordered && order.state === 'completed'
+        .replace('{count}', String(this.surplus()));
+    return planned < ordered
       ? this.t()('assemblyOrderNeedsMore')
           .replace('{ordered}', String(ordered))
           .replace('{planned}', String(planned))
@@ -1135,22 +1147,11 @@ export class AssemblyOrderDetail {
     });
     effect((onCleanup) => {
       if (!this.following()) return;
-      const controller = new AbortController();
-      let reading = false;
-      const read = async () => {
-        if (reading || document.visibilityState !== 'visible') return;
-        reading = true;
-        await this.refresh(controller.signal);
-        reading = false;
-      };
-      untracked(() => void read());
-      const timer = setInterval(read, refreshEvery);
-      document.addEventListener('visibilitychange', read);
-      onCleanup(() => {
-        controller.abort();
-        clearInterval(timer);
-        document.removeEventListener('visibilitychange', read);
-      });
+      const { next, stop } = whileVisible(refreshEvery, (signal) =>
+        this.refresh(signal),
+      );
+      untracked(() => void next());
+      onCleanup(stop);
     });
   }
 
@@ -1197,11 +1198,13 @@ export class AssemblyOrderDetail {
   private async refresh(signal: AbortSignal) {
     const known = this.order();
     if (!known || !this.api.credentialStillCurrent()) return;
-    const read = await readAssemblyOrder(
-      known.id,
-      this.api.requestHeaders(),
-      signal,
-    );
+    const headers = this.api.requestHeaders();
+    const [read, sales] = await Promise.all([
+      readAssemblyOrder(known.id, headers, signal),
+      this.api.grant()?.permissions.includes(salesOrderRead)
+        ? readSalesOrderDetail(known.salesOrderId, headers, signal)
+        : null,
+    ]);
     if (signal.aborted || read.kind === 'unavailable') return;
     if (read.kind !== 'ok') {
       this.read.set(read);
@@ -1218,6 +1221,12 @@ export class AssemblyOrderDetail {
       )
         this.command = null;
     }
+    // Sales may have changed the quantity meanwhile.
+    if (
+      sales?.kind === 'found' &&
+      JSON.stringify(sales.order) !== JSON.stringify(this.salesOrder())
+    )
+      this.behind.set(true);
     if (this.behind() && (await this.loadRest(read.value, signal)))
       this.behind.set(false);
   }

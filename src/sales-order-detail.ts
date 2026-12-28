@@ -77,6 +77,7 @@ import {
 } from './sales-api';
 import { openPdfBlob } from './owner-pdf';
 import { SalesOrderConfirm } from './sales-order-confirm';
+import { whileVisible } from './while-visible';
 import { OrderChangeHeld } from './order-change-held';
 import { SalesOrderDetails } from './sales-order-details';
 import { SalesOrderActions, type ActionOrder } from './sales-order-actions';
@@ -110,6 +111,8 @@ import { DocumentTitle } from './document-title';
 import { OrderViews } from './order-views';
 import { salesOrderFileSegment } from './sales-order-flow';
 
+/** How often an open order is read again, in milliseconds. */
+const refreshEvery = 15_000;
 type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
 
 @Component({
@@ -2130,6 +2133,14 @@ export class SalesOrderDetail {
     });
     effect((onCleanup) => {
       const access = this.access();
+      if (!access.id) return;
+      onCleanup(
+        whileVisible(refreshEvery, (signal) => this.refresh(access, signal))
+          .stop,
+      );
+    });
+    effect((onCleanup) => {
+      const access = this.access();
       this.retry();
       this.pdfController?.abort();
       this.pdfBusy.set(false);
@@ -2150,6 +2161,30 @@ export class SalesOrderDetail {
           this.result.set(result);
       });
     });
+  }
+
+  /** What others changed meanwhile, unless something is being entered here. */
+  private async refresh(access: { id: string | null }, signal: AbortSignal) {
+    const known = this.result();
+    const entering = () =>
+      !!this.orderEditor()?.mode() ||
+      !!document.querySelector('.ng-dirty, [role="dialog"]');
+    if (known?.kind !== 'found' || entering()) return;
+    if (!access.id || !this.api.credentialStillCurrent()) return;
+    const read = await readSalesOrderDetail(
+      access.id,
+      this.api.requestHeaders(),
+      signal,
+    );
+    if (
+      !signal.aborted &&
+      read.kind === 'found' &&
+      this.access() === access &&
+      this.result() === known &&
+      !entering() &&
+      JSON.stringify(read.order) !== JSON.stringify(known.order)
+    )
+      this.result.set(read);
   }
 
   protected retryRead() {
