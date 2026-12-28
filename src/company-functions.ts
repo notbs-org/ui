@@ -25,6 +25,7 @@ export interface CompanyFunctions {
   readonly warehouse: boolean;
   readonly workingTime: boolean;
   readonly bankStatement: boolean;
+  readonly workload: boolean;
   /** Nobody is to be invited; the first setup does not ask for it. */
   readonly worksAlone: boolean;
 }
@@ -33,6 +34,7 @@ const none: CompanyFunctions = {
   warehouse: true,
   workingTime: false,
   bankStatement: false,
+  workload: false,
   worksAlone: false,
 };
 
@@ -52,6 +54,7 @@ function decodeFunctions(value: unknown): CompanyFunctions | null {
         warehouse: body['warehouse'] !== false,
         workingTime: body['working_time'] === true,
         bankStatement: body['bank_statement'] === true,
+        workload: body['workload'] === true,
         worksAlone: body['works_alone'] === true,
       }
     : null;
@@ -68,6 +71,7 @@ export class CompanyFunctionsSetting {
   readonly warehouse = computed(() => this.settings()?.warehouse ?? true);
   readonly workingTime = computed(() => !!this.settings()?.workingTime);
   readonly bankStatement = computed(() => !!this.settings()?.bankStatement);
+  readonly workload = computed(() => !!this.settings()?.workload);
   private controller?: AbortController;
   private readonly attempt = signal(0);
 
@@ -100,6 +104,7 @@ export class CompanyFunctionsSetting {
         warehouse: next.warehouse,
         working_time: next.workingTime,
         bank_statement: next.bankStatement,
+        workload: next.workload,
         works_alone: next.worksAlone,
       },
       { headers: this.api.requestHeaders(), signal, method: 'PUT' },
@@ -116,7 +121,12 @@ export class CompanyFunctionsSetting {
 }
 
 type Choice = {
-  key: 'warehouse' | 'manufacturing' | 'workingTime' | 'bankStatement';
+  key:
+    | 'warehouse'
+    | 'manufacturing'
+    | 'workload'
+    | 'workingTime'
+    | 'bankStatement';
   label: Message;
   hint: Message;
   /** What else to know in the current state. */
@@ -221,6 +231,12 @@ export class CompanyFunctionsCard {
         : []),
       ...(functions
         ? ([
+            {
+              key: 'workload',
+              label: 'functionWorkload',
+              hint: 'functionWorkloadHint',
+              on: functions.workload,
+            },
             {
               key: 'workingTime',
               label: 'functionWorkingTime',

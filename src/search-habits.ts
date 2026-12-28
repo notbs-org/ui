@@ -43,6 +43,7 @@ const pageWords: Readonly<Record<string, Message>> = {
   'master-data-import': 'importWords',
   'stock-correction': 'stockCorrectionWords',
   'working-time': 'workingTimeWords',
+  workload: 'workloadWords',
 };
 
 /** Every page of the menu the person may open, with the words that find it. */

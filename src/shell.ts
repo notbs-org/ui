@@ -150,7 +150,11 @@ export class Shell {
     ]),
     features: new Set([
       ...(this.assembly.active() ? ['assembly'] : []),
-      ...(this.assembly.tradesOnly() ? [] : ['manufacturing']),
+      // Contract manufacturers need no own assembly for their workload.
+      ...(this.assembly.tradesOnly() && !this.functions.workload()
+        ? []
+        : ['manufacturing']),
+      ...(this.functions.workload() ? ['workload'] : []),
       ...(this.functions.warehouse() ? ['warehouse'] : []),
       ...(this.functions.bankStatement() ? ['bank-statement'] : []),
       ...(this.functions.workingTime() ? ['working-time'] : []),

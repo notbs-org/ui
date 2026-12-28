@@ -17,6 +17,7 @@ import {
   LucideCalculator,
   LucideCalendarClock,
   LucideCoins,
+  LucideFactory,
   LucideList,
   LucideUser,
 } from '@lucide/angular';
@@ -24,6 +25,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ActionIcon } from './action-icon';
 import { ArticleApi, isArticleId, salesOrderRead } from './article-api';
+import { CompanyFunctionsSetting } from './company-functions';
 import { calculationsRoute } from './calculation-list-api';
 import {
   documentGrants,
@@ -78,6 +80,8 @@ import {
 } from './sales-order-flow';
 import { Feedback } from './ui';
 import { Values } from './values';
+import { OrderWorkSteps } from './work-steps';
+import { workloadGrants } from './workload-api';
 
 type SavedOrder = Extract<
   Awaited<ReturnType<typeof readSalesOrderDetail>>,
@@ -103,6 +107,7 @@ const failure = (kind: string) =>
     HlmTableImports,
     OrderCostsTable,
     OrderViews,
+    OrderWorkSteps,
     RecordFile,
   ],
   template: `
@@ -230,6 +235,11 @@ const failure = (kind: string) =>
         </div>
       }
     </ng-template>
+    <ng-template #workSteps>
+      @if (saved(); as order) {
+        <nabs-order-work-steps [orderId]="order.id" />
+      }
+    </ng-template>
     <ng-template #costTable>
       @if (order(); as saved) {
         @if (typeof saved === 'object') {
@@ -258,6 +268,8 @@ export class SalesOrderFile {
     requireSync: true,
   });
   private readonly linesTemplate = viewChild<TemplateRef<unknown>>('lines');
+  private readonly stepsTemplate = viewChild<TemplateRef<unknown>>('workSteps');
+  private readonly functions = inject(CompanyFunctionsSetting);
   private readonly costsTemplate = viewChild<TemplateRef<unknown>>('costTable');
 
   private readonly access = computed(
@@ -424,7 +436,7 @@ export class SalesOrderFile {
       : null;
   });
 
-  private readonly saved = computed(() => {
+  protected readonly saved = computed(() => {
     const order = this.order();
     return typeof order === 'object' ? order : null;
   });
@@ -662,6 +674,7 @@ export class SalesOrderFile {
   protected readonly tabs = computed((): FileTab[] => {
     const template = this.linesTemplate();
     const costs = this.costsTemplate();
+    const steps = this.stepsTemplate();
     const order = this.saved();
     if (!order) return [];
     return [
@@ -673,6 +686,19 @@ export class SalesOrderFile {
               icon: LucideList,
               count: order.lines.length,
               template,
+            },
+          ]
+        : []),
+      ...(steps &&
+      order.orderNumber &&
+      this.functions.workload() &&
+      this.api.grant()?.permissions.includes(workloadGrants.read)
+        ? [
+            {
+              id: 'work-steps',
+              label: this.t()('workSteps'),
+              icon: LucideFactory,
+              template: steps,
             },
           ]
         : []),

@@ -141,6 +141,7 @@ test('fixture: an administrator switches it on; without it nothing shows', async
     revision: 2,
     working_time: true,
     bank_statement: true,
+    workload: true,
     works_alone: false,
     warehouse: true,
   });

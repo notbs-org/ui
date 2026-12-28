@@ -1,0 +1,482 @@
+<nabs-page-heading
+  [title]="t()('workload')"
+  [description]="t()('workloadGuide')"
+>
+  @if (maySetUp()) {
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      aria-haspopup="dialog"
+      (click)="edit()"
+    >
+      <nabs-action-icon action="create" />
+      {{ t()('machineGroupAdd') }}
+    </button>
+  }
+</nabs-page-heading>
+<nabs-feedback tone="error" [message]="problem() ? t()(problem()!) : ''" />
+@let state = loaded();
+@switch (state.kind) {
+  @case ('busy') {
+    <div class="h-64 animate-pulse rounded-lg bg-muted" aria-busy="true"></div>
+  }
+  @case ('denied') {
+    <nabs-feedback tone="error" [message]="t()('workloadDenied')" />
+  }
+  @case ('failed') {
+    <nabs-feedback tone="error" [message]="t()('workloadFailed')" />
+    <button hlmBtn type="button" variant="outline" (click)="again()">
+      <nabs-action-icon action="retry" />
+      {{ t()('workloadRetry') }}
+    </button>
+  }
+  @case ('ok') {
+    @let work = state.value;
+    <div class="grid min-w-0 gap-(--section-gap)">
+      @if (askedJob(); as job) {
+        <div
+          class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-3"
+        >
+          <span class="flex-1">
+            {{
+              t()('workloadAsked').replace(
+                '{subject}',
+                job.subject ?? name(job)
+              )
+            }}
+            @if (job.ready; as ready) {
+              <strong>{{
+                t()(
+                  job.late ? 'workloadAskedLate' : 'workloadAskedReady'
+                ).replace('{date}', format().date(ready))
+              }}</strong>
+            }
+          </span>
+          <a
+            hlmBtn
+            variant="outline"
+            size="sm"
+            [routerLink]="quotationRoute(job.id)"
+            [queryParams]="scope()"
+          >
+            <nabs-action-icon action="calculate" />
+            {{ t()('calculation') }}
+          </a>
+        </div>
+      }
+      @if (work.truncated) {
+        <nabs-feedback [message]="t()('workloadTruncated')" />
+      }
+      @if (!work.groups.length) {
+        <section hlmEmpty class="rounded-lg border bg-card">
+          <div hlmEmptyHeader>
+            <h2 hlmEmptyTitle>{{ t()('workloadNoGroups') }}</h2>
+            <p hlmEmptyDescription>
+              {{ t()('workloadNoGroupsHelp') }}
+              @if (!maySetUp()) {
+                {{ t()('workloadNoGroupsAsk') }}
+              }
+            </p>
+          </div>
+          @if (maySetUp()) {
+            <div hlmEmptyContent>
+              <button hlmBtn type="button" (click)="edit()">
+                <nabs-action-icon action="create" />
+                {{ t()('machineGroupNew') }}
+              </button>
+            </div>
+          }
+        </section>
+      } @else {
+        <section
+          nabsListPanel
+          headingId="workload-weeks"
+          aria-labelledby="workload-weeks"
+          [showTitle]="false"
+          [title]="t()('workload')"
+        >
+          <div hlmTableContainer>
+            <table hlmTable>
+              <caption class="sr-only">
+                {{
+                  t()('workloadGuide')
+                }}
+              </caption>
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh scope="col" class="group">
+                    {{ t()('workloadGroup') }}
+                  </th>
+                  @for (week of work.weeks; track week.start) {
+                    <th hlmTh scope="col" class="text-center">
+                      {{
+                        t()('workloadWeek').replace(
+                          '{number}',
+                          '' + week.number
+                        )
+                      }}
+                      <span
+                        class="block text-xs font-normal text-muted-foreground"
+                        >{{ format().date(week.start) }}</span
+                      >
+                    </th>
+                  }
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (group of work.groups; track group.id) {
+                  <tr hlmTr>
+                    <th hlmTd scope="row" class="group min-w-36 text-start">
+                      @if (maySetUp()) {
+                        <button
+                          hlmBtn
+                          type="button"
+                          variant="link"
+                          class="h-auto p-0 text-start whitespace-normal"
+                          aria-haspopup="dialog"
+                          [attr.aria-label]="
+                            t()('machineGroupEditOf').replace(
+                              '{name}',
+                              group.name
+                            )
+                          "
+                          (click)="edit(group.id)"
+                        >
+                          {{ group.name }}
+                        </button>
+                      } @else {
+                        {{ group.name }}
+                      }
+                      <span
+                        class="block text-xs font-normal text-muted-foreground"
+                        >{{
+                          t()('workloadMachines').replace(
+                            '{count}',
+                            '' + group.machines
+                          )
+                        }}</span
+                      >
+                    </th>
+                    @for (cell of group.weeks; track $index) {
+                      <td hlmTd class="p-1">
+                        <button
+                          hlmBtn
+                          type="button"
+                          variant="ghost"
+                          class="cell"
+                          [class.over]="over(cell)"
+                          [attr.aria-expanded]="
+                            chosen()?.group === group.id &&
+                            chosen()?.week === $index
+                          "
+                          [attr.aria-label]="
+                            cellText(
+                              group.name,
+                              work.weeks[$index].number,
+                              cell
+                            )
+                          "
+                          (click)="choose(group.id, $index)"
+                        >
+                          @if (cell.percent === undefined) {
+                            <span class="font-normal text-muted-foreground">{{
+                              t()('workloadClosed')
+                            }}</span>
+                          } @else {
+                            <span
+                              class="tabular-nums"
+                              [class.over-text]="over(cell)"
+                            >
+                              @if (over(cell)) {
+                                <nabs-action-icon action="warning" />
+                              }
+                              {{ format().percent('' + cell.percent) }}
+                            </span>
+                            <span class="bar" aria-hidden="true">
+                              <span
+                                class="orders"
+                                [style.width.%]="share(cell.percent)"
+                              ></span>
+                              <span
+                                class="quotations"
+                                [style.width.%]="
+                                  share(
+                                    cell.percent_with_quotations,
+                                    cell.percent
+                                  )
+                                "
+                              ></span>
+                            </span>
+                          }
+                        </button>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (quotationsShown()) {
+            <div class="flex flex-wrap gap-4 text-sm text-muted-foreground">
+              <span class="inline-flex items-center gap-2"
+                ><span class="legend orders" aria-hidden="true"></span
+                >{{ t()('workloadLegendOrders') }}</span
+              >
+              <span class="inline-flex items-center gap-2"
+                ><span class="legend quotations" aria-hidden="true"></span
+                >{{ t()('workloadLegendQuotations') }}</span
+              >
+            </div>
+          }
+          @if (detail(); as week) {
+            <section
+              class="grid gap-2 rounded-lg border bg-muted/40 p-3"
+              aria-labelledby="workload-week"
+              aria-live="polite"
+            >
+              <div class="flex flex-wrap items-center gap-x-4">
+                <h2 id="workload-week" class="m-0 text-base font-semibold">
+                  {{ week.group.name }} ·
+                  {{
+                    t()('workloadWeek').replace(
+                      '{number}',
+                      '' + week.week.number
+                    )
+                  }}
+                </h2>
+                <span class="tabular-nums">{{ planned(week.cell) }}</span>
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  class="ms-auto"
+                  [attr.aria-label]="t()('workloadClose')"
+                  [title]="t()('workloadClose')"
+                  (click)="chosen.set(null)"
+                >
+                  <nabs-action-icon action="cancel" />
+                </button>
+              </div>
+              @if (week.rows.length) {
+                <ul class="m-0 grid list-none p-0">
+                  @for (row of week.rows; track row.step.id) {
+                    <li
+                      class="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t py-2 first:border-t-0"
+                    >
+                      <strong class="min-w-16 text-end tabular-nums">{{
+                        format().quantity(row.hours, 'H')
+                      }}</strong>
+                      <span class="min-w-40 flex-1">
+                        @if (row.job.kind === 'order') {
+                          <nabs-record-link
+                            kind="sales-order"
+                            [ref]="row.job.id"
+                            >{{ name(row.job) }}</nabs-record-link
+                          >
+                        } @else {
+                          <a
+                            [routerLink]="quotationRoute(row.job.id)"
+                            [queryParams]="scope()"
+                            >{{ name(row.job) }}</a
+                          >
+                          <nabs-status-label class="ms-2" icon="draft">{{
+                            t()('workloadQuotation')
+                          }}</nabs-status-label>
+                        }
+                        <span class="block text-sm text-muted-foreground"
+                          >{{ row.job.customer }} · {{ row.step.title }}</span
+                        >
+                      </span>
+                      <span class="text-sm tabular-nums">
+                        {{ t()('workloadDue') }}
+                        {{
+                          row.job.delivery_date
+                            ? format().date(row.job.delivery_date)
+                            : '–'
+                        }}
+                      </span>
+                      @if (row.job.late) {
+                        <nabs-status-label tone="error">{{
+                          t()('workloadLate')
+                        }}</nabs-status-label>
+                      }
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="m-0 text-muted-foreground">
+                  {{ t()('workloadNothing') }}
+                </p>
+              }
+            </section>
+          }
+        </section>
+      }
+      @if (counts().all) {
+        <section
+          nabsListPanel
+          headingId="workload-orders"
+          aria-labelledby="workload-orders"
+          [title]="t()('workloadOrders')"
+        >
+          <hlm-toggle-group
+            type="single"
+            variant="outline"
+            size="sm"
+            class="max-w-full flex-wrap"
+            [nullable]="false"
+            [value]="shown()"
+            [attr.aria-label]="t()('workloadOrders')"
+            (valueChange)="show($event)"
+          >
+            <button hlmToggleGroupItem value="all">
+              {{ t()('workloadAll') }} ({{ counts().all }})
+            </button>
+            <button hlmToggleGroupItem value="late">
+              <nabs-action-icon action="warning" />
+              {{ t()('workloadLate') }} ({{ counts().late }})
+            </button>
+            <button hlmToggleGroupItem value="missing">
+              <nabs-action-icon action="waiting" />
+              {{ t()('workloadNoSteps') }} ({{ counts().missing }})
+            </button>
+          </hlm-toggle-group>
+          @if (shown() === 'missing') {
+            <p class="m-0 text-sm text-muted-foreground">
+              {{ t()('workloadNoStepsHint') }}
+            </p>
+          }
+          <div hlmTableContainer>
+            <table hlmTable>
+              <caption class="sr-only">
+                {{
+                  t()('workloadOrders')
+                }}
+              </caption>
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh scope="col">
+                    <span class="sr-only">{{ t()('workSteps') }}</span>
+                  </th>
+                  <th hlmTh scope="col">{{ t()('workloadOrder') }}</th>
+                  <th hlmTh scope="col">{{ t()('workloadDue') }}</th>
+                  <th hlmTh scope="col" class="max-sm:hidden">
+                    {{ t()('workloadReady') }}
+                  </th>
+                  <th hlmTh scope="col" class="max-sm:hidden">
+                    {{ t()('workloadNext') }}
+                  </th>
+                  <th hlmTh scope="col" class="text-end max-sm:hidden">
+                    {{ t()('workloadHours') }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (job of jobs(); track job.id) {
+                  <tr hlmTr>
+                    <td hlmTd class="w-10">
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        [attr.aria-expanded]="opened() === job.id"
+                        [attr.aria-label]="
+                          t()('workloadOpenSteps').replace('{name}', name(job))
+                        "
+                        (click)="toggle(job.id)"
+                      >
+                        <nabs-action-icon
+                          [action]="opened() === job.id ? 'collapse' : 'expand'"
+                        />
+                      </button>
+                    </td>
+                    <th hlmTd scope="row" class="text-start sm:min-w-48">
+                      @if (job.kind === 'order') {
+                        <nabs-record-link kind="sales-order" [ref]="job.id">{{
+                          name(job)
+                        }}</nabs-record-link>
+                      } @else {
+                        <a
+                          [routerLink]="quotationRoute(job.id)"
+                          [queryParams]="scope()"
+                          >{{ name(job) }}</a
+                        >
+                        <nabs-status-label class="ms-2" icon="draft">{{
+                          t()('workloadQuotation')
+                        }}</nabs-status-label>
+                      }
+                      <span
+                        class="block text-sm font-normal text-muted-foreground"
+                        >{{ job.customer }}</span
+                      >
+                    </th>
+                    <td hlmTd class="tabular-nums">
+                      {{
+                        job.delivery_date
+                          ? format().date(job.delivery_date)
+                          : '–'
+                      }}
+                      @if (job.late) {
+                        <nabs-status-label
+                          class="mt-1 block sm:hidden"
+                          tone="error"
+                          >{{ t()('workloadLate') }}</nabs-status-label
+                        >
+                      } @else if (job.steps_from === 'missing') {
+                        <nabs-status-label
+                          class="mt-1 block sm:hidden"
+                          tone="warning"
+                          icon="pending"
+                          >{{ t()('workloadNoSteps') }}</nabs-status-label
+                        >
+                      }
+                    </td>
+                    <td hlmTd class="tabular-nums max-sm:hidden">
+                      {{ job.ready ? format().date(job.ready) : '–' }}
+                      @if (job.late) {
+                        <nabs-status-label class="ms-1" tone="error">{{
+                          t()('workloadLate')
+                        }}</nabs-status-label>
+                      }
+                    </td>
+                    <td hlmTd class="max-sm:hidden">
+                      @if (job.steps_from === 'missing') {
+                        <nabs-status-label tone="warning" icon="pending">{{
+                          t()('workloadNoSteps')
+                        }}</nabs-status-label>
+                      } @else {
+                        {{ next(job) }}
+                      }
+                    </td>
+                    <td hlmTd class="text-end tabular-nums max-sm:hidden">
+                      {{ left(job) }}
+                    </td>
+                  </tr>
+                  @if (opened() === job.id) {
+                    <tr hlmTr>
+                      <td
+                        hlmTd
+                        colspan="6"
+                        class="bg-muted/40 p-4 whitespace-normal"
+                      >
+                        <nabs-work-steps
+                          [job]="job"
+                          [groups]="work.groups"
+                          (changed)="again()"
+                        />
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    </div>
+  }
+}
+<nabs-machine-group-dialog (saved)="again($event)" />

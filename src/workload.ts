@@ -1,0 +1,256 @@
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmEmptyImports } from '@spartan-ng/helm/empty';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
+import { ActionIcon } from './action-icon';
+import { ArticleApi, isArticleId } from './article-api';
+import { calculationGrants } from './calculation-api';
+import { calculationsRoute } from './calculation-list-api';
+import { MachineGroupDialog } from './machine-group-dialog';
+import type { Message } from './messages';
+import { Preferences } from './preferences';
+import { RecordLink } from './record-link';
+import { recordScopeQuery } from './record-links';
+import { Feedback, ListPanel, PageHeading, StatusLabel } from './ui';
+import { Values } from './values';
+import { WorkSteps } from './work-steps';
+import {
+  readMachineGroups,
+  readWorkload,
+  workloadGrants,
+  type GroupWeek,
+  type Job,
+  type Workload,
+} from './workload-api';
+
+type Loaded =
+  { kind: 'busy' | 'failed' | 'denied' } | { kind: 'ok'; value: Workload };
+type Shown = 'all' | 'late' | 'missing';
+
+/** How full the machine groups are per week, what fills them, and which
+ * orders will not be done in time. A person decides what to do about it. */
+@Component({
+  selector: 'nabs-workload',
+  imports: [
+    ActionIcon,
+    Feedback,
+    HlmButton,
+    HlmEmptyImports,
+    HlmTableImports,
+    HlmToggleGroupImports,
+    ListPanel,
+    MachineGroupDialog,
+    PageHeading,
+    RecordLink,
+    RouterLink,
+    StatusLabel,
+    WorkSteps,
+  ],
+  templateUrl: './workload.html',
+  styleUrl: './workload.css',
+})
+export class WorkloadPage {
+  private readonly api = inject(ArticleApi);
+  protected readonly t = inject(Preferences).t;
+  protected readonly format = inject(Values).format;
+  private readonly query = toSignal(inject(ActivatedRoute).queryParamMap, {
+    requireSync: true,
+  });
+  protected readonly scope = computed(() => recordScopeQuery(this.api.grant()));
+  private readonly dialog = viewChild.required(MachineGroupDialog);
+  protected readonly loaded = signal<Loaded>({ kind: 'busy' });
+  private readonly attempt = signal(0);
+  protected readonly problem = signal<Message | null>(null);
+  /** The week of a group a person looks into. */
+  protected readonly chosen = signal<{ group: string; week: number } | null>(
+    null,
+  );
+  protected readonly shown = signal<Shown>('all');
+  protected readonly opened = signal<string | null>(null);
+
+  private readonly may = (grant: string) =>
+    !!this.api.grant()?.permissions.includes(grant);
+  protected readonly mayRead = computed(() => this.may(workloadGrants.read));
+  protected readonly maySetUp = computed(() => this.may(workloadGrants.groups));
+  /** A calculation that is still written, to see where it would fit. */
+  private readonly asked = computed(() => {
+    const id = this.query().get('quotation');
+    return id && isArticleId(id) && this.may(calculationGrants.read)
+      ? id.toLowerCase()
+      : undefined;
+  });
+
+  constructor() {
+    effect((onCleanup) => {
+      this.attempt();
+      const asked = this.asked();
+      this.api.scopedContext();
+      if (!this.mayRead()) return this.loaded.set({ kind: 'denied' });
+      const controller = new AbortController();
+      onCleanup(() => controller.abort());
+      void readWorkload(
+        { headers: this.api.requestHeaders(), signal: controller.signal },
+        asked,
+      ).then((read) => {
+        if (controller.signal.aborted) return;
+        this.loaded.set(
+          read.kind === 'ok'
+            ? read
+            : { kind: read.kind === 'denied' ? 'denied' : 'failed' },
+        );
+      });
+    });
+  }
+
+  private readonly work = computed(() => {
+    const loaded = this.loaded();
+    return loaded.kind === 'ok' ? loaded.value : null;
+  });
+  protected readonly quotationsShown = computed(
+    () =>
+      !!this.work()?.groups.some(({ weeks }) =>
+        weeks.some(({ quotations }) => Number(quotations)),
+      ),
+  );
+  protected readonly askedJob = computed(() =>
+    this.work()?.jobs.find(({ id }) => id === this.asked()),
+  );
+  protected readonly counts = computed(() => {
+    const jobs = this.work()?.jobs ?? [];
+    return {
+      all: jobs.length,
+      late: jobs.filter(({ late }) => late).length,
+      missing: jobs.filter(({ steps_from }) => steps_from === 'missing').length,
+    };
+  });
+  protected readonly jobs = computed(() => {
+    const shown = this.shown();
+    return (this.work()?.jobs ?? []).filter(
+      (job) =>
+        shown === 'all' ||
+        (shown === 'late' ? job.late : job.steps_from === 'missing'),
+    );
+  });
+
+  /** What fills the chosen week, the most hours first. */
+  protected readonly detail = computed(() => {
+    const [work, chosen] = [this.work(), this.chosen()];
+    const group = work?.groups.find(({ id }) => id === chosen?.group);
+    const week = chosen && work?.weeks[chosen.week];
+    if (!work || !group || !week) return null;
+    const rows = work.jobs.flatMap((job) =>
+      job.steps.flatMap((step) => {
+        const hours = step.weeks?.[week.start];
+        return step.group_id === group.id && hours
+          ? [{ job, step, hours }]
+          : [];
+      }),
+    );
+    rows.sort((a, b) => Number(b.hours) - Number(a.hours));
+    return { group, week, cell: group.weeks[chosen.week], rows };
+  });
+
+  protected readonly over = ({ percent = 0 }: GroupWeek) => percent > 100;
+  /** The width of a part of the bar; a full bar is a full week. */
+  protected readonly share = (percent = 0, from = 0) =>
+    Math.max(0, Math.min(100, percent) - Math.min(100, from));
+
+  protected cellText(name: string, number: number, cell: GroupWeek) {
+    const { percent, percent_with_quotations: more } = cell;
+    const text = this.t()(
+      percent === undefined ? 'workloadCellNone' : 'workloadCell',
+    );
+    const extra =
+      more !== undefined && more !== percent
+        ? this.t()('workloadCellMore').replace(
+            '{percent}',
+            this.format().percent(String(more)),
+          )
+        : '';
+    return (
+      text
+        .replace('{group}', () => name)
+        .replace('{number}', String(number))
+        .replace('{percent}', this.format().percent(String(percent ?? 0))) +
+      extra
+    );
+  }
+
+  protected planned(cell: GroupWeek) {
+    const { plain } = this.format();
+    const more = Number(cell.quotations)
+      ? this.t()('workloadPlusQuotations').replace(
+          '{hours}',
+          plain(cell.quotations),
+        )
+      : '';
+    return (
+      this.t()('workloadOf')
+        .replace('{hours}', plain(cell.orders))
+        .replace('{capacity}', plain(cell.capacity)) + more
+    );
+  }
+
+  protected name({ number, subject, customer }: Job) {
+    return number ?? subject ?? customer ?? '–';
+  }
+
+  protected readonly quotationRoute = (id: string) => [calculationsRoute, id];
+
+  protected next(job: Job) {
+    return job.steps.find(({ done }) => !done)?.title ?? '–';
+  }
+
+  /** The hours still to do. */
+  protected left(job: Job) {
+    const hundredths = job.steps.reduce(
+      (sum, { done, hours }) =>
+        done || !hours ? sum : sum + Math.round(Number(hours) * 100),
+      0,
+    );
+    return hundredths
+      ? this.format().quantity(String(hundredths / 100), 'H')
+      : '–';
+  }
+
+  protected choose(group: string, week: number) {
+    const now = this.chosen();
+    this.chosen.set(
+      now?.group === group && now.week === week ? null : { group, week },
+    );
+  }
+
+  protected show(value: unknown) {
+    this.shown.set(value === 'late' || value === 'missing' ? value : 'all');
+  }
+
+  protected toggle(id: string) {
+    this.opened.update((opened) => (opened === id ? null : id));
+  }
+
+  /** Something was saved, or somebody else was faster: read it anew. */
+  protected again(problem: Message | null = null) {
+    this.problem.set(problem);
+    this.attempt.update((value) => value + 1);
+  }
+
+  protected async edit(id?: string) {
+    this.problem.set(null);
+    const read = await readMachineGroups({
+      headers: this.api.requestHeaders(),
+      signal: new AbortController().signal,
+    });
+    if (read.kind === 'ok') this.dialog().open(read.value, id);
+    else this.problem.set('workFailed');
+  }
+}

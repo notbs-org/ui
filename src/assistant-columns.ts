@@ -1,6 +1,17 @@
 // The owners name the columns of their results in English; a German reader sees
 // these names. A column missing here keeps the owner's name.
 const german: Readonly<Record<string, string>> = {
+  'Machine group': 'Maschinengruppe',
+  'Week from': 'Woche ab',
+  'Hours available': 'Stunden verfügbar',
+  'Hours for orders': 'Stunden für Aufträge',
+  'Hours for quotations': 'Stunden für Angebote',
+  'Orders in percent': 'Aufträge in Prozent',
+  'With quotations in percent': 'Mit Angeboten in Prozent',
+  Step: 'Schritt',
+  Done: 'Fertig',
+  Ready: 'Fertig am',
+  'Too late': 'Zu spät',
   Amount: 'Betrag',
   Article: 'Artikel',
   'At delivery': 'Bei Lieferung',

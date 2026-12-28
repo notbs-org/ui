@@ -40,6 +40,7 @@ import { releaseStock } from './release-stock.mjs';
 import { listPermissions, listPreference } from './list-preferences.mjs';
 import { mcpAccess } from './mcp.mjs';
 import { workingTime } from './working-time.mjs';
+import { workloadScenario } from './workload.mjs';
 import { searchRanking } from './search-ranking.mjs';
 import {
   companyProfilePermission,
@@ -588,6 +589,16 @@ function initialScenario(mode) {
     ),
     ranking: searchRanking(),
     mcp: mcpAccess(),
+    workload: workloadScenario(
+      [
+        [orderNumber, salesOrder],
+        ['SO-00000002', multiLineOrder],
+      ].map(([number, order]) => ({
+        id: order.id,
+        number,
+        customer: customer.name,
+      })),
+    ),
     workingTime: workingTime(
       [
         [orderNumber, salesOrder],
@@ -969,6 +980,22 @@ export function createSimulation(origin = 'http://127.0.0.1:4200') {
         return send(response, 200, {
           people: [...new Map(people.map((row) => [row.id, row])).values()],
         });
+      });
+    if (
+      path === '/v1/manufacturing/machine-groups' ||
+      path.startsWith('/v1/manufacturing/workload')
+    )
+      return scoped([], async () => {
+        const body = get ? undefined : await json(request);
+        const result = activeScenario.workload.handle(
+          method,
+          path,
+          body,
+          grant,
+          activeScenario.session.display_name,
+        );
+        if (!result) return unsupported();
+        return send(response, result.status, result.json);
       });
     if (
       path === '/v1/registry/functions' ||

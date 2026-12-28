@@ -1,0 +1,249 @@
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { HlmButton } from '@spartan-ng/helm/button';
+import { ActionIcon } from './action-icon';
+import { ArticleApi } from './article-api';
+import type { Message } from './messages';
+import { Preferences } from './preferences';
+import { Feedback, StatusLabel } from './ui';
+import { Values } from './values';
+import {
+  readWorkload,
+  reportStep,
+  workProblem,
+  workloadGrants,
+  type Job,
+  type PlannedStep,
+  type Workload,
+} from './workload-api';
+import { WorkStepsDialog } from './work-steps-dialog';
+
+/** The work steps of one order in their order, each reported as done with one
+ * click. */
+@Component({
+  selector: 'nabs-work-steps',
+  imports: [ActionIcon, Feedback, HlmButton, StatusLabel, WorkStepsDialog],
+  host: { class: 'grid gap-3' },
+  template: `
+    @if (job().steps.length) {
+      <ol class="m-0 grid list-none gap-0 p-0">
+        @for (step of job().steps; track step.id) {
+          <li
+            class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t py-2 first:border-t-0"
+          >
+            <div class="min-w-48 flex-1">
+              <span class="font-semibold [overflow-wrap:anywhere]">{{
+                step.title
+              }}</span>
+              <span class="block text-sm text-muted-foreground">{{
+                where(step)
+              }}</span>
+            </div>
+            <span class="tabular-nums">{{ amount(step) }}</span>
+            <span class="min-w-44 text-sm tabular-nums">{{ when(step) }}</span>
+            <span class="flex min-w-36 justify-end">
+              @if (step.done) {
+                @if (mayWrite()) {
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="busy()"
+                    [attr.aria-label]="named('workStepTakeBack', step)"
+                    (click)="report(step, false)"
+                  >
+                    <nabs-action-icon action="undo" />
+                    {{ t()('workStepDone') }}
+                  </button>
+                } @else {
+                  <nabs-status-label tone="success">{{
+                    t()('workStepDone')
+                  }}</nabs-status-label>
+                }
+              } @else if (mayWrite()) {
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  [disabled]="busy()"
+                  [attr.aria-label]="named('workStepReportOf', step)"
+                  (click)="report(step, true)"
+                >
+                  <nabs-action-icon action="choose" />
+                  {{ t()('workStepReport') }}
+                </button>
+              }
+            </span>
+            @if (step.impossible) {
+              <nabs-feedback
+                class="w-full"
+                tone="error"
+                [message]="t()('workStepImpossible')"
+              />
+            }
+          </li>
+        }
+      </ol>
+    } @else {
+      <p class="m-0 text-muted-foreground">{{ t()('workStepsNone') }}</p>
+    }
+    <nabs-feedback tone="error" [message]="problem() ? t()(problem()!) : ''" />
+    @if (mayWrite()) {
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        class="justify-self-start"
+        aria-haspopup="dialog"
+        (click)="dialog().open(job(), groups())"
+      >
+        <nabs-action-icon [action]="job().steps.length ? 'edit' : 'create'" />
+        {{ t()(job().steps.length ? 'workStepsEdit' : 'workStepsAdd') }}
+      </button>
+      <nabs-work-steps-dialog (saved)="problem.set($event); changed.emit()" />
+    }
+  `,
+})
+export class WorkSteps {
+  readonly job = input.required<Job>();
+  readonly groups = input.required<Workload['groups']>();
+  /** Something was saved: the dates have to be read again. */
+  readonly changed = output();
+  private readonly api = inject(ArticleApi);
+  protected readonly t = inject(Preferences).t;
+  private readonly format = inject(Values).format;
+  protected readonly dialog = viewChild.required(WorkStepsDialog);
+  protected readonly busy = signal(false);
+  protected readonly problem = signal<Message | null>(null);
+  protected readonly mayWrite = computed(
+    () =>
+      this.job().kind === 'order' &&
+      !!this.api.grant()?.permissions.includes(workloadGrants.write),
+  );
+  private readonly closed = new AbortController();
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.closed.abort());
+  }
+
+  protected named(message: Message, step: PlannedStep) {
+    return this.t()(message).replace('{step}', () => step.title);
+  }
+
+  protected where(step: PlannedStep) {
+    if (step.external_days) return this.t()('workStepOutside');
+    const group = this.groups().find(({ id }) => id === step.group_id);
+    if (!group) return this.t()('workStepOpen');
+    return group.name === step.title ? '' : group.name;
+  }
+
+  protected amount(step: PlannedStep) {
+    return step.external_days
+      ? this.t()('workStepOutsideDays').replace(
+          '{count}',
+          String(step.external_days),
+        )
+      : step.hours
+        ? this.format().quantity(step.hours, 'H')
+        : '';
+  }
+
+  protected when(step: PlannedStep) {
+    const { done, from, to } = step;
+    const { date } = this.format();
+    if (done)
+      return this.t()(done.by_name ? 'workStepDoneBy' : 'workStepDoneAt')
+        .replace('{date}', date(done.at.slice(0, 10)))
+        .replace('{name}', () => done.by_name ?? '');
+    if (!from) return '';
+    return to && to !== from ? `${date(from)} – ${date(to)}` : date(from);
+  }
+
+  protected async report(step: PlannedStep, done: boolean) {
+    this.busy.set(true);
+    this.problem.set(null);
+    const written = await reportStep(this.job().id, step.id, done, {
+      headers: this.api.requestHeaders(),
+      signal: this.closed.signal,
+    });
+    if (this.closed.signal.aborted) return;
+    this.busy.set(false);
+    if (written.kind === 'ok') return this.changed.emit();
+    this.problem.set(workProblem(written.kind));
+    if (written.kind === 'conflict') this.changed.emit();
+  }
+}
+
+/** The work steps on the order's own page. */
+@Component({
+  selector: 'nabs-order-work-steps',
+  imports: [ActionIcon, Feedback, HlmButton, WorkSteps],
+  template: `
+    @let read = loaded();
+    @if (read === 'busy') {
+      <div
+        class="h-24 animate-pulse rounded-lg bg-muted"
+        aria-busy="true"
+      ></div>
+    } @else if (read === 'failed') {
+      <nabs-feedback tone="error" [message]="t()('workloadFailed')" />
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        (click)="attempt.set(attempt() + 1)"
+      >
+        <nabs-action-icon action="retry" />
+        {{ t()('workloadRetry') }}
+      </button>
+    } @else if (job(); as own) {
+      <nabs-work-steps
+        [job]="own"
+        [groups]="read.groups"
+        (changed)="attempt.set(attempt() + 1)"
+      />
+    } @else {
+      <nabs-feedback [message]="t()('workStepsClosed')" />
+    }
+  `,
+})
+export class OrderWorkSteps {
+  readonly orderId = input.required<string>();
+  private readonly api = inject(ArticleApi);
+  protected readonly t = inject(Preferences).t;
+  protected readonly attempt = signal(0);
+  protected readonly loaded = signal<'busy' | 'failed' | Workload>('busy');
+  protected readonly job = computed(() => {
+    const read = this.loaded();
+    return typeof read === 'object'
+      ? read.jobs.find(({ id }) => id === this.orderId())
+      : undefined;
+  });
+
+  constructor() {
+    effect((onCleanup) => {
+      this.orderId();
+      this.attempt();
+      const controller = new AbortController();
+      onCleanup(() => controller.abort());
+      void readWorkload({
+        headers: this.api.requestHeaders(),
+        signal: controller.signal,
+      }).then((read) => {
+        if (!controller.signal.aborted)
+          this.loaded.set(read.kind === 'ok' ? read.value : 'failed');
+      });
+    });
+  }
+}

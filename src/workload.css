@@ -1,0 +1,57 @@
+.cell {
+  display: grid;
+  gap: 0.3rem;
+  inline-size: 100%;
+  min-inline-size: 4.5rem;
+  block-size: auto;
+  padding: 0.45rem 0.4rem;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+  align-content: center;
+  border: 1px solid transparent;
+}
+.cell[aria-expanded='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-muted);
+}
+.bar {
+  display: flex;
+  inline-size: 100%;
+  block-size: 0.4rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-muted);
+}
+.orders {
+  background: var(--color-primary);
+}
+.over .orders {
+  background: var(--error);
+}
+/* Not sold yet: striped, so it does not rely on its colour. */
+.quotations {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-primary) 0 2px,
+    transparent 2px 5px
+  );
+}
+.over-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  color: var(--error);
+}
+.legend {
+  display: inline-block;
+  inline-size: 1.5rem;
+  block-size: 0.4rem;
+  border-radius: 999px;
+}
+.group {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--color-card);
+}

@@ -17,6 +17,7 @@ import { Router, RouterLink } from '@angular/router';
 import {
   LucideBoxes,
   LucideCalculator,
+  LucideFactory,
   LucideFileText,
   LucideTruck,
 } from '@lucide/angular';
@@ -77,6 +78,8 @@ import {
   type Quotation,
 } from './sales-quotation-api';
 import { Feedback } from './ui';
+import { CompanyFunctionsSetting } from './company-functions';
+import { workloadGrants, workloadRoute } from './workload-api';
 import { Values } from './values';
 import { shownDecimal, typedDecimal } from './typed-number';
 
@@ -90,6 +93,7 @@ type State =
 @Component({
   selector: 'nabs-quotation-calculation',
   imports: [
+    LucideFactory,
     ArticleVersionBadge,
     RouterLink,
     HlmTooltip,
@@ -711,6 +715,17 @@ type State =
                 <nabs-action-icon action="file" />
                 {{ t()('calcPdf') }}
               </button>
+              @if (showsWorkload()) {
+                <a
+                  hlmBtn
+                  variant="outline"
+                  [routerLink]="workloadRoute"
+                  [queryParams]="{ quotation: saved.quotationId }"
+                >
+                  <svg lucideFactory aria-hidden="true"></svg>
+                  {{ t()('workloadShow') }}
+                </a>
+              }
               @if (mayCopy()) {
                 <button
                   hlmBtn
@@ -902,6 +917,7 @@ export class QuotationCalculation {
   private readonly api = inject(ArticleApi);
   private readonly preferences = inject(Preferences);
   private readonly router = inject(Router);
+  private readonly functions = inject(CompanyFunctionsSetting);
   protected readonly t = this.preferences.t;
   private readonly format = inject(Values).format;
   private readonly german = computed(() =>
@@ -951,6 +967,10 @@ export class QuotationCalculation {
     return quotation.issuance ? null : quotation.version;
   });
   protected readonly bomRoute = bomExplorerRoute;
+  protected readonly workloadRoute = workloadRoute;
+  protected readonly showsWorkload = computed(
+    () => this.functions.workload() && this.has(workloadGrants.read),
+  );
   protected readonly mayOpenBom = computed(() =>
     this.has('manufacturing.plan.read'),
   );

@@ -1,0 +1,223 @@
+import type { Message } from './messages';
+import {
+  ownerRead,
+  ownerWrite,
+  type OwnerCall,
+  type OwnerWrite,
+} from './owner-client';
+
+// How full the machine groups are per week (manufacturing-v1, getWorkload).
+// Manufacturing works every date out anew; only machine groups and the steps
+// a person changed or reported as done are saved.
+export const workloadRoute = '/manufacturing/workload';
+export const workloadGrants = {
+  read: 'manufacturing.workload.read',
+  write: 'manufacturing.workload.write',
+  groups: 'manufacturing.settings.write',
+} as const;
+const path = '/v1/manufacturing/workload';
+const groupsPath = '/v1/manufacturing/machine-groups';
+
+export interface OtherHours {
+  from: string;
+  through: string;
+  hours: string;
+  reason?: string;
+}
+export interface MachineGroup {
+  id: string;
+  name: string;
+  machines: number;
+  /** Usable hours of one machine from Monday to Sunday. */
+  hours: string[];
+  /** Services of the calculation whose hours belong here. */
+  services?: string[];
+  exceptions?: OtherHours[];
+}
+export interface MachineGroups {
+  revision: number;
+  groups: MachineGroup[];
+  /** Working days between two steps. */
+  gap_days: number;
+}
+export interface GroupWeek {
+  capacity: string;
+  orders: string;
+  quotations: string;
+  /** Absent while the group has no hours that week. */
+  percent?: number;
+  percent_with_quotations?: number;
+}
+export interface StepInput {
+  id: string;
+  title: string;
+  group_id?: string;
+  hours?: string;
+  external_days?: number;
+  start?: string;
+}
+export interface PlannedStep extends StepInput {
+  done?: { at: string; by_name?: string };
+  from?: string;
+  to?: string;
+  weeks?: Record<string, string>;
+  impossible?: boolean;
+}
+export interface Job {
+  kind: 'order' | 'quotation';
+  id: string;
+  number?: string;
+  customer?: string;
+  subject?: string;
+  delivery_date?: string;
+  ready?: string;
+  late: boolean;
+  steps_from: 'calculation' | 'person' | 'missing';
+  revision: number;
+  steps: PlannedStep[];
+}
+export interface Workload {
+  today: string;
+  weeks: { start: string; number: number }[];
+  groups: {
+    id: string;
+    name: string;
+    machines: number;
+    weeks: GroupWeek[];
+  }[];
+  jobs: Job[];
+  truncated: boolean;
+}
+
+type Fields = Record<string, unknown>;
+const object = (value: unknown): value is Fields =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+const list = (value: unknown, check: (row: Fields) => boolean) =>
+  Array.isArray(value) && value.every((row) => object(row) && check(row));
+const text = (value: unknown) => typeof value === 'string' && value !== '';
+const maybe = (value: unknown) => value === undefined || text(value);
+const hours = (value: unknown) =>
+  typeof value === 'string' && /^\d{1,7}(?:\.\d{1,2})?$/.test(value);
+const day = (value: unknown) =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+const count = Number.isSafeInteger;
+
+const step = (row: Fields) =>
+  text(row['id']) &&
+  text(row['title']) &&
+  maybe(row['group_id']) &&
+  (row['hours'] === undefined || hours(row['hours'])) &&
+  ['start', 'from', 'to'].every(
+    (key) => row[key] === undefined || day(row[key]),
+  ) &&
+  (row['weeks'] === undefined ||
+    (object(row['weeks']) && Object.values(row['weeks']).every(hours))) &&
+  (row['done'] === undefined || object(row['done']));
+const job = (row: Fields) =>
+  (row['kind'] === 'order' || row['kind'] === 'quotation') &&
+  text(row['id']) &&
+  ['number', 'customer', 'subject'].every((key) => maybe(row[key])) &&
+  ['delivery_date', 'ready'].every(
+    (key) => row[key] === undefined || day(row[key]),
+  ) &&
+  typeof row['late'] === 'boolean' &&
+  ['calculation', 'person', 'missing'].includes(row['steps_from'] as string) &&
+  count(row['revision']) &&
+  list(row['steps'], step);
+
+function decodeWorkload(value: unknown): Workload | null {
+  if (!object(value) || !Array.isArray(value['weeks'])) return null;
+  const weeks = value['weeks'].length;
+  const cell = (row: Fields) =>
+    ['capacity', 'orders', 'quotations'].every((key) => hours(row[key]));
+  return day(value['today']) &&
+    list(value['weeks'], (row) => day(row['start']) && count(row['number'])) &&
+    list(
+      value['groups'],
+      (row) =>
+        text(row['id']) &&
+        text(row['name']) &&
+        list(row['weeks'], cell) &&
+        (row['weeks'] as unknown[]).length === weeks,
+    ) &&
+    list(value['jobs'], job) &&
+    typeof value['truncated'] === 'boolean'
+    ? (value as unknown as Workload)
+    : null;
+}
+
+function decodeGroups(value: unknown): MachineGroups | null {
+  return object(value) &&
+    count(value['revision']) &&
+    count(value['gap_days']) &&
+    list(
+      value['groups'],
+      (row) =>
+        text(row['id']) &&
+        text(row['name']) &&
+        count(row['machines']) &&
+        Array.isArray(row['hours']) &&
+        row['hours'].length === 7 &&
+        row['hours'].every(hours),
+    )
+    ? (value as unknown as MachineGroups)
+    : null;
+}
+
+const decodeSaved = (value: unknown) =>
+  object(value) && count(value['revision']) && list(value['steps'], step)
+    ? { revision: value['revision'] as number }
+    : null;
+
+/** `quotation` also counts one that is still written. */
+export function readWorkload(call: OwnerCall, quotation?: string) {
+  const query = quotation ? `?${new URLSearchParams({ quotation })}` : '';
+  return ownerRead(`${path}${query}`, call, decodeWorkload);
+}
+
+export const readMachineGroups = (call: OwnerCall) =>
+  ownerRead(groupsPath, call, decodeGroups);
+
+export const saveMachineGroups = (
+  { revision, groups, gap_days }: MachineGroups,
+  call: OwnerCall,
+): Promise<OwnerWrite<MachineGroups>> =>
+  ownerWrite(
+    groupsPath,
+    { expected_revision: revision, groups, gap_days },
+    { ...call, method: 'PUT' },
+    decodeGroups,
+  );
+
+export const saveSteps = (
+  { id, revision }: Pick<Job, 'id' | 'revision'>,
+  steps: StepInput[],
+  call: OwnerCall,
+) =>
+  ownerWrite(
+    `${path}/orders/${encodeURIComponent(id)}/steps`,
+    { expected_revision: revision, steps },
+    { ...call, method: 'PUT' },
+    decodeSaved,
+  );
+
+export const reportStep = (
+  order: string,
+  stepId: string,
+  done: boolean,
+  call: OwnerCall,
+) =>
+  ownerWrite(
+    `${path}/orders/${encodeURIComponent(order)}/steps/${encodeURIComponent(stepId)}/done`,
+    { done },
+    { ...call, method: 'PUT' },
+    decodeSaved,
+  );
+
+/** What a person is told when a change was not saved. */
+export const workProblem = (kind: OwnerWrite<unknown>['kind']): Message =>
+  kind === 'conflict'
+    ? 'workChanged'
+    : kind === 'denied'
+      ? 'workDenied'
+      : 'workFailed';

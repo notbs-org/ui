@@ -1,0 +1,184 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { workloadScenario } from '../scripts/mock/workload.mjs';
+import { workingTime } from '../scripts/mock/working-time.mjs';
+import { openFixtureWorkspace } from './support/fixture';
+
+const now = new Date('2026-12-16T09:00:00Z');
+const read = 'manufacturing.workload.read';
+const write = 'manufacturing.workload.write';
+const setUp = 'manufacturing.settings.write';
+
+async function open(
+  page: Page,
+  origin: string | undefined,
+  permissions: string[],
+) {
+  await page.clock.install({ time: now });
+  const plan = workloadScenario([], now.getTime());
+  const company = workingTime();
+  await openFixtureWorkspace(page, origin, permissions, (route, url) => {
+    const request = route.request();
+    const body = request.postDataJSON() as unknown;
+    const grant = { permissions };
+    const answer =
+      plan.handle(request.method(), url.pathname, body, grant) ??
+      (url.pathname === '/v1/registry/functions'
+        ? company.handle(
+            request.method(),
+            url.pathname,
+            url.searchParams,
+            body,
+            grant,
+          )
+        : null);
+    return answer
+      ? route.fulfill({ status: answer.status, json: answer.json })
+      : undefined;
+  });
+  await page.getByRole('link', { name: 'Manufacturing', exact: true }).click();
+  await page.getByRole('link', { name: 'Workload', exact: true }).click();
+  await expect(page.getByRole('table').first()).toBeVisible();
+  return { plan, company };
+}
+
+test('fixture: the week that is too full names its orders, and a step is reported as done', async ({
+  page,
+  baseURL,
+}) => {
+  await open(page, baseURL, [read, write]);
+  const full = page.getByRole('button', {
+    name: '5-axis milling, week 52: 137% planned',
+  });
+  await full.click();
+  const week = page.getByRole('region', { name: /5-axis milling · Week 52/ });
+  await expect(week).toContainText('52 of 38 h planned');
+  await expect(week).toContainText('SO-00000021');
+  await expect(week).toContainText('Not done in time');
+  expect(
+    (await new AxeBuilder({ page }).include('main').analyze()).violations,
+  ).toEqual([]);
+
+  // Nobody without the right sets up machine groups.
+  await expect(
+    page.getByRole('button', { name: 'Machine group', exact: true }),
+  ).toHaveCount(0);
+
+  const steps = page.getByRole('button', {
+    name: 'Show the steps of SO-00000021',
+  });
+  await steps.click();
+  await page
+    .getByRole('button', { name: 'Report “5-axis milling” as done' })
+    .click();
+  await expect(
+    page.getByRole('button', { name: '5-axis milling, week 52: 37% planned' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Undo “5-axis milling”' }).click();
+  await expect(full).toBeVisible();
+});
+
+test('fixture: an order without hours gets its steps', async ({
+  page,
+  baseURL,
+}) => {
+  const { plan } = await open(page, baseURL, [read, write]);
+  await page.getByRole('button', { name: 'Without hours (1)' }).click();
+  await page
+    .getByRole('button', { name: 'Show the steps of SO-00000023' })
+    .click();
+  await page.getByRole('button', { name: 'Add steps' }).click();
+  const box = page.getByRole('dialog', { name: 'Work steps' });
+  await box.getByLabel('Work step', { exact: true }).fill('Assembly');
+  await box.getByRole('button', { name: 'Save steps' }).click();
+  await expect(box).toContainText('Give every step a name and hours');
+  await box.getByLabel('Where').selectOption({ label: 'Assembly' });
+  await box.getByLabel('Hours').fill('12.5');
+  await box.getByRole('button', { name: 'Add step' }).click();
+  await box.getByLabel('Work step', { exact: true }).nth(1).fill('Painting');
+  await box.getByLabel('Where').nth(1).selectOption({ label: 'Outside' });
+  await box.getByLabel('Working days').fill('4');
+  await box.getByRole('button', { name: 'Move up' }).nth(1).click();
+  await box.getByRole('button', { name: 'Save steps' }).click();
+  await expect(box).toBeHidden();
+  expect(
+    plan
+      .jobs()
+      .find(({ number }) => number === 'SO-00000023')
+      ?.steps.map(({ title, hours, external_days }) => [
+        title,
+        hours,
+        external_days,
+      ]),
+  ).toEqual([
+    ['Painting', undefined, 4],
+    ['Assembly', '12.5', undefined],
+  ]);
+});
+
+test('fixture: a machine group is added with its hours and a holiday', async ({
+  page,
+  baseURL,
+}) => {
+  const { plan } = await open(page, baseURL, [read, setUp]);
+  await page
+    .getByRole('button', { name: 'Machine group', exact: true })
+    .click();
+  const box = page.getByRole('dialog', { name: 'New machine group' });
+  await box.getByLabel('Name').fill('turning');
+  await box.getByRole('button', { name: 'Save' }).click();
+  await expect(box).toContainText('There is already a group with this name');
+  await box.getByLabel('Name').fill('Grinding');
+  await box.getByLabel('How many').fill('2');
+  await box.getByLabel('Fri').fill('6.5');
+  await box.getByRole('button', { name: 'Add period' }).click();
+  await box.getByLabel('From', { exact: true }).fill('2026-12-24');
+  await box.getByLabel('Through', { exact: true }).fill('2027-01-01');
+  await box.getByLabel('Reason').fill('Holidays');
+  expect(
+    (await new AxeBuilder({ page }).include('[role=dialog]').analyze())
+      .violations,
+  ).toEqual([]);
+  await box.getByRole('button', { name: 'Save' }).click();
+  await expect(box).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: 'Edit Grinding' }),
+  ).toBeVisible();
+  expect(plan.plant().groups.at(-1)).toMatchObject({
+    name: 'Grinding',
+    machines: 2,
+    hours: ['8', '8', '8', '8', '6.5', '0', '0'],
+    exceptions: [
+      {
+        from: '2026-12-24',
+        through: '2027-01-01',
+        hours: '0',
+        reason: 'Holidays',
+      },
+    ],
+  });
+});
+
+test('fixture: a company switches the workload off and on', async ({
+  page,
+  baseURL,
+}) => {
+  const { company } = await open(page, baseURL, [
+    read,
+    'registry.functions.manage',
+  ]);
+  const menu = page.getByRole('navigation', { name: 'Modules' });
+  await menu.getByRole('link', { name: 'Administration', exact: true }).click();
+  await menu.getByRole('link', { name: 'Companies', exact: true }).click();
+  const choice = page.getByRole('checkbox', {
+    name: /^See the workload of production/,
+  });
+  await expect(choice).toBeChecked();
+  await choice.click();
+  await expect(page.getByRole('main')).toContainText('Saved.');
+  expect(company.functions.workload).toBe(false);
+  // Nothing else of production is open to this person.
+  await expect(menu.getByRole('link', { name: 'Manufacturing' })).toHaveCount(
+    0,
+  );
+});

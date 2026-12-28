@@ -334,6 +334,7 @@ test('A new company goes straight to a new quotation and may work alone', async 
     revision: 1,
     working_time: true,
     bank_statement: false,
+    workload: false,
     works_alone: true,
     warehouse: true,
   });

@@ -167,6 +167,7 @@ import { DeliveredUnitGuide } from './delivered-unit-guide';
 import { deliveredUnitRead, deliveredUnitsRoute } from './delivered-unit-api';
 import { serviceCasesRoute } from './service-case-api';
 import { workingTimeGrants, workingTimeRoute } from './working-time-api';
+import { workloadGrants, workloadRoute } from './workload-api';
 import { functionsManageGrant } from './company-functions';
 import { articleSearchRoute } from './workspace-goal-navigation';
 import { extendedSearchRoute } from './workspace-search-state';
@@ -333,6 +334,13 @@ const registration: ShellRegistration = {
               permissions: ['manufacturing.plan.read'],
             },
             {
+              id: 'workload',
+              label: 'workload',
+              route: workloadRoute,
+              permissions: [workloadGrants.read],
+              feature: 'workload',
+            },
+            {
               id: 'assembly-orders',
               label: 'assemblyOrders',
               route: assemblyOrdersRoute,
@@ -352,6 +360,7 @@ const registration: ShellRegistration = {
         'manufacturing.plan.read',
         measuredReadGrant,
         assemblyGrants.read,
+        workloadGrants.read,
         stockRunGrants.read,
         stockRunGrants.posting,
       ],
@@ -1113,6 +1122,11 @@ const routes: Routes = [
     path: measuredMaterialsRoute.slice(1),
     loadComponent: () =>
       import('./measured-materials').then((page) => page.MeasuredMaterials),
+    data: { module: 'manufacturing' },
+  },
+  {
+    path: workloadRoute.slice(1),
+    loadComponent: () => import('./workload').then((page) => page.WorkloadPage),
     data: { module: 'manufacturing' },
   },
   {

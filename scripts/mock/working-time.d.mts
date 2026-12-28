@@ -20,6 +20,7 @@ export function workingTime(
     revision: number;
     working_time: boolean;
     bank_statement: boolean;
+    workload: boolean;
   };
   handle(
     method: string,

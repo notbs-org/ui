@@ -14,6 +14,7 @@ export function workingTime(records = [], person = null) {
     warehouse: true,
     working_time: true,
     bank_statement: true,
+    workload: true,
     works_alone: false,
   };
   let running = null;
@@ -96,6 +97,7 @@ export function workingTime(records = [], person = null) {
           functions.warehouse = body.warehouse !== false;
           functions.working_time = body.working_time === true;
           functions.bank_statement = body.bank_statement === true;
+          functions.workload = body.workload === true;
           functions.works_alone = body.works_alone === true;
         }
         return { status: 200, json: { ...functions } };
