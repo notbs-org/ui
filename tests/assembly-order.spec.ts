@@ -647,3 +647,123 @@ test('fixture: the notice about missing parts goes once their purchase order is 
   await expect(main).toContainText('PO-00000042');
   await expect(notice).toBeHidden();
 });
+
+// The Virtual Factory finding: a machine reports pieces while the page is open.
+async function openAssembly(page: Page, baseURL: string | undefined) {
+  const { scenario } = await serve(page, baseURL);
+  await createAssembly(page);
+  const created = scenario.handle(
+    'GET',
+    '/v1/manufacturing/assembly-orders',
+    new URLSearchParams(),
+    undefined,
+  )!.json as { items: { id: string }[] };
+  const path = `/v1/manufacturing/assembly-orders/${created.items[0]!.id}`;
+  let reads = 0;
+  let failing = false;
+  await page.route(`**${path}`, (route) => {
+    reads += 1;
+    return failing ? route.fulfill({ status: 503 }) : route.fallback();
+  });
+  await page.clock.install();
+  await page.getByRole('link', { name: 'AO-00000001' }).first().click();
+  const main = page.getByRole('main');
+  await expect(main).toContainText('0 of 2 finished');
+  await expect(main).toContainText('Not in stock yet: 1 × SPR-2005.');
+  return {
+    main,
+    scenario,
+    reads: () => reads,
+    fail: (value: boolean) => (failing = value),
+    /** Another person or a machine reports one piece. */
+    machine: () =>
+      expect(
+        scenario.handle('POST', `${path}/completions`, new URLSearchParams(), {
+          command_id: crypto.randomUUID(),
+          quantity: { value: '1', unit: 'EA' },
+        })!.status,
+      ).toBe(201),
+  };
+}
+
+test('fixture: pieces a machine reports appear by themselves until the order is finished', async ({
+  page,
+  baseURL,
+}) => {
+  const line = await openAssembly(page, baseURL);
+  line.machine();
+  await page.clock.runFor(5_000);
+  await expect(line.main).toContainText('1 of 2 finished');
+  // What stands beside the order follows: the serial number, the stock.
+  await expect(line.main).toContainText('NM-FILLER-000001');
+  await expect(line.main).toContainText('Parts missing · 0 of 1');
+
+  // A failure in between keeps the last state; the next read goes on.
+  line.fail(true);
+  line.scenario.receive('SPR-2005', 1);
+  line.machine();
+  await page.clock.runFor(5_000);
+  await expect(line.main).toContainText('1 of 2 finished');
+  line.fail(false);
+  await page.clock.runFor(5_000);
+  await expect(line.main).toContainText('2 of 2 finished');
+  await expect(line.main).not.toContainText('Not in stock yet');
+
+  const finished = line.reads();
+  await page.clock.runFor(20_000);
+  expect(line.reads()).toBe(finished);
+});
+
+test('fixture: a hidden tab does not ask for the assembly order and catches up at once', async ({
+  page,
+  baseURL,
+}) => {
+  const line = await openAssembly(page, baseURL);
+  const show = (state: 'hidden' | 'visible') =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => value,
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+  await show('hidden');
+  const before = line.reads();
+  line.machine();
+  await page.clock.runFor(20_000);
+  expect(line.reads()).toBe(before);
+  await show('visible');
+  await expect(line.main).toContainText('1 of 2 finished');
+});
+
+test('fixture: an open entry stays as it is while a machine reports, and is repeated with its command ID', async ({
+  page,
+  baseURL,
+}) => {
+  const line = await openAssembly(page, baseURL);
+  const commands: string[] = [];
+  await page.route('**/completions', (route) => {
+    commands.push(route.request().postDataJSON().command_id);
+    return route.abort();
+  });
+  await line.main.getByRole('button', { name: 'Report finished' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Finished pieces').fill('1');
+  await dialog.getByLabel('Serial numbers').fill('SYN-77');
+  const report = dialog.getByRole('button', { name: 'Report finished' });
+  await report.click();
+  await expect(report).toBeEnabled();
+  const before = line.reads();
+  line.machine();
+  await page.clock.runFor(20_000);
+  expect(line.reads()).toBe(before);
+  await expect(dialog.getByLabel('Finished pieces')).toHaveValue('1');
+  await expect(dialog.getByLabel('Serial numbers')).toHaveValue('SYN-77');
+  await report.click();
+  await expect.poll(() => commands.length).toBe(2);
+  expect(commands[1]).toBe(commands[0]);
+  await expect(report).toBeEnabled();
+
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(line.main).toContainText('1 of 2 finished');
+});

@@ -6,6 +6,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { RecordIcon } from './record-icon';
@@ -70,6 +71,8 @@ import {
   StatusLabel,
 } from './ui';
 import { status, Values } from './values';
+
+const refreshEvery = 5_000;
 
 type ComponentRow = {
   lineId: string | null;
@@ -1021,6 +1024,23 @@ export class AssemblyOrderDetail {
   protected readonly short = signal<string | null>(null);
   protected readonly notice = signal<Notice | null>(null);
   private command: { key: string; id: string } | null = null;
+  private readonly loaded = linkedSignal({
+    source: this.access,
+    computation: () => false,
+  });
+  /** The order changed and what stands beside it is still to be read. */
+  private readonly behind = linkedSignal({
+    source: this.access,
+    computation: () => false,
+  });
+  /** An open order is read again and again, but never under an entry. */
+  private readonly following = computed(
+    () =>
+      this.loaded() &&
+      (this.order()?.state === 'open' || this.behind()) &&
+      !this.busy() &&
+      this.dialog()?.stateComputed() !== 'open',
+  );
   private readonly abort = new AbortController();
   protected readonly allowedText = computed(() => {
     const order = this.order();
@@ -1055,6 +1075,25 @@ export class AssemblyOrderDetail {
       onCleanup(() => controller.abort());
       void this.load(access.id, controller.signal);
     });
+    effect((onCleanup) => {
+      if (!this.following()) return;
+      const controller = new AbortController();
+      let reading = false;
+      const read = async () => {
+        if (reading || document.visibilityState !== 'visible') return;
+        reading = true;
+        await this.refresh(controller.signal);
+        reading = false;
+      };
+      untracked(() => void read());
+      const timer = setInterval(read, refreshEvery);
+      document.addEventListener('visibilitychange', read);
+      onCleanup(() => {
+        controller.abort();
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', read);
+      });
+    });
   }
 
   private async load(id: string, signal: AbortSignal) {
@@ -1064,19 +1103,65 @@ export class AssemblyOrderDetail {
     if (signal.aborted) return;
     this.read.set(read);
     if (read.kind !== 'ok') return;
+    const complete = await this.loadRest(read.value, signal);
+    if (signal.aborted) return;
+    this.behind.set(!complete && read.value.state === 'open');
+    this.loaded.set(true);
+  }
+
+  /** What stands beside the order; false when some of it has to be read again. */
+  private async loadRest(order: AssemblyOrder, signal: AbortSignal) {
+    const headers = this.api.requestHeaders();
+    const permissions = this.api.grant()?.permissions ?? [];
     const [stock, sales] = await Promise.all([
       permissions.includes(assemblyGrants.stock)
-        ? readAssemblyStock(id, headers, signal)
+        ? readAssemblyStock(order.id, headers, signal)
         : Promise.resolve(null),
       permissions.includes(salesOrderRead)
-        ? readSalesOrderDetail(read.value.salesOrderId, headers, signal)
+        ? readSalesOrderDetail(order.salesOrderId, headers, signal)
         : Promise.resolve(null),
     ]);
-    if (signal.aborted) return;
-    this.stock.set(stock);
-    this.salesOrder.set(sales?.kind === 'found' ? sales.order : null);
+    if (signal.aborted) return false;
+    // What cannot be read for a moment keeps its last state.
+    if (stock?.kind !== 'unavailable' || !this.stockOf()) this.stock.set(stock);
+    if (sales?.kind !== 'unavailable')
+      this.salesOrder.set(sales?.kind === 'found' ? sales.order : null);
     if (stock?.kind === 'ok')
-      await this.loadOwnParts(read.value, stock.value, signal);
+      await this.loadOwnParts(order, stock.value, signal);
+    return (
+      !signal.aborted &&
+      stock?.kind !== 'unavailable' &&
+      sales?.kind !== 'unavailable'
+    );
+  }
+
+  /** Pieces somebody else or a machine reported, without anything jumping. */
+  private async refresh(signal: AbortSignal) {
+    const known = this.order();
+    if (!known || !this.api.credentialStillCurrent()) return;
+    const read = await readAssemblyOrder(
+      known.id,
+      this.api.requestHeaders(),
+      signal,
+    );
+    if (signal.aborted || read.kind === 'unavailable') return;
+    if (read.kind !== 'ok') {
+      this.read.set(read);
+      return;
+    }
+    if (JSON.stringify(read.value) !== JSON.stringify(known)) {
+      this.behind.set(true);
+      this.read.set(read);
+      // A booking whose answer was lost is there: the next one is a new one.
+      if (
+        read.value.completions.some(
+          ({ commandId }) => commandId === this.command?.id,
+        )
+      )
+        this.command = null;
+    }
+    if (this.behind() && (await this.loadRest(read.value, signal)))
+      this.behind.set(false);
   }
 
   /** Which missing parts can be built here, and what is building them. */
@@ -1094,8 +1179,12 @@ export class AssemblyOrderDetail {
       missing.length ? assemblableArticles(missing, headers, signal) : null,
     ]);
     if (signal.aborted) return;
-    this.siblings.set(orders.kind === 'ok' ? orders.value : []);
-    this.ownParts.set(new Set(parts?.kind === 'ok' ? parts.value.keys() : []));
+    if (orders.kind !== 'unavailable')
+      this.siblings.set(orders.kind === 'ok' ? orders.value : []);
+    if (parts?.kind !== 'unavailable')
+      this.ownParts.set(
+        new Set(parts?.kind === 'ok' ? parts.value.keys() : []),
+      );
   }
 
   protected unitQuery(unit: string) {
