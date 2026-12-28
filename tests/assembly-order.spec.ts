@@ -881,3 +881,72 @@ test('fixture: an assembly order without a finished piece is dropped', async ({
     '2 to assemble',
   );
 });
+
+// Werkpost, 28 December: the lines followed a changed quantity, the parts of
+// the page below them did not.
+test('fixture: what is missing and the supply follow a changed order quantity', async ({
+  page,
+  baseURL,
+}) => {
+  const { scenario } = await serve(page, baseURL);
+  const { order } = scenario.entry as unknown as {
+    order: { revision: number; lines: { quantity: { value: string } }[] };
+  };
+  const ea = (value: number) => ({ value: String(value), unit: 'EA' });
+  // Inventory hears of the change a moment after Sales.
+  let known = { revision: 2, pieces: 2 };
+  const first = scenario.handle(
+    'GET',
+    `/v1/procurement/sales-orders/${assemblyOrderId}/availability`,
+    new URLSearchParams(),
+    undefined,
+  )!.json as { parts: { line_ids: string[] }[] };
+  const lineId = first.parts[0]!.line_ids[0]!;
+  await page.route('**/v1/procurement/sales-orders/*/availability', (route) =>
+    route.fulfill({
+      json: {
+        ...first,
+        sales_revision: known.revision,
+        parts: [
+          {
+            ...first.parts[0],
+            needed: ea(known.pieces),
+            missing: ea(known.pieces),
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/v1/inventory/reservations/**', (route) =>
+    route.fulfill({
+      json: {
+        order_id: assemblyOrderId,
+        line_id: lineId,
+        requested: String(known.pieces),
+        reserved: '0',
+        outstanding: String(known.pieces),
+        ordered: String(known.pieces),
+        shipped: '0',
+        unit: 'EA',
+      },
+    }),
+  );
+  await page.clock.install();
+  await visit(page, orderPage);
+  const missing = page
+    .locator('section:has(#order-purchasing)')
+    .getByRole('row')
+    .filter({ hasText: 'NM-FILLER' });
+  const supply = page.getByRole('region', { name: 'Supply' });
+  await expect(supply).toContainText(/Ordered by the customer\s*2/);
+
+  await expect(missing).not.toContainText('6');
+
+  order.revision = 3;
+  order.lines[0]!.quantity.value = '6';
+  await page.clock.runFor(15_500);
+  known = { revision: 3, pieces: 6 };
+  await page.clock.runFor(2_500);
+  await expect(supply).toContainText(/Ordered by the customer\s*6/);
+  await expect(missing).toContainText('6');
+});

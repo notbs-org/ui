@@ -961,6 +961,7 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
         @if (saved.status !== 'draft' && hasGoods() && canReadPurchasing()) {
           <nabs-order-purchasing
             [orderId]="saved.id"
+            [revision]="saved.revision ?? null"
             [cancelled]="saved.status === 'cancelled'"
             [late]="lateSupply()"
             [assemblable]="assemblableSkus()"
@@ -976,6 +977,7 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
           <nabs-order-supply
             [orderId]="saved.id"
             [lineId]="lineId"
+            [revision]="saved.revision ?? null"
             [delivery]="lineDelivery(saved, lineId)"
           />
         }
@@ -1810,8 +1812,14 @@ export class SalesOrderDetail {
     if (!item || item.record.id !== this.order()?.id) return '';
     const locale = this.preferences.locale();
     return item.reasons
-      .filter(({ key }) => key === 'sales-order.reason.supply-after-due')
+      .filter(
+        ({ key }) =>
+          key === 'sales-order.reason.supply-after-due' ||
+          key === 'sales-order.reason.draft-after-due',
+      )
       .map((reason) => {
+        if (reason.key === 'sales-order.reason.draft-after-due')
+          return recordTitle(locale, reason);
         const { supply_date: date, due_date: due } = reason.params;
         const days = (Date.parse(date) - Date.parse(due)) / 86_400_000;
         const part =

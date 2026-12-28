@@ -5,6 +5,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ArticleApi } from './article-api';
@@ -149,6 +150,8 @@ type Reservation =
 export class OrderSupply {
   readonly orderId = input.required<string>();
   readonly lineId = input.required<string>();
+  /** The order as the page shows it: a later one is read again. */
+  readonly revision = input<number | null>(null);
   /** Sales' ordered and shipped quantities of the line: the fallback for
    * an Inventory before inventory-v1 1.21, which reports only the need
    * that is still open. */
@@ -185,11 +188,17 @@ export class OrderSupply {
   );
 
   constructor() {
+    let shown = '';
     effect((onCleanup) => {
       const order = this.orderId();
       const line = this.lineId();
+      this.revision();
       this.api.scopedContext();
-      this.reservation.set({ kind: 'loading' });
+      const known =
+        untracked(this.reservation).kind === 'found' && order === shown;
+      // Another version of the same order replaces the figures in place.
+      if (!known) this.reservation.set({ kind: 'loading' });
+      shown = order;
       if (!this.api.credentialStillCurrent()) return;
       const controller = new AbortController();
       onCleanup(() => controller.abort());
@@ -206,7 +215,10 @@ export class OrderSupply {
           this.reservation.set({ kind: 'settling' });
           timer = setTimeout(read, 1500);
         } else this.reservation.set(result);
+        // Inventory hears of a changed order a moment later.
+        if (known && follow-- > 0) timer = setTimeout(read, 2_000);
       };
+      let follow = 3;
       void read();
     });
   }

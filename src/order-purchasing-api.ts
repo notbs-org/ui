@@ -159,6 +159,11 @@ export function decodeAvailability(value: unknown, orderId: string) {
   return {
     orderState: value['order_state'],
     blocked: value['blocked'],
+    /** The order as Inventory knows it; `null` when it cannot say. */
+    salesRevision:
+      typeof value['sales_revision'] === 'number'
+        ? value['sales_revision']
+        : null,
     parts: parts as AvailabilityPart[],
   };
 }

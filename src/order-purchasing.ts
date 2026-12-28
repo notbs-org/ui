@@ -740,6 +740,8 @@ export class OrderPurchasing {
   private readonly preferences = inject(Preferences);
   protected readonly t = this.preferences.t;
   readonly orderId = input.required<string>();
+  /** The order as the page shows it: a later one is read again. */
+  readonly revision = input<number | null>(null);
   /** A cancelled order shows here only purchase orders somebody has to stop. */
   readonly cancelled = input(false);
   protected readonly settled = computed(
@@ -1013,16 +1015,46 @@ export class OrderPurchasing {
         void this.refresh(id);
       });
     });
+    let shown: { id: string; revision: number | null } | null = null;
+    effect((onCleanup) => {
+      const id = this.orderId();
+      const revision = this.revision();
+      const changed = shown?.id === id && shown.revision !== revision;
+      shown = { id, revision };
+      if (!changed) return;
+      const timer = untracked(() => this.follow(id, revision));
+      onCleanup(() => clearTimeout(timer.id));
+    });
     inject(DestroyRef).onDestroy(() => this.lifetime.abort());
   }
 
-  private async refresh(id: string) {
+  /** The figures of a changed order, in place. Inventory hears of the change
+   * a moment later, so an answer for the order before it is asked again. */
+  private follow(id: string, revision: number | null) {
+    const timer: { id?: ReturnType<typeof setTimeout> } = {};
+    let left = 5;
+    const { signal } = this.lifetime;
+    const read = async () => {
+      if (this.busy() || signal.aborted) return;
+      await this.refresh(id, true);
+      const known = this.availability()?.salesRevision ?? null;
+      if (signal.aborted || this.revision() !== revision) return;
+      if (revision !== null && known !== null && known < revision && left-- > 0)
+        timer.id = setTimeout(() => void read(), 2_000);
+    };
+    void read();
+    return timer;
+  }
+
+  private async refresh(id: string, quiet = false) {
     const signal = this.lifetime.signal;
     const headers = this.api.requestHeaders();
-    this.availability.set(null);
-    this.orders.set(null);
-    this.readMessage.set('busy');
-    this.ordersMessage.set('busy');
+    if (!quiet) {
+      this.availability.set(null);
+      this.orders.set(null);
+      this.readMessage.set('busy');
+      this.ordersMessage.set('busy');
+    }
     const [availability, orders] = await Promise.all([
       readAvailability(id, headers, signal),
       listOrderPurchaseOrders({ salesOrderId: id }, headers, signal),

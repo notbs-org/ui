@@ -42,6 +42,7 @@ export function heldUpBy(item: RecordStage): ReadonlySet<Area> {
         break;
       case 'sales-order.reason.purchase-overdue':
       case 'sales-order.reason.supply-after-due':
+      case 'sales-order.reason.draft-after-due':
         areas.add('purchasing');
         break;
       // A supplier confirmed a part late, or the company builds it itself.

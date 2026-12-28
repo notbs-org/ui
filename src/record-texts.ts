@@ -99,6 +99,11 @@ const en: Record<string, string> = {
   'sales-order.reason.supply-after-due#short': 'Supply delay',
   'sales-order.reason.supply-after-due#next':
     'Ask the supplier for an earlier delivery or agree a new date with the customer.',
+  'sales-order.reason.draft-after-due':
+    'A purchase order is still a draft and not sent; it plans the goods for {supply_date}, after the delivery date {due_date}.',
+  'sales-order.reason.draft-after-due#short': 'Not ordered yet',
+  'sales-order.reason.draft-after-due#next':
+    'Send the purchase order, or agree a new date with the customer.',
   'sales-order.reason.purchase-overdue':
     'Purchase order {purchase_order} has been overdue since {supply_date}.',
   'sales-order.reason.purchase-overdue#short': 'Purchase overdue',
@@ -352,6 +357,11 @@ const de: Record<string, string> = {
   'sales-order.reason.supply-after-due#short': 'Lieferverzug',
   'sales-order.reason.supply-after-due#next':
     'Frühere Lieferung mit dem Lieferanten klären oder neuen Termin mit dem Kunden abstimmen.',
+  'sales-order.reason.draft-after-due':
+    'Eine Bestellung ist noch ein Entwurf und nicht verschickt; geplant ist die Ware für den {supply_date}, nach dem Liefertermin {due_date}.',
+  'sales-order.reason.draft-after-due#short': 'Noch nicht bestellt',
+  'sales-order.reason.draft-after-due#next':
+    'Bestellung verschicken oder neuen Termin mit dem Kunden abstimmen.',
   'sales-order.reason.purchase-overdue':
     'Bestellung {purchase_order} ist seit {supply_date} überfällig.',
   'sales-order.reason.purchase-overdue#short': 'Bestellung überfällig',
