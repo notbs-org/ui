@@ -57,7 +57,8 @@ import { salesOrdersRoute } from './sales-api';
 import { readOrderLabels } from './sales-order-labels';
 import { TaskNavigator, type WorkTask } from './task-navigator';
 import { Feedback, PageHeading } from './ui';
-import { formatInstant } from './values';
+import { formatInstant, Values } from './values';
+import { unitRolesWrite } from './article-new-units';
 import { UnitPipe } from './unit-pipe';
 
 type Loaded =
@@ -401,15 +402,18 @@ const shownRows = 200;
                   @if (item.kind === 'stock') {
                     <ng-template
                       [nabsCellOf]="shown()"
-                      [sortValue]="(row) => row.counted"
+                      [sortValue]="
+                        (row) => (row.counted ? +row.counted.value : null)
+                      "
                       nabsCell="stockChange"
                       [label]="t()('stockChange')"
                       let-row
                       numeric
                     >
-                      @if (row.counted !== undefined) {
-                        {{ row.expected ?? 0 }} → {{ row.counted }}
-                        {{ 'EA' | nabsUnit }}
+                      @if (row.counted; as counted) {
+                        {{ format().plain(row.expected?.value ?? '0') }} →
+                        {{ format().plain(counted.value) }}
+                        {{ counted.unit | nabsUnit }}
                       }
                     </ng-template>
                     @if (placed()) {
@@ -498,7 +502,8 @@ const shownRows = 200;
                       } @else {
                         {{ t()('stockOrderHidden') }}
                       }
-                      · {{ entry.quantity }} {{ 'EA' | nabsUnit }}
+                      · {{ format().plain(entry.quantity.value) }}
+                      {{ entry.quantity.unit | nabsUnit }}
                     </li>
                   }
                 </ul>
@@ -634,6 +639,7 @@ export class MasterDataImportPage {
   private readonly preferences = inject(Preferences);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  protected readonly format = inject(Values).format;
   protected readonly t = this.preferences.t;
   protected readonly source: ImportSource =
     this.route.snapshot.data['source'] === 'stock' ? 'stock' : 'master';
@@ -696,6 +702,7 @@ export class MasterDataImportPage {
   });
   private readonly rights = computed(() => ({
     purchasePrices: this.api.canSeePurchasePrices(),
+    units: this.permissions().includes(unitRolesWrite),
     stock: this.canImportStock(),
   }));
   /** The uploaded articles, kept until their stock is checked too. */
@@ -794,7 +801,8 @@ export class MasterDataImportPage {
         (row) =>
           row.status === 'changed' &&
           !!row.expected &&
-          row.counted !== undefined,
+          row.expected.value !== '0' &&
+          !!row.counted,
       )
     );
   });

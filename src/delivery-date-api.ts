@@ -1,3 +1,4 @@
+import { partQuantity, type PartQuantity } from './part-quantity';
 import { ownerRead, ownerRequest, type OwnerRead } from './owner-client';
 import { readBoundedJson } from './bounded-json';
 import { orderPurchasingGrants } from './order-purchasing-api';
@@ -29,10 +30,10 @@ const partSupply = (part: Record<string, unknown>) =>
 // `wasDue` is the day the goods of a purchase order were due, once it has
 // passed: they are late, and the date counts them as if they came today.
 export type DeliverySource =
-  | { source: 'reserved' | 'stock'; quantity: string; date: string }
+  | { source: 'reserved' | 'stock'; quantity: PartQuantity; date: string }
   | {
       source: 'purchase_order';
-      quantity: string;
+      quantity: PartQuantity;
       date: string;
       basis: 'confirmed' | 'expected';
       number: string | null;
@@ -40,7 +41,7 @@ export type DeliverySource =
     }
   | {
       source: 'new_purchase';
-      quantity: string;
+      quantity: PartQuantity;
       date: string;
       supplier: string;
       leadTimeDays: number;
@@ -49,7 +50,7 @@ export type DeliverySource =
   // which may come on a purchase order (core: late supplier part).
   | {
       source: 'assembly';
-      quantity: string;
+      quantity: PartQuantity;
       date: string;
       leadTimeDays: number;
       partsDate: string;
@@ -62,7 +63,7 @@ export type DeliverySource =
   // Not built yet: from its own bill of materials after the last part.
   | {
       source: 'build';
-      quantity: string;
+      quantity: PartQuantity;
       date: string;
       leadTimeDays: number;
       partsDate: string;
@@ -76,7 +77,7 @@ export interface DeliveryMissingPart {
   sku: string;
   revision: string | null;
   name: string | null;
-  missing: string;
+  missing: PartQuantity;
   unknown: DeliveryUnknown | null;
 }
 
@@ -85,7 +86,7 @@ export interface DeliveryLine {
   sku: string;
   revision: string | null;
   name: string | null;
-  quantity: string;
+  quantity: PartQuantity;
   date: string | null;
   unknown: DeliveryUnknown | null;
   sources: DeliverySource[];
@@ -112,13 +113,6 @@ const isDate = (value: unknown): value is string =>
   !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 const wasDue = (value: Record<string, unknown>): string | null =>
   isDate(value['was_due']) ? value['was_due'] : null;
-const count = (value: unknown): string | null =>
-  object(value) &&
-  value['unit'] === 'EA' &&
-  typeof value['value'] === 'string' &&
-  /^(?:0|[1-9]\d{0,9})$/.test(value['value'])
-    ? value['value']
-    : null;
 const unknowns: readonly DeliveryUnknown[] = [
   'unknown_article',
   'no_lead_time',
@@ -129,7 +123,7 @@ const unknowns: readonly DeliveryUnknown[] = [
 
 function decodeSource(value: unknown): DeliverySource | null {
   if (!object(value)) return null;
-  const quantity = count(value['quantity']);
+  const quantity = partQuantity(value['quantity']);
   const date = value['date'];
   if (!quantity || !isDate(date)) return null;
   switch (value['source']) {
@@ -222,7 +216,7 @@ function decodeSource(value: unknown): DeliverySource | null {
 function decodeMissingPart(value: unknown): DeliveryMissingPart | null {
   if (!object(value)) return null;
   const { sku, product_revision: revision, name, unknown } = value;
-  const missing = count(value['missing']);
+  const missing = partQuantity(value['missing']);
   return typeof sku === 'string' &&
     missing &&
     (unknown === null || unknowns.includes(unknown as DeliveryUnknown))
@@ -238,7 +232,7 @@ function decodeMissingPart(value: unknown): DeliveryMissingPart | null {
 
 function decodeLine(value: unknown): DeliveryLine | null {
   if (!object(value) || typeof value['sku'] !== 'string') return null;
-  const quantity = count(value['quantity']);
+  const quantity = partQuantity(value['quantity']);
   const date = value['delivery_date'];
   const unknown = value['unknown'];
   const sources = Array.isArray(value['sources'])

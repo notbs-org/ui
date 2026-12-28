@@ -141,7 +141,9 @@ import { statuses, Values } from './values';
             [label]="t()('purchaseOrderQuantity')"
             numeric
             let-line
-            >{{ format().ordered(line.quantity, line.packed) }}</ng-template
+            >{{
+              format().ordered(line.quantity, line.unit, line.packed)
+            }}</ng-template
           >
           <ng-template
             [nabsCellOf]="order.lines"
@@ -164,12 +166,13 @@ import { statuses, Values } from './values';
                     format().unitPrice(
                       line.unitPrice,
                       line.pricePer,
-                      'EA',
+                      line.unit,
                       order.currency
                     )
                   }}
                   <nabs-price-break-note
                     [from]="line.priceBreakFrom"
+                    [unit]="line.unit"
                     [cheaper]="line.cheaperBreak"
                     [quantity]="line.quantity"
                     [net]="line.net"

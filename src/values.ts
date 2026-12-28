@@ -1,3 +1,4 @@
+import { quantityInput } from './part-quantity';
 import { computed, inject, Injectable } from '@angular/core';
 import type { Message } from './messages';
 import { Preferences } from './preferences';
@@ -67,11 +68,17 @@ const germanPacks: Record<string, string> = {
   PAL: 'Paletten',
 };
 
-/** `2 Kartons à 12 Stück`, `2 CASE of 12 EA`: what a supplier packs. One
- * pack holds what the line orders, so its pieces are left out. */
+/** `2 Kartons à 12 Stück`, `2 CASE of 12 EA`, `2 Rollen à 100 m`: what a
+ * supplier packs. One pack holds what the line orders, so its content is left
+ * out. */
 export function formatPacks(
   locale: string,
-  packed: { quantity: string; unit: string; piecesPerUnit: string },
+  packed: {
+    quantity: string;
+    unit: string;
+    piecesPerUnit: string;
+    stockUnit: string;
+  },
 ) {
   if (packed.quantity === '1') return formatQuantity(locale, '1', packed.unit);
   const german = locale.startsWith('de');
@@ -79,7 +86,7 @@ export function formatPacks(
   const packs = several
     ? `${formatDecimal(locale, packed.quantity)}\u00a0${several}`
     : formatQuantity(locale, packed.quantity, packed.unit);
-  const pieces = formatQuantity(locale, packed.piecesPerUnit, 'EA');
+  const pieces = formatQuantity(locale, packed.piecesPerUnit, packed.stockUnit);
   return `${packs} ${german ? 'à' : 'of'} ${pieces}`;
 }
 
@@ -149,10 +156,11 @@ export function formatUnitPrice(
   currency = 'EUR',
 ) {
   const price = formatMoney(locale, amount, currency);
-  // A service is priced per hour, "EUR 95.00 / h", or as a flat rate.
+  // A service is priced per hour, "EUR 95.00 / h", or as a flat rate; cable
+  // per metre.
   if (per === '1') {
     if (unit === 'LS') return `${price}\u00a0${unitName(locale, unit)}`;
-    return unit === 'H' ? `${price} / h` : price;
+    return unit === 'EA' ? price : `${price} / ${unitName(locale, unit)}`;
   }
   return `${price} / ${formatQuantity(locale, per, unit)}`;
 }
@@ -467,14 +475,32 @@ export class Values {
         formatDecimal(locale, value, { max }),
       quantity: (value: string, unit?: string) =>
         formatQuantity(locale, value, unit),
+      /** As typed, never grouped: `1000` or `92.95`. */
+      plain: (value: string) => quantityInput(value, locale),
+      /** A figure where pieces go without saying: `4`, but `2.35 m`. */
+      amount: (value: string | number, unit: string) =>
+        formatQuantity(locale, `${value}`, unit === 'EA' ? undefined : unit),
+      /** One part of a list: `4 × SPR-2005`, `2.35 m CABLE-10`. */
+      partOf: (value: string | number, unit: string, part: string) =>
+        unit === 'EA'
+          ? `${formatQuantity(locale, `${value}`)} × ${part}`
+          : `${formatQuantity(locale, `${value}`, unit)} ${part}`,
       /** `24 EA`, or `2 CASE of 12 EA (24 EA)` for a line in purchase units. */
       ordered: (
-        pieces: string,
+        quantity: string,
+        unit: string,
         packed?: Parameters<typeof formatPacks>[1] | null,
       ) => {
-        const count = formatQuantity(locale, pieces, 'EA');
+        const count = formatQuantity(locale, quantity, unit);
         return packed ? `${formatPacks(locale, packed)} (${count})` : count;
       },
+      /** Before an article's name: `24 EA ×`, but `2.35 m`. */
+      of: (value: string | number, unit: string) =>
+        formatQuantity(locale, `${value}`, unit) + (unit === 'EA' ? ' ×' : ''),
+      /** `+2.35 m` or `-3 EA`: what a count found more or less. */
+      signed: (value: string, unit?: string) =>
+        (value.startsWith('-') || value === '0' ? '' : '+') +
+        formatQuantity(locale, value, unit),
       unit: (unit: string) => unitName(locale, unit),
       money: (amount: string, currency?: string) =>
         formatMoney(locale, amount, currency),

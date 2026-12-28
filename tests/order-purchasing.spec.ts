@@ -75,6 +75,16 @@ const purchaseLine = {
   lead_time_days: 21,
   supplier_article_number: 'SDW-LM/1000',
 };
+const m = (value: string) => ({ value, unit: 'M' });
+const cableLine = {
+  sku: 'CABLE',
+  product_revision: null,
+  name: 'Cable',
+  quantity: m('12.5'),
+  unit_price: { ...eur('1.2'), per: m('1') },
+  net: eur('15.00'),
+  lead_time_days: 21,
+};
 const draft = {
   purchase_order_id: '00000000-0000-4000-8000-000000000541',
   purchase_order_number: null,
@@ -191,6 +201,7 @@ async function serve(page: Page, baseURL: string | undefined, grants = all) {
     saved: null as Record<string, unknown> | null,
     changes: [] as Record<string, unknown>[],
     packed: false,
+    metres: false,
     moreParts: 0,
     inStock: false,
     stage: null as Record<string, unknown> | null,
@@ -311,17 +322,19 @@ async function serve(page: Page, baseURL: string | undefined, grants = all) {
                 expected_date: '2027-01-05',
                 total: eur('4800.00'),
                 lines: [
-                  state.packed
-                    ? {
-                        ...purchaseLine,
-                        quantity: ea('100'),
-                        packed: {
-                          quantity: { value: '1', unit: 'CASE' },
-                          pieces_per_unit: ea('100'),
-                          needed: ea('2'),
-                        },
-                      }
-                    : purchaseLine,
+                  state.metres
+                    ? cableLine
+                    : state.packed
+                      ? {
+                          ...purchaseLine,
+                          quantity: ea('100'),
+                          packed: {
+                            quantity: { value: '1', unit: 'CASE' },
+                            pieces_per_unit: ea('100'),
+                            needed: ea('2'),
+                          },
+                        }
+                      : purchaseLine,
                 ],
               },
             ],
@@ -820,6 +833,43 @@ test('fixture: a proposal in whole purchase units shows both quantities and what
   const proposal = main.getByRole('article', { name: 'Synthetic Drive Works' });
   await expect(proposal).toContainText('1 CASE (100 EA) × NM-1000');
   await expect(proposal).toContainText('2 EA needed');
+});
+
+test('fixture: a part in metres is proposed, drafted and priced in metres', async ({
+  page,
+  baseURL,
+}) => {
+  const { state } = await serve(page, baseURL);
+  state.metres = true;
+  await visit(page, detail);
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Order the missing parts' }).click();
+  await expect(
+    main.getByRole('article', { name: 'Synthetic Drive Works' }),
+  ).toContainText('12.5 M CABLE · Cable · Unit price EUR 1.20 / M');
+  const cable = {
+    ...draft,
+    total: eur('15.00'),
+    lines: [{ ...cableLine, line_id: draft.lines[0]!.line_id }],
+  };
+  state.answers.push((route) => {
+    state.orders = [cable];
+    return route.fulfill({
+      status: 201,
+      json: {
+        sales_order_id: orderId,
+        command_id: state.posts[0]!.body['command_id'],
+        purchase_orders: [cable],
+        unresolved: [],
+      },
+    });
+  });
+  await main
+    .getByRole('button', { name: 'Create draft purchase orders' })
+    .click();
+  await expect(
+    main.getByRole('list', { name: 'Purchase orders for this order' }),
+  ).toContainText('Synthetic Drive Works · Draft');
 });
 
 test('fixture: drafted parts are not ordered yet', async ({

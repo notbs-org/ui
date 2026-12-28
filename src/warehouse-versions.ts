@@ -50,7 +50,7 @@ import { UnitPipe } from './unit-pipe';
           @if (result.kind === 'ok') {
             <nabs-record-list
               [caption]="
-                t()('warehouseVersionPool') + ' · ' + ('EA' | nabsUnit)
+                t()('warehouseVersionPool') + ' · ' + (stock().unit | nabsUnit)
               "
               [rows]="result.rows"
               [phoneSort]="false"

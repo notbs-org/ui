@@ -136,6 +136,82 @@ test('Dragged onto two shelves, one line is booked in two parts', async ({
   ]);
 });
 
+test('Cable is received in metres, onto two shelves and in parts', async ({
+  page,
+  baseURL,
+}) => {
+  const metres = (value: string) => ({ value, unit: 'M' });
+  const { posts, respond } = purchaseReceipts(
+    1,
+    undefined,
+    undefined,
+    metres('100'),
+  );
+  const id = (last: number) => `00000000-0000-4000-8000-0000000000${last}`;
+  const shelf = (last: number, code: string, value?: string) => ({
+    location_id: id(last),
+    code,
+    name: `Shelf ${code}`,
+    articles: value
+      ? [{ sku: 'WP-K-001', product_revision: null, quantity: metres(value) }]
+      : [],
+  });
+  await openFixtureWorkspace(
+    page,
+    baseURL,
+    receiptPermissions,
+    (route, url) => {
+      if (url.pathname === '/v1/inventory/warehouses')
+        return route.fulfill({
+          json: {
+            rows: [{ id: id(10), code: 'MAIN', name: 'Main', primary: true }],
+            next: null,
+          },
+        });
+      if (url.pathname.endsWith('/shelves'))
+        return route.fulfill({
+          json: {
+            warehouse_id: id(10),
+            shelves: [shelf(11, 'A-01', '7.65'), shelf(12, 'B-01')],
+          },
+        });
+      return respond(route, url);
+    },
+  );
+  await visit(page, `/goods-receipts/PO-00000033/new?${query}`);
+  const main = page.getByRole('main');
+  const dialog = page.getByRole('dialog');
+  await expect(
+    main.getByRole('button', { name: 'Everything arrived: book 100 M' }),
+  ).toBeVisible();
+  const putAway = async (metresTyped: string, to: string) => {
+    await main.getByRole('button', { name: 'Put away Insert 1' }).click();
+    await dialog.getByLabel('Other quantity').fill(metresTyped);
+    await dialog.getByRole('button', { name: `Shelf ${to}` }).click();
+    await dialog.getByRole('button', { name: 'Put away', exact: true }).click();
+  };
+  await putAway('2.3456', 'A-01');
+  await expect(dialog).toContainText('at most three decimals');
+  await page.keyboard.press('Escape');
+  await putAway('60', 'A-01');
+  await putAway('2.35', 'B-01');
+  await main.getByRole('button', { name: /^Book 62\.35 M/ }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0].lines).toEqual([
+    {
+      line_id: '00000000-0000-4000-8000-000000009100',
+      quantity: metres('60'),
+      location_id: id(11),
+    },
+    {
+      line_id: '00000000-0000-4000-8000-000000009100',
+      quantity: metres('2.35'),
+      location_id: id(12),
+    },
+  ]);
+  await expect(main).toContainText('37.65 M');
+});
+
 test('Only an article with lots asks for the lot, and it may stay empty', async ({
   page,
   baseURL,

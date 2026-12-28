@@ -37,7 +37,7 @@ const remedies: Partial<Record<UnresolvedPart['reason'], Message>> = {
             @if (part.name) {
               · {{ part.name }}
             }
-            · {{ format().quantity(part.missing, 'EA') }}:
+            · {{ format().quantity(part.missing, part.unit) }}:
             {{ t()(reasonLabel(part.reason)) }}</span
           >
           @if (assemblable().includes(part.sku)) {

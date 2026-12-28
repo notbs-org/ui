@@ -1,4 +1,5 @@
 import { readBoundedJson } from './bounded-json';
+import { exact, isDifference, isMeasure, isUnit } from './part-quantity';
 import { receiptId } from './purchase-receipt-api';
 import {
   decodeStock,
@@ -23,19 +24,16 @@ export const stockCountGrants = {
   reconcile: 'inventory.warehouse-stock.count.reconcile',
 } as const;
 
-const countQuantity = /^(?:0|[1-9][0-9]{0,9})(?![\s\S])/;
-const countVariance = /^(?:0|-?[1-9][0-9]{0,9})(?![\s\S])/;
+const most = 2_147_483_647;
 
-/** A whole-EA count from 0 through 2147483647 as a canonical string. */
-export function isCountQuantity(value: unknown): value is string {
-  return matches(value, countQuantity) && Number(value) <= 2_147_483_647;
-}
+/** A count from 0 on: whole pieces, else at most three decimals. */
+export const isCountQuantity = (
+  value: unknown,
+  unit: string,
+): value is string => isMeasure(value, unit) && Number(value) <= most;
 
-function isCountVariance(value: unknown): value is string {
-  return (
-    matches(value, countVariance) && Math.abs(Number(value)) <= 2_147_483_647
-  );
-}
+const isCountVariance = (value: unknown, unit: string): value is string =>
+  isDifference(value, unit) && Math.abs(Number(value)) <= most;
 
 export interface CountSnapshot {
   warehouse_revision: number;
@@ -50,6 +48,7 @@ export interface StockCount {
   location_id: string;
   sku: string;
   revision: string | null;
+  unit: string;
   snapshot: CountSnapshot;
   expected_physical: string;
   expected_reserved: string;
@@ -86,7 +85,7 @@ export interface RecordCount {
   location_id: string;
   sku: string;
   revision: string | null;
-  unit: 'EA';
+  unit: string;
   snapshot: CountSnapshot;
   observed_physical: string;
   reason: string;
@@ -138,7 +137,8 @@ export function decodeStockCount(
   raw: unknown,
   warehouse: string,
 ): StockCount | null {
-  if (!object(raw) || raw['unit'] !== 'EA') return null;
+  if (!object(raw) || !isUnit(raw['unit'])) return null;
+  const { unit } = raw;
   const snapshot = decodeSnapshot(raw['snapshot']);
   const {
     count_id,
@@ -163,12 +163,12 @@ export function decodeStockCount(
     !receiptId(location_id) ||
     !matches(sku, warehouseSku) ||
     !itemRevision(revision) ||
-    !isCountQuantity(expected_physical) ||
-    !isCountQuantity(expected_reserved) ||
-    !isCountQuantity(observed_physical) ||
-    !isCountVariance(variance) ||
+    !isCountQuantity(expected_physical, unit) ||
+    !isCountQuantity(expected_reserved, unit) ||
+    !isCountQuantity(observed_physical, unit) ||
+    !isCountVariance(variance, unit) ||
     Number(variance) !==
-      Number(observed_physical) - Number(expected_physical) ||
+      exact(Number(observed_physical) - Number(expected_physical)) ||
     !warehouseText(reason) ||
     !receiptId(actor) ||
     !recordedTime(recorded_at) ||
@@ -186,6 +186,7 @@ export function decodeStockCount(
     location_id,
     sku,
     revision,
+    unit,
     snapshot,
     expected_physical,
     expected_reserved,
@@ -199,13 +200,16 @@ export function decodeStockCount(
   };
 }
 
-function decodeCountQuantities(raw: unknown): CountQuantities | null {
+function decodeCountQuantities(
+  raw: unknown,
+  unit: string,
+): CountQuantities | null {
   if (!object(raw)) return null;
   const { physical, reserved, available } = raw;
-  return isCountQuantity(physical) &&
-    isCountQuantity(reserved) &&
-    isCountQuantity(available) &&
-    Number(physical) === Number(reserved) + Number(available)
+  return isCountQuantity(physical, unit) &&
+    isCountQuantity(reserved, unit) &&
+    isCountQuantity(available, unit) &&
+    Number(physical) === exact(Number(reserved) + Number(available))
     ? { physical, reserved, available }
     : null;
 }
@@ -217,11 +221,11 @@ export function decodeCountAdjustment(
   if (
     !object(raw) ||
     raw['kind'] !== 'stock-count-adjustment' ||
-    raw['unit'] !== 'EA'
+    raw['unit'] !== count.unit
   )
     return null;
-  const before = decodeCountQuantities(raw['before']);
-  const after = decodeCountQuantities(raw['after']);
+  const before = decodeCountQuantities(raw['before'], count.unit);
+  const after = decodeCountQuantities(raw['after'], count.unit);
   const {
     movement_id,
     count_id,
@@ -242,9 +246,9 @@ export function decodeCountAdjustment(
     location_id !== count.location_id ||
     sku !== count.sku ||
     revision !== count.revision ||
-    !isCountVariance(warehouse_delta) ||
+    !isCountVariance(warehouse_delta, count.unit) ||
     warehouse_delta === '0' ||
-    Number(after.physical) - Number(before.physical) !==
+    exact(Number(after.physical) - Number(before.physical)) !==
       Number(warehouse_delta) ||
     !warehouseText(reason) ||
     !recordedTime(recorded_at)
@@ -394,6 +398,7 @@ function sameRecord(count: StockCount, body: RecordCount) {
     count.location_id === body.location_id &&
     count.sku === body.sku &&
     count.revision === body.revision &&
+    count.unit === body.unit &&
     count.observed_physical === body.observed_physical &&
     count.reason === body.reason &&
     count.snapshot.warehouse_revision === body.snapshot.warehouse_revision &&

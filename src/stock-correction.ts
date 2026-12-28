@@ -14,6 +14,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { debounceTime } from 'rxjs';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
@@ -24,6 +26,7 @@ import {
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { RecordList, RecordCell } from './record-list';
@@ -42,7 +45,6 @@ import { salesOrdersRoute } from './sales-api';
 import { readOrderLabels } from './sales-order-labels';
 import {
   bookStockCorrection,
-  countedPieces,
   previewStockCorrection,
   readStockCorrections,
   stockRevision,
@@ -54,7 +56,9 @@ import {
 } from './stock-correction-api';
 import { TaskNavigator, type WorkTask } from './task-navigator';
 import { Feedback, PageHeading } from './ui';
-import { formatDate, formatInstant } from './values';
+import { formatDate, formatInstant, Values } from './values';
+import { TypedStockUnit } from './stock-unit';
+import { typedCount } from './part-quantity';
 import { UnitPipe } from './unit-pipe';
 
 type Field = 'sku' | 'revision' | 'counted' | 'reason';
@@ -102,6 +106,7 @@ const text = () => new FormControl('', { nonNullable: true });
     HlmButtonImports,
     HlmCardImports,
     HlmInputImports,
+    HlmInputGroupImports,
     HlmLabelImports,
     HlmNativeSelectImports,
     RecordList,
@@ -179,24 +184,41 @@ const text = () => new FormControl('', { nonNullable: true });
                 </p>
                 <p class="${fieldClass}">
                   <label hlmLabel for="correction-counted">{{
-                    t()('stockCountedPieces')
+                    t()(
+                      unit() === 'EA'
+                        ? 'stockCountedPieces'
+                        : 'stockCountedMeasure'
+                    )
                   }}</label>
-                  <input
-                    hlmInput
-                    id="correction-counted"
-                    formControlName="counted"
-                    inputmode="numeric"
-                    autocomplete="off"
-                    maxlength="7"
-                    required
-                    [attr.aria-invalid]="invalid('counted') || null"
-                    [aria-describedby]="hint('counted')"
-                  />
+                  <hlm-input-group>
+                    <input
+                      hlmInputGroupInput
+                      id="correction-counted"
+                      formControlName="counted"
+                      [attr.inputmode]="unit() === 'EA' ? 'numeric' : 'decimal'"
+                      autocomplete="off"
+                      maxlength="11"
+                      required
+                      [attr.aria-invalid]="invalid('counted') || null"
+                      [attr.aria-describedby]="hint('counted')"
+                    />
+                    @if (unit() !== 'EA') {
+                      <hlm-input-group-addon align="inline-end">
+                        <span hlmInputGroupText>{{ unit() | nabsUnit }}</span>
+                      </hlm-input-group-addon>
+                    }
+                  </hlm-input-group>
                   @if (invalid('counted')) {
                     <small
                       id="correction-counted-error"
                       class="text-destructive"
-                      >{{ t()(fieldError.counted) }}</small
+                      >{{
+                        t()(
+                          unit() === 'EA'
+                            ? fieldError.counted
+                            : 'stockInvalidMeasured'
+                        )
+                      }}</small
                     >
                   }
                 </p>
@@ -337,7 +359,7 @@ const text = () => new FormControl('', { nonNullable: true });
                       {{ t()('stockExpected') }}
                     </dt>
                     <dd class="m-0 text-lg font-semibold tabular-nums">
-                      {{ outcome.expected }} {{ 'EA' | nabsUnit }}
+                      {{ format().quantity(outcome.expected, outcome.unit) }}
                     </dd>
                   </div>
                   <div class="grid gap-0.5">
@@ -345,7 +367,7 @@ const text = () => new FormControl('', { nonNullable: true });
                       {{ t()('stockCounted') }}
                     </dt>
                     <dd class="m-0 text-lg font-semibold tabular-nums">
-                      {{ outcome.counted }} {{ 'EA' | nabsUnit }}
+                      {{ format().quantity(outcome.counted, outcome.unit) }}
                     </dd>
                   </div>
                   <div class="grid gap-0.5">
@@ -358,7 +380,7 @@ const text = () => new FormControl('', { nonNullable: true });
                         outcome.difference.startsWith('-')
                       "
                     >
-                      {{ signed(outcome.difference) }} {{ 'EA' | nabsUnit }}
+                      {{ signed(outcome.difference, outcome.unit) }}
                     </dd>
                   </div>
                   <div class="grid gap-0.5">
@@ -366,7 +388,7 @@ const text = () => new FormControl('', { nonNullable: true });
                       {{ t()('stockAvailableAfter') }}
                     </dt>
                     <dd class="m-0 text-lg font-semibold tabular-nums">
-                      {{ outcome.available }} {{ 'EA' | nabsUnit }}
+                      {{ format().quantity(outcome.available, outcome.unit) }}
                     </dd>
                   </div>
                 </dl>
@@ -478,8 +500,8 @@ const text = () => new FormControl('', { nonNullable: true });
                     let-item
                     numeric
                   >
-                    {{ item.expected }} → {{ item.counted }}
-                    {{ 'EA' | nabsUnit }}
+                    {{ format().quantity(item.expected) }} →
+                    {{ format().quantity(item.counted, item.unit) }}
                     <span
                       class="text-muted-foreground"
                       [class.text-destructive]="item.difference.startsWith('-')"
@@ -540,7 +562,7 @@ const text = () => new FormControl('', { nonNullable: true });
               } @else {
                 {{ t()('stockOrderHidden') }}
               }
-              · {{ line.quantity }} {{ 'EA' | nabsUnit }}
+              · {{ format().quantity(line.quantity, line.unit) }}
               @if (line.deliveryDate) {
                 · {{ delivery(line.deliveryDate) }}
               }
@@ -567,6 +589,10 @@ export class StockCorrectionPage {
     counted: text(),
     reason: text(),
   });
+  protected readonly format = inject(Values).format;
+  /** What the article is counted in. */
+  private readonly typedUnit = new TypedStockUnit();
+  protected readonly unit = this.typedUnit.unit;
   protected readonly preview = signal<Preview>({ kind: 'idle' });
   protected readonly booked = signal<StockCorrection | null>(null);
   /** The versions to choose from, once Inventory asks for one. */
@@ -581,6 +607,7 @@ export class StockCorrectionPage {
   private readonly previewHeading =
     viewChild<ElementRef<HTMLElement>>('previewHeading');
   private controller = new AbortController();
+  private readonly lifetime = new AbortController();
 
   private readonly permissions = computed(
     () => this.api.grant()?.permissions ?? [],
@@ -634,7 +661,10 @@ export class StockCorrectionPage {
       sku: (query.get('sku') ?? '').toUpperCase(),
       revision: query.get('revision') ?? '',
     });
-    inject(DestroyRef).onDestroy(() => this.controller.abort());
+    inject(DestroyRef).onDestroy(() => {
+      this.controller.abort();
+      this.lifetime.abort();
+    });
     // A changed count needs a new check; the reason does not.
     for (const name of ['sku', 'revision', 'version', 'counted'] as const)
       this.form.controls[name].valueChanges.subscribe(() => {
@@ -645,6 +675,9 @@ export class StockCorrectionPage {
       this.form.controls[name].valueChanges.subscribe(() =>
         this.offerVersions([]),
       );
+    this.form.controls.sku.valueChanges
+      .pipe(debounceTime(300), takeUntilDestroyed())
+      .subscribe((sku) => void this.readUnit(sku.trim().toUpperCase()));
     // Another company, organization or session starts over.
     effect(() => {
       this.api.scopedContext();
@@ -655,7 +688,10 @@ export class StockCorrectionPage {
         this.orderLabels.set(new Map());
         this.history.set({ kind: 'idle' });
         const sku = this.form.controls.sku.value;
-        if (canRead && stockSku.test(sku)) this.loadHistory(sku);
+        if (canRead && stockSku.test(sku)) {
+          void this.readUnit(sku);
+          this.loadHistory(sku);
+        }
       });
     });
   }
@@ -667,6 +703,14 @@ export class StockCorrectionPage {
 
   protected hint(field: Field) {
     return this.invalid(field) ? `correction-${field}-error` : null;
+  }
+
+  private readUnit(sku: string) {
+    return this.typedUnit.read(
+      sku,
+      this.api.requestHeaders(),
+      this.lifetime.signal,
+    );
   }
 
   protected async check() {
@@ -682,12 +726,17 @@ export class StockCorrectionPage {
     if (!stockSku.test(sku)) errors.add('sku');
     if (revision.trim() && !stockRevision.test(revision.trim()))
       errors.add('revision');
-    if (!countedPieces.test(counted.trim())) errors.add('counted');
+    const amount = typedCount(
+      counted,
+      await this.readUnit(sku),
+      this.preferences.locale(),
+    );
+    if (amount === null) errors.add('counted');
     if (!reason.trim() || reason.trim().length > 200) errors.add('reason');
     this.errors.set(errors);
     const missing = this.versions().length && !version ? ['version'] : [];
     const [first] = [...errors, ...missing];
-    if (first) {
+    if (first || amount === null) {
       document.getElementById(`correction-${first}`)?.focus();
       return;
     }
@@ -698,7 +747,7 @@ export class StockCorrectionPage {
       sku,
       revision.trim() || null,
       version || null,
-      counted.trim(),
+      amount,
       this.api.requestHeaders(),
       controller.signal,
     );
@@ -748,6 +797,7 @@ export class StockCorrectionPage {
         version_id: state.version,
         counted: value.counted,
         expected: value.expected,
+        unit: value.unit,
         // The reason as typed now; the count stays as checked.
         reason: this.form.controls.reason.value.trim() || state.reason,
       },
@@ -780,10 +830,8 @@ export class StockCorrectionPage {
     document.getElementById('correction-sku')?.focus();
   }
 
-  protected signed(difference: string) {
-    return difference.startsWith('-') || difference === '0'
-      ? difference.replace('-', '−')
-      : `+${difference}`;
+  protected signed(difference: string, unit?: string) {
+    return this.format().signed(difference, unit).replace('-', '−');
   }
 
   protected instant(at: string) {

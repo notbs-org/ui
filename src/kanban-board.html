@@ -86,7 +86,10 @@
                 let-row
                 numeric
                 >{{
-                  format().quantity(row.terms.container_quantity, 'EA')
+                  format().quantity(
+                    row.terms.container_quantity,
+                    row.terms.unit
+                  )
                 }}</ng-template
               >
             </nabs-record-list>
@@ -282,7 +285,7 @@
           @if (entry.kind === 'ok') {
             <p>
               <strong>{{
-                format().quantity(entry.value.quantity, 'EA')
+                format().quantity(entry.value.quantity, current.terms.unit)
               }}</strong>
               · {{ t()('kanbanPostedAt') }}:
               <time [attr.datetime]="entry.value.recorded_at">{{
@@ -355,7 +358,10 @@
                       {{
                         balance.physical === null
                           ? t()('stockNotEvidenced')
-                          : format().quantity(balance.physical, 'EA')
+                          : format().quantity(
+                              balance.physical,
+                              current.terms.unit
+                            )
                       }}
                     </dd>
                     <dt>{{ t()('stockHeld') }}</dt>
@@ -363,7 +369,10 @@
                       {{
                         balance.reserved === null
                           ? t()('stockNotEvidenced')
-                          : format().quantity(balance.reserved, 'EA')
+                          : format().quantity(
+                              balance.reserved,
+                              current.terms.unit
+                            )
                       }}
                     </dd>
                     <dt>{{ t()('warehouseFree') }}</dt>
@@ -371,7 +380,10 @@
                       {{
                         balance.physical === null
                           ? t()('stockNotEvidenced')
-                          : format().quantity(balance.available, 'EA')
+                          : format().quantity(
+                              balance.available,
+                              current.terms.unit
+                            )
                       }}
                     </dd>
                   </dl>
@@ -467,7 +479,7 @@
               {{
                 format().quantity(
                   command.request.terms.container_quantity,
-                  'EA'
+                  command.request.terms.unit
                 )
               }}</strong
             >
@@ -553,7 +565,7 @@
     <dt>{{ t()('kanbanDestination') }}</dt>
     <dd>{{ destination ?? binChoice('destination', terms).label }}</dd>
     <dt>{{ t()('kanbanContainer') }}</dt>
-    <dd>{{ format().quantity(terms.container_quantity, 'EA') }}</dd>
+    <dd>{{ format().quantity(terms.container_quantity, terms.unit) }}</dd>
   </dl>
   @if (binLayouts(); as layouts) {
     @for (side of sides; track side) {
@@ -662,7 +674,7 @@
               let-row
               numeric
               >{{
-                format().quantity(row.terms.container_quantity, 'EA')
+                format().quantity(row.terms.container_quantity, row.terms.unit)
               }}</ng-template
             >
             <ng-template

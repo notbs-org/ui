@@ -37,6 +37,7 @@ export const articleCommercialEn = {
   articleVatBook: 'A book: the reduced rate is proposed.',
   articleMinimumStock: 'Minimum stock',
   articleMinimumStockInput: 'Minimum stock in pieces (optional)',
+  articleMinimumMeasureInput: 'Minimum stock (optional)',
   articleMinimumStockHelp:
     'Below this stock, Reorder in Purchasing proposes to buy up to it again. Leave empty for none.',
   articleLeadTimeHelp:
@@ -153,6 +154,7 @@ export const articleCommercialDe: Record<
   articleVatBook: 'Ein Buch: Der ermäßigte Satz ist vorgeschlagen.',
   articleMinimumStock: 'Mindestbestand',
   articleMinimumStockInput: 'Mindestbestand in Stück (optional)',
+  articleMinimumMeasureInput: 'Mindestbestand (optional)',
   articleMinimumStockHelp:
     'Unter diesem Bestand schlägt Nachbestellen im Einkauf vor, wieder bis dorthin zu kaufen. Leer lassen für keinen.',
   articleLeadTimeHelp:

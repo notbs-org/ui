@@ -407,7 +407,7 @@ type ClassChoice = { id: string; revision: number; name: string };
                       "
                     />
                     <hlm-input-group-addon align="inline-end">
-                      <span hlmInputGroupText>{{ t()(perUnit()) }}</span>
+                      <span hlmInputGroupText>{{ perUnit() }}</span>
                     </hlm-input-group-addon>
                   </hlm-input-group>
                   @if (wrongPrice(); as wrong) {
@@ -440,7 +440,7 @@ type ClassChoice = { id: string; revision: number; name: string };
                         "
                       />
                       <hlm-input-group-addon align="inline-end">
-                        <span hlmInputGroupText>{{ t()(perUnit()) }}</span>
+                        <span hlmInputGroupText>{{ perUnit() }}</span>
                       </hlm-input-group-addon>
                     </hlm-input-group>
                     @if (wrongPrice(); as wrong) {
@@ -1052,17 +1052,21 @@ export class ProductRegistration {
   });
   protected readonly kind = signal<ArticleKind>('goods');
   protected readonly service = computed(() => this.kind() === 'service');
-  /** A service is priced in its unit: per hour or as a flat rate. */
-  private readonly serviceUnit = computed(() =>
-    this.unitsPart()?.stockUnit() === 'LS' ? 'LS' : 'H',
-  );
-  protected readonly perUnit = computed<Message>(() =>
-    !this.service()
-      ? 'articleNewPerEach'
-      : this.serviceUnit() === 'LS'
-        ? 'articleNewPerFlat'
-        : 'articleNewPerHour',
-  );
+  /** Priced in what it is counted in; a service per hour or as a flat rate. */
+  private readonly priceUnit = computed(() => {
+    const unit = this.unitsPart()?.stockUnit() ?? 'EA';
+    return !this.service() ? unit : unit === 'LS' ? 'LS' : 'H';
+  });
+  protected readonly perUnit = computed(() => {
+    const unit = this.priceUnit();
+    return unit === 'EA'
+      ? this.t()('articleNewPerEach')
+      : unit === 'LS'
+        ? this.t()('articleNewPerFlat')
+        : unit === 'H'
+          ? this.t()('articleNewPerHour')
+          : `EUR / ${this.format().unit(unit)}`;
+  });
   protected readonly supplier = signal<PartnerReference | null>(null);
   protected readonly tags = signal<string[]>([]);
   /** Counts saved articles; the form starts afresh with each. */
@@ -1417,11 +1421,8 @@ export class ProductRegistration {
     const service = kind === 'service';
     const price = (text: string) =>
       text.trim()
-        ? (eurPerEach(
-            text,
-            this.preferences.german(),
-            service ? this.serviceUnit() : 'EA',
-          ) ?? 'bad')
+        ? (eurPerEach(text, this.preferences.german(), this.priceUnit()) ??
+          'bad')
         : null;
     const sales = price(value.salesPrice);
     const purchase =

@@ -21,6 +21,7 @@ const columns: Record<string, Message> = {
   sku: 'sku',
   kind: 'importColumnKind',
   unit: 'importColumnUnit',
+  stock_unit: 'importColumnStockUnit',
   sales_price: 'importColumnSalesPrice',
   purchase_price: 'importColumnPurchasePrice',
   price_per: 'importColumnPricePer',
@@ -78,6 +79,17 @@ const rules: Rule[] = [
     /^A supplier article number needs a preferred supplier$/,
     say('importErrorNumberNeedsSupplier'),
   ],
+  [
+    /^minimum_stock: up to 1000000 (\S+) with/,
+    say('importErrorMinimumMeasure', ([, unit]) => ({ unit })),
+  ],
+  [/^stock_unit: a known unit/, say('importErrorStockUnit')],
+  [
+    /^stock_unit: the article is counted in (\S+);/,
+    say('importErrorStockUnitKept', ([, unit]) => ({ unit })),
+  ],
+  [/^stock_unit: a service is/, say('importErrorStockUnitService')],
+  [/^stock_unit: you may not/, say('importErrorStockUnitDenied')],
   [/^minimum_stock: /, say('importErrorMinimumStock')],
   [/^A service is priced per hour/, say('importErrorServicePrice')],
   [/^A service is not bought/, say('importErrorServiceSupplier')],
@@ -153,6 +165,18 @@ const rules: Rule[] = [
   [
     /^The quantity (.*) is not a whole number/,
     say('stockErrorQuantity', ([, value]) => ({ value })),
+  ],
+  [
+    /^The quantity (.*) is not a number of (\S+) from 0/,
+    say('stockErrorMeasure', ([, value, unit]) => ({ value, unit })),
+  ],
+  [
+    /^(.*) is not a unit such as /,
+    say('stockErrorUnit', ([, unit]) => ({ unit })),
+  ],
+  [
+    /^(\S+) is kept in (\S+), not in (\S+)\. /,
+    say('stockErrorOtherUnit', ([, sku, kept, unit]) => ({ sku, kept, unit })),
   ],
   [/^The reason is longer than/, say('stockErrorReason')],
   [/^Reserved pieces held by warehouse work/, say('stockErrorHeld')],

@@ -1,6 +1,6 @@
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmLabel } from '@spartan-ng/helm/label';
-import { HlmInput } from '@spartan-ng/helm/input';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
@@ -19,6 +19,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { debounceTime } from 'rxjs';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { readStockedRevisions } from './article-stock-api';
 import {
@@ -34,7 +35,10 @@ import {
 } from './warehouse-bin-picker';
 import { Preferences } from './preferences';
 import { Feedback } from './ui';
-import { warehousePieces, warehouseSku } from './warehouse-api';
+import { typedQuantity, quantityInput } from './part-quantity';
+import { TypedStockUnit } from './stock-unit';
+import { UnitPipe } from './unit-pipe';
+import { warehouseSku } from './warehouse-api';
 
 export interface PointReview {
   body: KanbanSetup;
@@ -48,7 +52,8 @@ export interface PointReview {
     ArticleNumberField,
     HlmCardImports,
     HlmLabel,
-    HlmInput,
+    HlmInputGroupImports,
+    UnitPipe,
     HlmButton,
     HlmCheckbox,
     HlmNativeSelectImports,
@@ -112,15 +117,22 @@ export interface PointReview {
               <label hlmLabel for="kanban-quantity">{{
                 t()('kanbanContainer')
               }}</label>
-              <input
-                hlmInput
-                id="kanban-quantity"
-                formControlName="quantity"
-                inputmode="numeric"
-                maxlength="7"
-                autocomplete="off"
-                required
-              />
+              <hlm-input-group>
+                <input
+                  hlmInputGroupInput
+                  id="kanban-quantity"
+                  formControlName="quantity"
+                  [attr.inputmode]="unit() === 'EA' ? 'numeric' : 'decimal'"
+                  maxlength="11"
+                  autocomplete="off"
+                  required
+                />
+                @if (unit() !== 'EA') {
+                  <hlm-input-group-addon align="inline-end">
+                    <span hlmInputGroupText>{{ unit() | nabsUnit }}</span>
+                  </hlm-input-group-addon>
+                }
+              </hlm-input-group>
             </div>
           </fieldset>
         </section>
@@ -214,7 +226,10 @@ export class KanbanPointEditor implements OnInit {
   readonly dismissed = output<void>();
   private readonly reviewTrigger =
     viewChild.required<ElementRef<HTMLButtonElement>>('reviewTrigger');
-  protected readonly t = inject(Preferences).t;
+  private readonly preferences = inject(Preferences);
+  protected readonly t = this.preferences.t;
+  private readonly typedUnit = new TypedStockUnit();
+  protected readonly unit = this.typedUnit.unit;
   protected readonly source = signal<WarehouseBinChoice | null>(null);
   protected readonly destination = signal<WarehouseBinChoice | null>(null);
   protected readonly problem = signal<Message | null>(null);
@@ -239,7 +254,18 @@ export class KanbanPointEditor implements OnInit {
           sku === terms?.sku ? (terms.revision ?? '') : '',
         );
       });
+    this.form.controls.sku.valueChanges
+      .pipe(debounceTime(300), takeUntilDestroyed())
+      .subscribe((sku) => void this.readUnit(sku));
     inject(DestroyRef).onDestroy(() => this.reading.abort());
+  }
+
+  private readUnit(sku: string) {
+    return this.typedUnit.read(
+      sku.trim().toUpperCase(),
+      this.headers(),
+      this.reading.signal,
+    );
   }
 
   ngOnInit() {
@@ -247,11 +273,12 @@ export class KanbanPointEditor implements OnInit {
     if (!point) return;
     this.source.set(this.initialSource() ?? null);
     this.destination.set(this.initialDestination() ?? null);
-    const { sku, revision, container_quantity } = point.terms;
+    const { sku, revision, unit, container_quantity } = point.terms;
+    this.unit.set(unit);
     this.form.setValue({
       sku,
       revision: revision ?? '',
-      quantity: container_quantity,
+      quantity: quantityInput(container_quantity, this.preferences.locale()),
       active: point.active,
     });
   }
@@ -291,13 +318,21 @@ export class KanbanPointEditor implements OnInit {
     // Empty required fields are marked and counted by the form.
     if ([input.sku, input.quantity].some(blank)) return;
     const sku = input.sku.trim().toUpperCase();
-    const quantity = input.quantity.trim();
+    const unit =
+      sku === point?.terms.sku ? point.terms.unit : await this.readUnit(sku);
+    const quantity = typedQuantity(
+      input.quantity,
+      unit,
+      this.preferences.locale(),
+    );
     const source = active ? this.source() : this.initialSource();
     const destination = active ? this.destination() : this.initialDestination();
     const problem = !warehouseSku.test(sku)
       ? 'stockInvalidSku'
-      : !warehousePieces.test(quantity)
-        ? 'kanbanInvalidContainer'
+      : quantity === null
+        ? unit === 'EA'
+          ? 'kanbanInvalidContainer'
+          : 'kanbanInvalidMeasure'
         : !source || !destination
           ? 'kanbanChooseBins'
           : sameBin(source.bin, destination.bin)
@@ -316,7 +351,7 @@ export class KanbanPointEditor implements OnInit {
         destination: destination.bin,
         sku,
         revision: version.label,
-        unit: 'EA',
+        unit,
         container_quantity: quantity,
       });
     }

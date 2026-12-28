@@ -1,3 +1,4 @@
+import { partQuantity, type PartQuantity } from './part-quantity';
 import { isArticleId } from './article-api';
 import { readBoundedJson } from './bounded-json';
 import {
@@ -47,6 +48,7 @@ export const importTemplates = {
     'name',
     'kind',
     'unit',
+    'stock_unit',
     'currency',
     'sales_price',
     'purchase_price',
@@ -112,10 +114,10 @@ export interface AttributeChange {
   after?: string;
 }
 
-/** A Sales order that gives reserved pieces back, with the whole pieces. */
+/** A Sales order that gives reserved pieces back, with how much. */
 export interface Withdrawal {
   orderId: string;
-  quantity: number;
+  quantity: PartQuantity;
 }
 export interface ImportRow {
   row: number;
@@ -125,10 +127,10 @@ export interface ImportRow {
   /** Each attribute the row sets, before and after. */
   attributes: AttributeChange[];
   errors: string[];
-  // Stock rows: the revision and whole pieces expected and counted.
+  // Stock rows: the revision, and what was expected and counted.
   revision?: string;
-  expected?: number;
-  counted?: number;
+  expected?: PartQuantity;
+  counted?: PartQuantity;
   /** The shelf the pieces go to; `new` when it is still to be created. */
   location?: { code: string; name: string; new: boolean };
 }
@@ -161,6 +163,9 @@ const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const count = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+/** Pieces come as a plain number, anything else with its unit. */
+const stockAmount = (value: unknown): PartQuantity | null =>
+  count(value) ? { value: `${value}`, unit: 'EA' } : partQuantity(value);
 const instant = (value: unknown): value is string =>
   typeof value === 'string' && !Number.isNaN(Date.parse(value));
 const strings = (value: unknown): value is string[] =>
@@ -169,18 +174,17 @@ const strings = (value: unknown): value is string[] =>
 function decodeWithdrawals(value: unknown): Withdrawal[] | null {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > 500) return null;
-  const decoded = value.map((entry) =>
-    record(entry) &&
-    typeof entry['sales_order_id'] === 'string' &&
-    isArticleId(entry['sales_order_id']) &&
-    count(entry['quantity']) &&
-    entry['quantity'] > 0
-      ? {
-          orderId: entry['sales_order_id'].toLowerCase(),
-          quantity: entry['quantity'],
-        }
-      : null,
-  );
+  const decoded = value.map((entry) => {
+    if (!record(entry)) return null;
+    const { sales_order_id: order } = entry;
+    const quantity = stockAmount(entry['quantity']);
+    return typeof order === 'string' &&
+      isArticleId(order) &&
+      quantity &&
+      quantity.value !== '0'
+      ? { orderId: order.toLowerCase(), quantity }
+      : null;
+  });
   return decoded.every(Boolean) ? (decoded as Withdrawal[]) : null;
 }
 
@@ -236,7 +240,9 @@ function decodeRow(
 ): ImportRow | null {
   if (!record(value)) return null;
   const { row, key, status, changes = [], errors = [] } = value;
-  const { product_revision: revision, expected, counted, location } = value;
+  const { product_revision: revision, location } = value;
+  const expected = stockAmount(value['expected']);
+  const counted = stockAmount(value['counted']);
   const attributes = decodeAttributeChanges(value['attributes']);
   const changed = strings(changes) ? changes.map(decodeChange) : [null];
   if (
@@ -249,8 +255,8 @@ function decodeRow(
     (revision !== undefined &&
       revision !== null &&
       typeof revision !== 'string') ||
-    (expected !== undefined && !count(expected)) ||
-    (counted !== undefined && !count(counted)) ||
+    (value['expected'] !== undefined && !expected) ||
+    (value['counted'] !== undefined && !counted) ||
     (location !== undefined && !isPlace(location))
   )
     return null;
@@ -262,8 +268,8 @@ function decodeRow(
     attributes,
     errors,
     ...(typeof revision === 'string' && revision ? { revision } : {}),
-    ...(count(expected) ? { expected } : {}),
-    ...(count(counted) ? { counted } : {}),
+    ...(expected ? { expected } : {}),
+    ...(counted ? { counted } : {}),
     ...(isPlace(location) ? { location } : {}),
   };
 }
@@ -442,19 +448,22 @@ export function applyImport(
 /** What the person may bring along with articles. */
 export interface TemplateRights {
   purchasePrices: boolean;
+  units: boolean;
   stock: boolean;
 }
 
-/** The columns of a template; without purchase prices for someone who may not
- * set them, as Master Data refuses a row that names one, and with the opening
+/** The columns of a template; without purchase prices and stock units for
+ * someone who may not set them, as Master Data refuses a row that names one, and with the opening
  * stock for someone who may book it. */
 export function templateColumns(
   kind: ImportKind,
-  { purchasePrices, stock }: TemplateRights,
+  { purchasePrices, units, stock }: TemplateRights,
 ): string[] {
   return [
     ...importTemplates[kind].filter(
-      (column) => purchasePrices || column !== 'purchase_price',
+      (column) =>
+        (purchasePrices || column !== 'purchase_price') &&
+        (units || column !== 'stock_unit'),
     ),
     ...(kind === 'articles' && stock ? ['quantity', 'location'] : []),
   ];

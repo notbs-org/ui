@@ -20,10 +20,18 @@ test('exact decimal text keeps every digit in both languages', () => {
   expect(formatQuantity('en', '1234', 'EA')).toBe('1,234\u00a0EA');
   expect(formatQuantity('de', '1234', 'EA')).toBe('1.234\u00a0Stück');
   expect(formatQuantity('de', '2.5', 'KG')).toBe('2,5\u00a0kg');
-  const packed = { quantity: '2', unit: 'CASE', piecesPerUnit: '12' };
+  const packed = {
+    quantity: '2',
+    unit: 'CASE',
+    piecesPerUnit: '12',
+    stockUnit: 'EA',
+  };
   expect(formatPacks('de', packed)).toBe('2\u00a0Kartons à 12\u00a0Stück');
   expect(formatPacks('en', packed)).toBe('2\u00a0CASE of 12\u00a0EA');
   expect(formatPacks('de', { ...packed, quantity: '1' })).toBe('1\u00a0Karton');
+  expect(
+    formatPacks('de', { ...packed, piecesPerUnit: '2.5', stockUnit: 'M' }),
+  ).toBe('2\u00a0Kartons à 2,5\u00a0m');
   // A unit the company registered keeps its code.
   expect(formatQuantity('de', '3', 'SYN-DRUM')).toBe('3\u00a0SYN-DRUM');
 });

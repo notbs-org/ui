@@ -122,6 +122,7 @@ export const masterDataImportEn = {
   importColumnLanguage: 'Language',
   importColumnKind: 'Kind',
   importColumnUnit: 'Unit',
+  importColumnStockUnit: 'Stock unit',
   importColumnSalesPrice: 'Sales price',
   importColumnPurchasePrice: 'Purchase price',
   importColumnPricePer: 'Price per',
@@ -164,6 +165,14 @@ export const masterDataImportEn = {
     'A supplier article number needs a preferred supplier: fill in supplier number and lead time.',
   importErrorMinimumStock:
     'Minimum stock: whole pieces from 1 to 1000000, or - to clear it',
+  importErrorMinimumMeasure:
+    'Minimum stock: up to 1000000 {unit} with at most three decimals, or - to clear it',
+  importErrorStockUnit: 'Stock unit: a known unit such as EA, M or KG',
+  importErrorStockUnitKept:
+    'Stock unit: the article is counted in {unit}. Change its unit on the article.',
+  importErrorStockUnitService: 'Stock unit: a service is counted in H or LS',
+  importErrorStockUnitDenied:
+    'You may not set the units of an article. Leave the column Stock unit out.',
   importErrorServicePrice:
     'A service is priced per hour (unit H) or as a flat rate (unit LS).',
   importErrorServiceSupplier: 'A service has no preferred supplier.',
@@ -300,6 +309,7 @@ export const masterDataImportDe: typeof masterDataImportEn = {
   importColumnLanguage: 'Sprache',
   importColumnKind: 'Art',
   importColumnUnit: 'Einheit',
+  importColumnStockUnit: 'Lagereinheit',
   importColumnSalesPrice: 'Verkaufspreis',
   importColumnPurchasePrice: 'Einkaufspreis',
   importColumnPricePer: 'Preis pro',
@@ -346,6 +356,16 @@ export const masterDataImportDe: typeof masterDataImportEn = {
     'Eine Lieferantenartikelnummer braucht einen bevorzugten Lieferanten: bitte Lieferantennummer und Lieferzeit ausfüllen.',
   importErrorMinimumStock:
     'Mindestbestand: ganze Stück von 1 bis 1000000, oder - zum Leeren',
+  importErrorMinimumMeasure:
+    'Mindestbestand: bis 1000000 {unit} mit höchstens drei Nachkommastellen, oder - zum Leeren',
+  importErrorStockUnit:
+    'Lagereinheit: eine bekannte Einheit, etwa EA (Stück), M oder KG',
+  importErrorStockUnitKept:
+    'Lagereinheit: Der Artikel zählt in {unit}. Ändere die Einheit am Artikel.',
+  importErrorStockUnitService:
+    'Lagereinheit: Eine Dienstleistung zählt in H oder LS',
+  importErrorStockUnitDenied:
+    'Du darfst die Einheiten eines Artikels nicht festlegen. Lass die Spalte Lagereinheit weg.',
   importErrorServicePrice:
     'Eine Dienstleistung hat einen Preis pro Stunde (Einheit H) oder eine Pauschale (Einheit LS).',
   importErrorServiceSupplier:

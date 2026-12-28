@@ -91,7 +91,7 @@ import {
   type ArticleSearchSelection,
   catalogSearchTerm,
 } from './workspace-search-state';
-import { formatMoney } from './values';
+import { Values } from './values';
 
 type CatalogResult = Awaited<ReturnType<typeof readArticleCatalog>>;
 
@@ -511,6 +511,7 @@ export class ArticleCatalog implements OnInit {
   protected readonly showOrders = computed(
     () => this.api.grant()?.permissions.includes(purchaseOrderRead) ?? false,
   );
+  protected readonly format = inject(Values).format;
   protected readonly stock = signal<ReadonlyMap<string, Part<StockFigure>>>(
     new Map(),
   );
@@ -670,10 +671,6 @@ export class ArticleCatalog implements OnInit {
 
   protected count(value: number) {
     return new Intl.NumberFormat(this.prefs.locale()).format(value);
-  }
-
-  protected money(amount: string, currency: string) {
-    return formatMoney(this.prefs.locale(), amount, currency);
   }
 
   protected clear() {

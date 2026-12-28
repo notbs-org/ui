@@ -205,7 +205,7 @@
         <ng-template [nabsCellOf]="result.items" nabsCell="stock" let-article>
           @let part = stock().get(article.sku);
           @if (part?.state === 'known') {
-            {{ count(part.value.available) }}
+            {{ format().amount(part.value.available, part.value.unit) }}
           } @else {
             {{ part?.state === 'loading' ? '…' : t()('svcUnknown') }}
           }
@@ -224,7 +224,7 @@
                 [title]="t()('insightOrdered')"
               >
                 <span class="sr-only">{{ t()('insightOrdered') }} </span>{{
-                  count(part.value.pieces)
+                  format().amount(part.value.pieces, part.value.unit)
                 }}{{ part.value.more ? '+' : '' }}
               </a>
             } @else {
@@ -238,7 +238,14 @@
           @let part = orders().get(article.sku);
           @if (part?.state === 'known') {
             @if (part.value.lastPrice; as price) {
-              {{ money(price.amount, price.currency) }}
+              {{
+                format().unitPrice(
+                  price.amount,
+                  price.per,
+                  price.unit,
+                  price.currency
+                )
+              }}
             } @else {
               —
             }

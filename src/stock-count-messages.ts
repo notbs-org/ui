@@ -54,6 +54,8 @@ export const stockCountEn = {
   stockCountAdjustHeading: 'Adjust stock for this count',
   stockCountAdjustNote:
     'The stock on this location changes by {variance} pieces. Reservations stay.',
+  stockCountAdjustMeasure:
+    'The stock on this location changes by {variance} {unit}. Reservations stay.',
   stockCountPostAdjustment: 'Post adjustment',
   stockCountAdjusted: 'The stock is adjusted.',
   stockCountAdjustment: 'Adjustment',
@@ -119,6 +121,8 @@ export const stockCountDe: Record<keyof typeof stockCountEn, string> = {
   stockCountAdjustHeading: 'Bestand für diese Zählung ausgleichen',
   stockCountAdjustNote:
     'Der Bestand auf diesem Lagerplatz ändert sich um {variance} Stück. Reservierungen bleiben bestehen.',
+  stockCountAdjustMeasure:
+    'Der Bestand auf diesem Lagerplatz ändert sich um {variance} {unit}. Reservierungen bleiben bestehen.',
   stockCountPostAdjustment: 'Korrektur buchen',
   stockCountAdjusted: 'Der Bestand ist ausgeglichen.',
   stockCountAdjustment: 'Ausgleich',

@@ -250,7 +250,6 @@ test('the draft editor shows the edited article, finds one by name and never che
 }) => {
   const writes = await openWorkbench(page, 'draft', [
     'manufacturing.bom-revision.draft',
-    'master-data.article-unit-roles.read',
   ]);
   const cable = {
     schema_version: 1,
@@ -270,21 +269,16 @@ test('the draft editor shows the edited article, finds one by name and never che
   await page.route(/\/v1\/articles[^?]*\?sku=NM-CABLE$/, (route) =>
     route.fulfill({ json: cable }),
   );
-  await page.route(`**/v1/articles/${cable.id}/unit-roles`, (route) => {
-    const metres = { unit: 'M', increment: '0.001' };
-    const trade = { ...metres, stock_per_unit: '1' };
-    return route.fulfill({
+  await page.route(`**/v1/articles/${cable.id}/versions`, (route) =>
+    route.fulfill({
       json: {
-        tenant_id: tenant,
-        organization_id: organization,
         article_id: cable.id,
-        revision: 1,
-        stock: metres,
-        purchase: trade,
-        sales: trade,
+        current_version_id: null,
+        stock: { unit: 'M', increment: '0.001' },
+        items: [],
       },
-    });
-  });
+    }),
+  );
   let added: unknown;
   await page.route('**/draft/lines/NM-CABLE', (route) => {
     added = route.request().postDataJSON();

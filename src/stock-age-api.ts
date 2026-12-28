@@ -1,5 +1,6 @@
 import type { Preferences } from './preferences';
 import { ownerRead, type OwnerRead } from './owner-client';
+import { partFigure } from './part-quantity';
 import { warehouseGrants } from './warehouse-api';
 import { stockDirectoryRead } from './article-insights-api';
 
@@ -14,6 +15,8 @@ export type StockAgeSort = (typeof stockAgeSorts)[number];
 /** How long an article's stock has been there and when it last moved. */
 export interface StockAge {
   sku: string;
+  /** What the article is counted in. */
+  unit: string;
   onHand: number;
   since: string | null;
   days: number | null;
@@ -34,14 +37,6 @@ const record = (value: unknown) =>
   value && typeof value === 'object'
     ? (value as Record<string, unknown>)
     : null;
-const pieces = (value: unknown) => {
-  const amount = record(value);
-  return amount?.['unit'] === 'EA' &&
-    typeof amount['value'] === 'string' &&
-    /^(?:0|[1-9]\d{0,9})$/.test(amount['value'])
-    ? Number(amount['value'])
-    : null;
-};
 const day = (value: unknown): value is string | null =>
   value === null ||
   (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value));
@@ -51,8 +46,8 @@ const days = (value: unknown): value is number | null =>
 function decodeAge(value: unknown): StockAge | null {
   const row = record(value);
   if (!row || typeof row['sku'] !== 'string') return null;
-  const onHand = pieces(row['on_hand']);
-  const issuedLastYear = pieces(row['issued_last_year']);
+  const onHand = partFigure(row['on_hand']);
+  const issued = partFigure(row['issued_last_year']);
   const {
     in_stock_since: since,
     days_in_stock: inStock,
@@ -61,8 +56,8 @@ function decodeAge(value: unknown): StockAge | null {
     at_least: atLeast,
     recorded_since: recordedSince,
   } = row;
-  return onHand !== null &&
-    issuedLastYear !== null &&
+  return onHand &&
+    issued?.unit === onHand.unit &&
     day(since) &&
     days(inStock) &&
     day(lastIssue) &&
@@ -71,12 +66,13 @@ function decodeAge(value: unknown): StockAge | null {
     typeof atLeast === 'boolean'
     ? {
         sku: row['sku'],
-        onHand,
+        unit: onHand.unit,
+        onHand: onHand.value,
         since,
         days: inStock,
         lastIssue,
         idle,
-        issuedLastYear,
+        issuedLastYear: issued.value,
         recordedSince,
         atLeast,
       }

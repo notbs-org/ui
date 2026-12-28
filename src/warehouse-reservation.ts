@@ -1,3 +1,4 @@
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -30,7 +31,6 @@ import {
   decodeSettlement,
   decodeStock,
   warehouseGrants,
-  warehousePieces,
   warehouseRequest,
   warehouseRoute,
   warehousesPath,
@@ -45,7 +45,9 @@ import {
   type Warehouse,
   type WarehouseResult,
 } from './warehouse-api';
+import { typedQuantity } from './part-quantity';
 import { UnitPipe } from './unit-pipe';
+import { Values } from './values';
 
 const field = () => new FormControl('', { nonNullable: true });
 
@@ -68,7 +70,7 @@ interface StockEvidence {
 }
 
 type Command =
-  | { kind: 'reserve'; body: ReserveStock }
+  | { kind: 'reserve'; body: ReserveStock; unit: string }
   | { kind: 'settle'; body: SettleStock; allocation: StockAllocation };
 
 function matchesReserve(
@@ -91,6 +93,7 @@ function sameAllocation(left: StockAllocation, right: StockAllocation) {
       ...right,
       quantity: right.requested,
     }) &&
+    left.unit === right.unit &&
     left.allocated === right.allocated &&
     left.shortage === right.shortage &&
     left.actor === right.actor &&
@@ -103,6 +106,7 @@ function sameAllocation(left: StockAllocation, right: StockAllocation) {
   imports: [
     HlmLabel,
     HlmInput,
+    HlmInputGroupImports,
     HlmButton,
     UnitPipe,
     LucideChevronRight,
@@ -119,6 +123,8 @@ export class WarehouseReservation {
   private readonly api = inject(ArticleApi);
   protected readonly preferences = inject(Preferences);
   protected readonly t = this.preferences.t;
+  protected readonly format = inject(Values).format;
+  protected readonly unit = computed(() => this.evidence()?.value.unit ?? 'EA');
   readonly warehouseId = input.required<string>();
   readonly warehouse = input.required<Warehouse | null>();
   readonly locations = input.required<Location[]>();
@@ -349,12 +355,14 @@ export class WarehouseReservation {
       this.allocation()
     )
       return;
-    if (!warehousePieces.test(quantity) || !warehouseText(reference)) {
+    const { unit } = evidence.value;
+    const amount = typedQuantity(quantity, unit, this.preferences.locale());
+    if (amount === null || !warehouseText(reference)) {
       // Empty required fields are marked and counted by the form.
       this.notice.set(
         onlyMissing(
           ...failed(
-            [!warehousePieces.test(quantity), quantity],
+            [amount === null, quantity],
             [!warehouseText(reference), reference],
           ),
         )
@@ -366,13 +374,14 @@ export class WarehouseReservation {
     this.notice.set(null);
     this.command.set({
       kind: 'reserve',
+      unit,
       body: {
         reservation_id: crypto.randomUUID(),
         location_id: evidence.value.location_id,
         expected_revision: evidence.layoutRevision,
         sku: evidence.value.sku,
         revision: evidence.value.revision,
-        quantity,
+        quantity: amount,
         business_reference: reference,
       },
     });

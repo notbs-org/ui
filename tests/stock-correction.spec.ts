@@ -586,3 +586,70 @@ test('An article is found by its name, nobody types its number', async ({
   ).toBeVisible();
   expect(previewed).toBe('NM-1000');
 });
+
+test('Cable is counted in metres, with decimals', async ({ page }) => {
+  const cable = '99999999-aaaa-4bbb-8ccc-dddddddddddd';
+  const metres = (value: string) => ({ value, unit: 'M' });
+  const counted = {
+    ...outcome,
+    sku: 'CABLE',
+    product_revision: null,
+    expected: metres('100'),
+    counted: metres('92.95'),
+    difference: metres('-7.05'),
+    available: metres('92.95'),
+    withdrawals: [],
+  };
+  const bookings: Record<string, unknown>[] = [];
+  await page.route('**/v1/articles:find-by-sku**', (route) =>
+    route.fulfill({ json: { id: cable, sku: 'CABLE', name: 'Cable' } }),
+  );
+  await page.route(`**/v1/articles/${cable}/versions`, (route) =>
+    route.fulfill({
+      json: {
+        article_id: cable,
+        current_version_id: null,
+        stock: { unit: 'M', increment: '0.001' },
+        items: [],
+      },
+    }),
+  );
+  await page.route('**/v1/inventory/stock-corrections**', (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname.endsWith('/preview')) {
+      expect(url.searchParams.get('counted')).toBe('92.95');
+      return route.fulfill({ json: counted });
+    }
+    if (request.method() !== 'POST')
+      return route.fulfill({ json: { items: [] } });
+    bookings.push(request.postDataJSON() as Record<string, unknown>);
+    return route.fulfill({
+      status: 201,
+      json: { ...correction, ...counted, reason: 'Stock count' },
+    });
+  });
+  await signIn(page, [read, write]);
+  await page.getByRole('link', { name: 'Correct stock', exact: true }).click();
+  const main = page.getByRole('main');
+  await main.getByLabel('Article no.').fill('CABLE');
+  const amount = main.getByLabel('Counted quantity');
+  await amount.fill('92.9501');
+  await main.getByLabel('Reason').fill('Stock count');
+  await main.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(main).toContainText('with at most three decimals');
+  await amount.fill('92.95');
+  await main.getByRole('button', { name: 'Check', exact: true }).click();
+  const facts = main.getByRole('region', { name: /What would be booked/ });
+  await expect(facts.getByRole('definition')).toHaveText([
+    '100 M',
+    '92.95 M',
+    '−7.05 M',
+    '92.95 M',
+  ]);
+  await facts.getByRole('button', { name: 'Book correction' }).click();
+  await expect(facts.getByText(/Booked \w/)).toBeVisible();
+  expect(bookings).toMatchObject([
+    { sku: 'CABLE', counted: metres('92.95'), expected: metres('100') },
+  ]);
+});

@@ -8,12 +8,13 @@ export const warehouseEn = {
   locatedStock: 'Reserve stock in a bin',
   locatedCommitment: 'Reservation',
   locatedIntro:
-    'Reserves whole pieces of one article on one location. Nothing is posted in Sales or Manufacturing.',
+    'Reserves a quantity of one article on one location. Nothing is posted in Sales or Manufacturing.',
   locatedChooseBin: 'Choose an active bin',
   locatedNoBins: 'This warehouse has no active location to reserve from.',
   locatedNoBalance:
     'No stock of this article is recorded in this bin. You can still reserve; what is missing is recorded as a shortage.',
   locatedQuantity: 'Requested quantity (whole EA)',
+  locatedMeasure: 'Requested quantity',
   locatedReviewReserve: 'Review reservation',
   locatedSubmit: 'Reserve now',
   locatedPartialHint:
@@ -164,9 +165,12 @@ export const warehouseEn = {
   warehouseReturn: 'Take off a location',
   warehouseAction: 'Movement type',
   warehouseQuantity: 'Quantity (whole pieces)',
+  warehouseMeasure: 'Quantity',
   warehouseChooseLocation: 'Select a location',
   warehouseMoveEvidence:
     'Choose two different active locations and a whole number of pieces that are free at the source.',
+  warehouseMoveMeasure:
+    'Choose two different active locations and a quantity that is free at the source.',
   warehouseSelectReversal: 'Reverse',
   warehousePost: 'Post movement',
   warehousePosted:
@@ -186,12 +190,13 @@ export const warehouseDe: typeof warehouseEn = {
   locatedStock: 'Bestand am Lagerplatz reservieren',
   locatedCommitment: 'Reservierung',
   locatedIntro:
-    'Reserviert ganze Stück eines Artikels auf einem Lagerplatz. In Verkauf und Fertigung wird nichts gebucht.',
+    'Reserviert eine Menge eines Artikels auf einem Lagerplatz. In Verkauf und Fertigung wird nichts gebucht.',
   locatedChooseBin: 'Aktiven Lagerplatz wählen',
   locatedNoBins: 'Dieses Lager hat keinen aktiven Lagerplatz zum Reservieren.',
   locatedNoBalance:
     'An diesem Lagerplatz ist kein Bestand dieses Artikels erfasst. Du kannst trotzdem reservieren; was fehlt, wird als Fehlmenge erfasst.',
   locatedQuantity: 'Angeforderte Menge (ganze Stück)',
+  locatedMeasure: 'Angeforderte Menge',
   locatedReviewReserve: 'Reservierung prüfen',
   locatedSubmit: 'Jetzt reservieren',
   locatedPartialHint:
@@ -347,9 +352,12 @@ export const warehouseDe: typeof warehouseEn = {
   warehouseReturn: 'Vom Lagerplatz zurücknehmen',
   warehouseAction: 'Bewegungsart',
   warehouseQuantity: 'Menge (ganze Stück)',
+  warehouseMeasure: 'Menge',
   warehouseChooseLocation: 'Lagerplatz auswählen',
   warehouseMoveEvidence:
     'Wähle zwei verschiedene aktive Lagerplätze und eine ganze Stückzahl, die am Ausgangsort frei ist.',
+  warehouseMoveMeasure:
+    'Wähle zwei verschiedene aktive Lagerplätze und eine Menge, die am Ausgangsort frei ist.',
   warehouseSelectReversal: 'Stornieren',
   warehousePost: 'Bewegung buchen',
   warehousePosted:

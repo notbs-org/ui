@@ -15,7 +15,8 @@ export function priceBreakFrom(value: unknown, unit: string): string | null {
     : null;
 }
 
-/** Buying `from` EA at `unitPrice` per `pricePer` EA costs `net` in total. */
+/** Buying `from` at `unitPrice` per `pricePer`, both in the line's unit, costs
+ * `net` in total. */
 export interface CheaperBreak {
   from: string;
   unitPrice: string;

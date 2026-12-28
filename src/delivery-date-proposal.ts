@@ -1,3 +1,4 @@
+import type { PartQuantity } from './part-quantity';
 import { ArticleVersionBadge } from './article-version';
 import { ActionIcon } from './action-icon';
 import {
@@ -124,7 +125,7 @@ export type DeliveryQuestion =
                         ><nabs-article-version [label]="line.revision" /></span
                     ></span>
                     <span class="tabular-nums"
-                      >{{ format().quantity(line.quantity, 'EA') }} ·
+                      >{{ amount(line.quantity) }} ·
                       <strong>{{
                         line.date
                           ? format().date(line.date)
@@ -307,6 +308,10 @@ export class DeliveryDateProposal {
     );
   }
 
+  protected amount({ value, unit }: PartQuantity) {
+    return this.format().quantity(value, unit);
+  }
+
   /** An order line the company builds itself, without an assembly order. */
   protected unplanned(line: DeliveryLine) {
     return (
@@ -320,7 +325,7 @@ export class DeliveryDateProposal {
   /** A part the company's own assembly waits for, and what its date needs. */
   protected missing(part: DeliveryMissingPart): string {
     const text = this.t()('deliveryMissingPart')
-      .replace('{quantity}', this.format().quantity(part.missing, 'EA'))
+      .replace('{quantity}', this.amount(part.missing))
       .replace('{part}', part.name ? `${part.name} (${part.sku})` : part.sku);
     return part.unknown
       ? `${text}: ${this.t()(unknownText[part.unknown])}`
@@ -330,7 +335,7 @@ export class DeliveryDateProposal {
   protected reason(source: DeliverySource): string {
     const t = this.t();
     const format = this.format();
-    const pieces = format.quantity(source.quantity, 'EA');
+    const pieces = this.amount(source.quantity);
     const days = (count: number) => dayCount(count, this.locale(), t);
     switch (source.source) {
       case 'reserved':

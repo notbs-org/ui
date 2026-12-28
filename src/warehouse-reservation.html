@@ -20,7 +20,9 @@
             {{
               total.physical === null
                 ? t()('stockNotEvidenced')
-                : total.physical + ' ' + ('EA' | nabsUnit)
+                : format().plain(total.physical) +
+                  ' ' +
+                  (balance.value.unit | nabsUnit)
             }}
           </dd>
           <dt>{{ t()('stockHeld') }}</dt>
@@ -28,11 +30,16 @@
             {{
               total.reserved === null
                 ? t()('stockNotEvidenced')
-                : total.reserved + ' ' + ('EA' | nabsUnit)
+                : format().plain(total.reserved) +
+                  ' ' +
+                  (balance.value.unit | nabsUnit)
             }}
           </dd>
           <dt>{{ t()('warehouseFree') }}</dt>
-          <dd>{{ total.available }} {{ 'EA' | nabsUnit }}</dd>
+          <dd>
+            {{ format().plain(total.available) }}
+            {{ balance.value.unit | nabsUnit }}
+          </dd>
         </dl>
       } @else {
         <p>{{ t()('locatedNoBalance') }}</p>
@@ -45,15 +52,21 @@
       <form [formGroup]="request" (ngSubmit)="reviewReserve()">
         <fieldset class="warehouse-fields located-fields" [disabled]="busy()">
           <label hlmLabel class="block">
-            {{ t()('locatedQuantity') }}
-            <input
-              class="mt-1"
-              hlmInput
-              formControlName="quantity"
-              inputmode="numeric"
-              maxlength="7"
-              required
-            />
+            {{ t()(unit() === 'EA' ? 'locatedQuantity' : 'locatedMeasure') }}
+            <hlm-input-group class="mt-1">
+              <input
+                hlmInputGroupInput
+                formControlName="quantity"
+                [attr.inputmode]="unit() === 'EA' ? 'numeric' : 'decimal'"
+                maxlength="11"
+                required
+              />
+              @if (unit() !== 'EA') {
+                <hlm-input-group-addon align="inline-end">
+                  <span hlmInputGroupText>{{ unit() | nabsUnit }}</span>
+                </hlm-input-group-addon>
+              }
+            </hlm-input-group>
           </label>
           <label hlmLabel class="block">
             {{ t()('warehouseReference') }}
@@ -108,8 +121,10 @@
       @if (review.kind === 'reserve') {
         <p>{{ binName(review.body.location_id) }} · {{ review.body.sku }}</p>
         <p>
-          {{ t()('locatedQuantity') }}: {{ review.body.quantity }}
-          {{ 'EA' | nabsUnit }} ·
+          {{
+            t()(review.unit === 'EA' ? 'locatedQuantity' : 'locatedMeasure')
+          }}: {{ format().plain(review.body.quantity) }}
+          {{ review.unit | nabsUnit }} ·
           {{ review.body.business_reference }}
         </p>
         <p>{{ t()('locatedPartialHint') }}</p>
@@ -119,8 +134,9 @@
           {{ review.allocation.sku }}
         </p>
         <p>
-          {{ t()('locatedAllocated') }}: {{ review.allocation.allocated }}
-          {{ 'EA' | nabsUnit }} ·
+          {{ t()('locatedAllocated') }}:
+          {{ format().plain(review.allocation.allocated) }}
+          {{ review.allocation.unit | nabsUnit }} ·
           {{ review.body.reason }}
         </p>
         <p>
@@ -208,12 +224,20 @@
       </p>
       <p>{{ saved.sku }}</p>
       <dl>
-        <dt>{{ t()('locatedQuantity') }}</dt>
-        <dd>{{ saved.requested }} {{ 'EA' | nabsUnit }}</dd>
+        <dt>
+          {{ t()(saved.unit === 'EA' ? 'locatedQuantity' : 'locatedMeasure') }}
+        </dt>
+        <dd>
+          {{ format().plain(saved.requested) }} {{ saved.unit | nabsUnit }}
+        </dd>
         <dt>{{ t()('locatedAllocated') }}</dt>
-        <dd>{{ saved.allocated }} {{ 'EA' | nabsUnit }}</dd>
+        <dd>
+          {{ format().plain(saved.allocated) }} {{ saved.unit | nabsUnit }}
+        </dd>
         <dt>{{ t()('locatedShortage') }}</dt>
-        <dd>{{ saved.shortage }} {{ 'EA' | nabsUnit }}</dd>
+        <dd>
+          {{ format().plain(saved.shortage) }} {{ saved.unit | nabsUnit }}
+        </dd>
         <dt>{{ t()('warehouseReference') }}</dt>
         <dd>{{ saved.business_reference }}</dd>
       </dl>
@@ -227,17 +251,20 @@
                   : 'locatedConsumed'
               )
             }}
-            · {{ terminal.quantity }} {{ 'EA' | nabsUnit }}</strong
+            · {{ format().plain(terminal.quantity) }}
+            {{ saved.unit | nabsUnit }}</strong
           >
         </p>
         <p>
-          {{ t()('locatedPhysicalChange') }}: {{ terminal.physical_delta }}
-          {{ 'EA' | nabsUnit }} ·
+          {{ t()('locatedPhysicalChange') }}:
+          {{ format().plain(terminal.physical_delta) }}
+          {{ saved.unit | nabsUnit }} ·
           {{ terminal.reason }}
         </p>
       } @else if (record() && !holdUnknown()) {
         <p>
-          {{ t()('locatedHeld') }}: {{ saved.allocated }} {{ 'EA' | nabsUnit }}
+          {{ t()('locatedHeld') }}: {{ format().plain(saved.allocated) }}
+          {{ saved.unit | nabsUnit }}
         </p>
       }
       <div hlmCollapsible>

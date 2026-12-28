@@ -793,7 +793,7 @@ export class AssemblyOrderDetail {
         numeric: true,
         value: (row) => {
           const value = row[key];
-          return value === null ? '–' : this.partText(value, row.unit);
+          return value === null ? '–' : this.format().amount(value, row.unit);
         },
         sort: (row) => row[key],
       });
@@ -911,25 +911,19 @@ export class AssemblyOrderDetail {
     );
   }
 
-  /** "4", or "2.35 M" for a part that is not counted in pieces. */
-  private partText(value: number, unit: string) {
-    return this.format().quantity(
-      String(value),
-      unit === 'EA' ? undefined : unit,
-    );
-  }
-  /** "1 × SPR-2005", "2.35 M CABLE-10". */
-  private partList(value: number, part: { sku: string; unit: string }) {
-    return `${this.partText(value, part.unit)}${part.unit === 'EA' ? ' ×' : ''} ${part.sku}`;
-  }
-
   /** "Not in stock yet: 1 × SPR-2005." */
   protected readonly outstandingText = computed(() => {
     const stock = this.stockOf();
     if (!stock) return '';
     const list = stock.components
       .filter((component) => component.outstanding > 0)
-      .map((component) => this.partList(component.outstanding, component));
+      .map((component) =>
+        this.format().partOf(
+          component.outstanding,
+          component.unit,
+          component.sku,
+        ),
+      );
     return list.length
       ? this.t()('assemblyOutstandingHint').replace('{list}', list.join(', '))
       : '';
@@ -938,7 +932,9 @@ export class AssemblyOrderDetail {
   protected readonly lateText = computed(() => {
     const list = (this.stockOf()?.components ?? [])
       .filter((component) => component.late > 0)
-      .map((component) => this.partList(component.late, component));
+      .map((component) =>
+        this.format().partOf(component.late, component.unit, component.sku),
+      );
     return list.length
       ? this.t()('assemblyLate').replace('{list}', list.join(', '))
       : '';
@@ -1461,7 +1457,9 @@ export class AssemblyOrderDetail {
           this.t()('assemblyShort').replace(
             '{list}',
             result.missing
-              .map((item) => this.partList(item.value, item))
+              .map((item) =>
+                this.format().partOf(item.value, item.unit, item.sku),
+              )
               .join(', '),
           ),
         );

@@ -42,6 +42,11 @@ export const stockCorrectionEn = {
   stockErrorRevision: 'Material revision is not valid',
   stockErrorQuantityMissing: 'Quantity missing',
   stockErrorQuantity: 'Quantity {value}: whole pieces from 0 to 1000000',
+  stockErrorMeasure:
+    'Quantity {value}: 0 to 1000000 {unit} with at most three decimals',
+  stockErrorUnit: '{unit} is not a unit such as EA, KG or M',
+  stockErrorOtherUnit:
+    '{sku} is kept in {kept}, not in {unit}. Name its quantity in {kept}.',
   stockErrorReason: 'Reason longer than 200 characters',
   stockErrorHeld:
     'Warehouse work holds reserved pieces that would have to be taken back',
@@ -61,6 +66,7 @@ export const stockCorrectionEn = {
     'You cannot read stock in this company and organization.',
   stockCountHeading: 'What did you count?',
   stockCountedPieces: 'Counted pieces (EA)',
+  stockCountedMeasure: 'Counted quantity',
   stockVersion: 'Article version',
   stockVersionChoose: 'Choose a version',
   stockVersionHint:
@@ -73,6 +79,8 @@ export const stockCorrectionEn = {
     'Enter the article no.: up to 32 capital letters, digits or hyphens.',
   stockInvalidRevision: 'Enter a material revision or leave it empty.',
   stockInvalidCounted: 'Enter whole pieces from 0 to 1000000.',
+  stockInvalidMeasured:
+    'Enter a quantity from 0 to 1,000,000 with at most three decimals.',
   stockInvalidReason: 'Enter a reason of up to 200 characters.',
   stockPreviewHeading: 'What would be booked',
   stockDifference: 'Difference',
@@ -149,6 +157,11 @@ export const stockCorrectionDe: typeof stockCorrectionEn = {
   stockErrorRevision: 'Materialrevision ist ungültig',
   stockErrorQuantityMissing: 'Menge fehlt',
   stockErrorQuantity: 'Menge {value}: ganze Stück von 0 bis 1000000',
+  stockErrorMeasure:
+    'Menge {value}: 0 bis 1000000 {unit} mit höchstens drei Nachkommastellen',
+  stockErrorUnit: '{unit} ist keine Einheit wie EA (Stück), KG oder M',
+  stockErrorOtherUnit:
+    '{sku} wird in {kept} geführt, nicht in {unit}. Gib die Menge in {kept} an.',
   stockErrorReason: 'Grund länger als 200 Zeichen',
   stockErrorHeld:
     'Lagerarbeit hält reservierte Stück, die zurückgenommen werden müssten',
@@ -169,6 +182,7 @@ export const stockCorrectionDe: typeof stockCorrectionEn = {
     'Du kannst in dieser Firma und Organisation keinen Bestand lesen.',
   stockCountHeading: 'Was hast du gezählt?',
   stockCountedPieces: 'Gezählte Stück',
+  stockCountedMeasure: 'Gezählte Menge',
   stockVersion: 'Artikelversion',
   stockVersionChoose: 'Version wählen',
   stockVersionHint:
@@ -181,6 +195,8 @@ export const stockCorrectionDe: typeof stockCorrectionEn = {
     'Artikelnummer eingeben: bis zu 32 Großbuchstaben, Ziffern oder Bindestriche.',
   stockInvalidRevision: 'Materialrevision eingeben oder leer lassen.',
   stockInvalidCounted: 'Ganze Stück von 0 bis 1000000 eingeben.',
+  stockInvalidMeasured:
+    'Gib eine Menge von 0 bis 1.000.000 mit höchstens drei Nachkommastellen ein.',
   stockInvalidReason: 'Einen Grund mit bis zu 200 Zeichen eingeben.',
   stockPreviewHeading: 'Was gebucht würde',
   stockDifference: 'Differenz',

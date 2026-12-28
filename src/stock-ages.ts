@@ -200,8 +200,8 @@ export class StockAgesPage {
     const locale = this.preferences.locale();
     const date = (value: string | null) =>
       value ? this.format().date(value) : t('stockAgesUnknown');
-    const amount = (value: number) =>
-      formatQuantity(locale, String(value), 'EA');
+    const amount = (value: number, unit: string) =>
+      formatQuantity(locale, String(value), unit);
     return [
       {
         key: 'sku',
@@ -220,7 +220,7 @@ export class StockAgesPage {
         summary: 'figure',
         numeric: true,
         label: t('stockAgesOnHand'),
-        value: (row) => amount(row.onHand),
+        value: (row) => amount(row.onHand, row.unit),
         sort: (row) => row.onHand,
       },
       {
@@ -254,8 +254,8 @@ export class StockAgesPage {
         value: (row) => {
           const day = youngRecord(row);
           return day
-            ? `${amount(row.issuedLastYear)} · ${t('stockAgesRecorded').replace('{date}', date(day))}`
-            : amount(row.issuedLastYear);
+            ? `${amount(row.issuedLastYear, row.unit)} · ${t('stockAgesRecorded').replace('{date}', date(day))}`
+            : amount(row.issuedLastYear, row.unit);
         },
         sort: (row) => row.issuedLastYear,
       },

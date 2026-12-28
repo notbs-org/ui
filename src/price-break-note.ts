@@ -66,8 +66,8 @@ export class PriceBreakNote {
     if (!cheaper) return null;
     const format = this.format();
     return this.t()('purchaseCheaperBreak')
-      .replace('{from}', format.quantity(cheaper.from, 'EA'))
-      .replace('{quantity}', format.quantity(this.quantity(), 'EA'))
+      .replace('{from}', format.quantity(cheaper.from, this.unit()))
+      .replace('{quantity}', format.quantity(this.quantity(), this.unit()))
       .replace('{cheaper}', format.money(cheaper.net, this.currency()))
       .replace('{net}', format.money(this.net(), this.currency()));
   });

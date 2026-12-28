@@ -5,6 +5,7 @@ import {
   type OwnerRead,
   type OwnerWrite,
 } from './owner-client';
+import { amountIn, isUnit, partQuantity } from './part-quantity';
 
 // Article versions (core#753, Master Data 0.13): every article starts at a
 // released v1.0; a draft is released with one question, and the highest
@@ -46,6 +47,8 @@ export interface ArticleVersion {
 export interface ArticleVersions {
   currentId: string | null;
   items: ArticleVersion[];
+  /** What the article is counted in. */
+  unit: string;
 }
 
 function decodeFile(value: unknown): VersionFile | null {
@@ -123,12 +126,14 @@ export function readVersions(
       return null;
     const items = body['items'].map((item) => decodeVersion(item, articleId));
     const current = body['current_version_id'];
+    const stock = body['stock'];
     return items.every(Boolean) &&
       (current === null ||
         items.some((item) => item?.id === current && item?.state !== 'draft'))
       ? {
           currentId: current as string | null,
           items: items as ArticleVersion[],
+          unit: object(stock) && isUnit(stock['unit']) ? stock['unit'] : 'EA',
         }
       : null;
   });
@@ -199,24 +204,17 @@ export interface OtherVersionLine {
   supplier: string;
   quantity: string;
   received: string;
+  unit: string;
   label: string | null;
 }
-
-const pieces = (value: unknown) =>
-  object(value) &&
-  value['unit'] === 'EA' &&
-  typeof value['value'] === 'string' &&
-  /^\d{1,10}$/.test(value['value'])
-    ? value['value']
-    : null;
 
 function decodeOtherLine(value: unknown): OtherVersionLine | null {
   if (!object(value) || !object(value['supplier'])) return null;
   const state = value['state'];
   const number = value['purchase_order_number'];
   const version = value['article_version'];
-  const quantity = pieces(value['quantity']);
-  const received = pieces(value['received']);
+  const quantity = partQuantity(value['quantity']);
+  const received = amountIn(value['received'], quantity?.unit ?? 'EA');
   const supplier = value['supplier']['name'];
   if (
     typeof value['purchase_order_id'] !== 'string' ||
@@ -227,7 +225,7 @@ function decodeOtherLine(value: unknown): OtherVersionLine | null {
     typeof supplier !== 'string' ||
     !supplier ||
     supplier.length > 120 ||
-    quantity === null ||
+    !quantity ||
     received === null ||
     (version !== null && !(object(version) && label(version['label'])))
   )
@@ -237,8 +235,9 @@ function decodeOtherLine(value: unknown): OtherVersionLine | null {
     number,
     state,
     supplier,
-    quantity,
+    quantity: quantity.value,
     received,
+    unit: quantity.unit,
     label: version === null ? null : (version['label'] as string),
   };
 }

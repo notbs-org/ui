@@ -4,6 +4,7 @@ import {
   type OwnerCall,
   type OwnerRead,
 } from './owner-client';
+import { exact, partFigure, type PartQuantity } from './part-quantity';
 import { receiptId } from './purchase-receipt-api';
 import { warehouseGrants, warehousesPath } from './warehouse-api';
 
@@ -29,6 +30,7 @@ export interface Shelf {
 export const shelfCode = ({ warehouse, code }: Shelf) =>
   warehouse ? `${warehouse} · ${code}` : code;
 export interface ShelfPieces extends Shelf {
+  /** In the unit the article is counted in. */
   pieces: number;
 }
 export interface WarehouseShelves {
@@ -37,11 +39,18 @@ export interface WarehouseShelves {
   /** Orders are received onto and delivered from these shelves. */
   primary: boolean;
   shelves: (Shelf & {
-    articles: { sku: string; revision: string | null; pieces: number }[];
+    articles: {
+      sku: string;
+      revision: string | null;
+      pieces: number;
+      unit: string;
+    }[];
   })[];
 }
 export interface ArticleShelves {
   warehouseId: string;
+  /** Of all figures here. */
+  unit: string;
   physical: number;
   reserved: number;
   available: number;
@@ -57,15 +66,6 @@ const sku = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Z0-9-]{1,64}$/.test(value);
 const revision = (value: unknown): value is string | null =>
   value === null || (typeof value === 'string' && value.length <= 32);
-
-/** Whole pieces of a `{value, unit: 'EA'}` quantity, else null. */
-function pieces(value: unknown) {
-  if (!object(value) || value['unit'] !== 'EA') return null;
-  const raw = value['value'];
-  return typeof raw === 'string' && /^(?:0|[1-9]\d{0,9})$/.test(raw)
-    ? Number(raw)
-    : null;
-}
 
 function shelf(value: unknown): Shelf | null {
   if (!object(value)) return null;
@@ -93,17 +93,18 @@ function decodeShelves(
     const articles = [];
     for (const article of row['articles']) {
       if (!object(article)) return null;
-      const count = pieces(article['quantity']);
+      const count = partFigure(article['quantity']);
       if (
         !sku(article['sku']) ||
         !revision(article['product_revision']) ||
-        count === null
+        !count
       )
         return null;
       articles.push({
         sku: article['sku'],
         revision: article['product_revision'],
-        pieces: count,
+        pieces: count.value,
+        unit: count.unit,
       });
     }
     shelves.push({ ...found, articles });
@@ -170,7 +171,7 @@ export async function readOrderShelves(
   return own.length ? { kind: 'ok', value: own } : read;
 }
 
-/** The shelf holding the most pieces of an article, to propose it. */
+/** The shelf holding the most of an article, to propose it. */
 export function fullestShelf(
   warehouses: WarehouseShelves[],
   article: string,
@@ -208,12 +209,17 @@ export function shelvesHolding(
 
 function articleWarehouse(raw: unknown): ArticleShelves | null {
   if (!object(raw) || !receiptId(raw['warehouse_id'])) return null;
-  const physical = pieces(raw['in_stock']);
+  const stock = partFigure(raw['in_stock']);
+  if (!stock) return null;
+  const { value: physical, unit } = stock;
+  const pieces = (value: unknown) => {
+    const figure = partFigure(value);
+    return figure?.unit === unit ? figure.value : null;
+  };
   const available = pieces(raw['available']);
   const reserved = pieces(raw['reserved']);
   const unshelved = pieces(raw['unshelved']);
   if (
-    physical === null ||
     available === null ||
     reserved === null ||
     unshelved === null ||
@@ -228,9 +234,11 @@ function articleWarehouse(raw: unknown): ArticleShelves | null {
     shelves.push({ ...found, pieces: count });
   }
   // The shelves and "no shelf" add up to the physical stock.
-  return shelves.reduce((sum, row) => sum + row.pieces, unshelved) === physical
+  const total = shelves.reduce((sum, row) => sum + row.pieces, unshelved);
+  return exact(total) === physical
     ? {
         warehouseId: raw['warehouse_id'],
+        unit,
         physical,
         reserved,
         available,
@@ -269,10 +277,10 @@ export interface ShelfMove {
   sku: string;
   revision: string | null;
   warehouseId: string;
-  /** null: pieces that lie on no shelf yet. */
+  /** null: what lies on no shelf yet. */
   from: string | null;
   to: string;
-  pieces: number;
+  quantity: PartQuantity;
 }
 
 /** Move pieces between shelves. The command ID makes a repeat after a lost
@@ -291,7 +299,7 @@ export function moveOnShelves(
       warehouse_id: move.warehouseId,
       ...(move.from ? { from_location_id: move.from } : {}),
       to_location_id: move.to,
-      quantity: { value: String(move.pieces), unit: 'EA' },
+      quantity: move.quantity,
     },
     call,
     // The answer is the article's shelves after the move; the page reads

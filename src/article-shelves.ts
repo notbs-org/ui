@@ -17,6 +17,7 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import type { Message } from './messages';
+import { quantityInput, typedQuantity } from './part-quantity';
 import { Preferences } from './preferences';
 import { refusalText, type Refusal } from './refusal';
 import { failed, onlyMissing, RequiredFields } from './required-fields';
@@ -30,11 +31,13 @@ import {
   type Shelf,
 } from './shelf-api';
 import { Feedback, Section } from './ui';
+import { Values } from './values';
 
 type Moving = {
   warehouse: ArticleShelves;
   /** null: the pieces on no shelf. */
   from: Shelf | null;
+  /** What lies there. */
   pieces: number;
 };
 
@@ -81,7 +84,11 @@ type Moving = {
               <tr hlmTr>
                 <th hlmTh scope="col">{{ t()('shelfColumn') }}</th>
                 <th hlmTh scope="col" class="text-right">
-                  {{ t()('shelfPieces') }}
+                  {{
+                    warehouse.unit === 'EA'
+                      ? t()('shelfPieces')
+                      : format().unit(warehouse.unit)
+                  }}
                 </th>
                 @if (canMove()) {
                   <th hlmTh scope="col">
@@ -110,7 +117,13 @@ type Moving = {
                           type="button"
                           [attr.aria-label]="
                             t()('shelfMoveFrom')
-                              .replace('{pieces}', count(row.pieces))
+                              .replace(
+                                '{pieces}',
+                                format().quantity(
+                                  '' + row.pieces,
+                                  warehouse.unit
+                                )
+                              )
                               .replace('{shelf}', row.code)
                           "
                           (click)="start(warehouse, row, row.pieces)"
@@ -141,7 +154,13 @@ type Moving = {
                         type="button"
                         [attr.aria-label]="
                           t()('shelfMoveFrom')
-                            .replace('{pieces}', count(warehouse.unshelved))
+                            .replace(
+                              '{pieces}',
+                              format().quantity(
+                                '' + warehouse.unshelved,
+                                warehouse.unit
+                              )
+                            )
                             .replace('{shelf}', t()('shelfNone'))
                         "
                         (click)="start(warehouse, null, warehouse.unshelved)"
@@ -163,7 +182,10 @@ type Moving = {
             <p class="m-0 font-medium">
               {{
                 t()('shelfMoveFrom')
-                  .replace('{pieces}', count(move.pieces))
+                  .replace(
+                    '{pieces}',
+                    format().quantity('' + move.pieces, move.warehouse.unit)
+                  )
                   .replace('{shelf}', move.from?.code ?? t()('shelfNone'))
               }}
             </p>
@@ -185,12 +207,17 @@ type Moving = {
             </div>
             <div class="field">
               <label hlmLabel for="article-shelves-quantity">{{
-                t()('shelfMoveQuantity')
+                t()('shelfMoveQuantity').replace(
+                  '{unit}',
+                  format().unit(move.warehouse.unit)
+                )
               }}</label>
               <input
                 hlmInput
                 id="article-shelves-quantity"
-                inputmode="numeric"
+                [attr.inputmode]="
+                  move.warehouse.unit === 'EA' ? 'numeric' : 'decimal'
+                "
                 required
                 autocomplete="off"
                 [formControl]="quantity"
@@ -229,6 +256,7 @@ export class ArticleShelfStock {
   private readonly api = inject(ArticleApi);
   protected readonly t = inject(Preferences).t;
   private readonly locale = inject(Preferences).locale;
+  protected readonly format = inject(Values).format;
   private readonly held = computed(
     () => this.api.grant()?.permissions ?? ([] as readonly string[]),
   );
@@ -325,7 +353,10 @@ export class ArticleShelfStock {
 
   protected figures(warehouse: ArticleShelves) {
     return this.t()('shelfStockFigures')
-      .replace('{physical}', this.count(warehouse.physical))
+      .replace(
+        '{physical}',
+        this.format().quantity(`${warehouse.physical}`, warehouse.unit),
+      )
       .replace('{reserved}', this.count(warehouse.reserved))
       .replace('{available}', this.count(warehouse.available));
   }
@@ -343,18 +374,20 @@ export class ArticleShelfStock {
     this.refused.set(null);
     this.moving.set({ warehouse, from, pieces });
     this.to.setValue(this.targets()[0]?.id ?? '');
-    this.quantity.setValue(String(pieces));
+    this.quantity.setValue(quantityInput(String(pieces), this.locale()));
   }
 
   protected async save(move: Moving) {
     if (this.busy()) return;
     const raw = this.quantity.value.trim();
     const to = this.shelves().find((shelf) => shelf.id === this.to.value);
-    const wrong = !/^[1-9]\d{0,6}$/.test(raw) || +raw > move.pieces;
-    if (wrong || !to) {
+    const { unit } = move.warehouse;
+    const typed = typedQuantity(raw, unit, this.locale());
+    const value = typed && +typed <= move.pieces ? typed : null;
+    if (!value || !to) {
       // An empty quantity is marked and counted by the form.
       this.notice.set(
-        onlyMissing(...failed([!to], [wrong, raw]))
+        onlyMissing(...failed([!to], [!value, raw]))
           ? null
           : { tone: 'error', text: this.t()('shelfMoveInvalid') },
       );
@@ -366,7 +399,7 @@ export class ArticleShelfStock {
       warehouseId: move.warehouse.warehouseId,
       from: move.from?.id ?? null,
       to: to.id,
-      pieces: +raw,
+      quantity: { value, unit },
     };
     const key = JSON.stringify(command);
     if (this.retry?.key !== key) this.retry = { key, id: crypto.randomUUID() };
@@ -399,7 +432,7 @@ export class ArticleShelfStock {
     this.notice.set({
       tone: 'success',
       text: this.t()('shelfMoved')
-        .replace('{pieces}', this.count(command.pieces))
+        .replace('{pieces}', this.format().quantity(value, unit))
         .replace('{shelf}', to.code),
     });
   }

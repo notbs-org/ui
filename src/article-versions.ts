@@ -331,8 +331,14 @@ function nextLabels(current: string | null) {
                       ·
                       {{
                         t()('articleVersionAffectedReceived')
-                          .replace('{received}', line.received)
-                          .replace('{quantity}', line.quantity)
+                          .replace(
+                            '{received}',
+                            format().quantity(line.received)
+                          )
+                          .replace(
+                            '{quantity}',
+                            format().quantity(line.quantity, line.unit)
+                          )
                       }}
                     </li>
                   }

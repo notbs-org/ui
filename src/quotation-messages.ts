@@ -62,6 +62,7 @@ export const quotationEn = {
   entryLine: 'Line {line}',
   entryTyped: 'Entered: {typed}.',
   entryPieces: '1 to {max} whole pieces',
+  entryMeasure: 'more than 0 up to {max} with at most three decimals',
   entryHours: 'more than 0 up to 1,000 hours with at most two decimals',
   entryFlat: '1 to 1,000 whole flat rates',
   entryPrice: 'a price from 0 with at most six decimals',
@@ -249,6 +250,7 @@ export const quotationDe: Record<keyof typeof quotationEn, string> = {
   entryLine: 'Position {line}',
   entryTyped: 'Eingegeben: {typed}.',
   entryPieces: '1 bis {max} ganze Stück',
+  entryMeasure: 'mehr als 0 bis {max} mit höchstens drei Nachkommastellen',
   entryHours:
     'mehr als 0 bis 1.000 Stunden mit höchstens zwei Nachkommastellen',
   entryFlat: '1 bis 1.000 ganze Pauschalen',

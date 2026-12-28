@@ -1,3 +1,4 @@
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { LucideChevronRight } from '@lucide/angular';
@@ -58,7 +59,6 @@ import {
   warehouseCode,
   warehouseGrants,
   warehouseItemRevision,
-  warehousePieces,
   warehousePrefixParam,
   warehouseReaders,
   warehouseRequest,
@@ -76,7 +76,7 @@ import {
   type WarehouseStockRow,
 } from './warehouse-api';
 import { movementLabel } from './warehouse-messages';
-import { formatInstant, formatQuantity } from './values';
+import { formatInstant, Values } from './values';
 import { WarehouseReservation } from './warehouse-reservation';
 import { WarehouseVersions } from './warehouse-versions';
 import { WorkspaceGoalNavigation } from './workspace-goal-navigation';
@@ -84,6 +84,7 @@ import { RecordCell, RecordList, type RecordColumn } from './record-list';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { DocumentTitle } from './document-title';
+import { typedQuantity } from './part-quantity';
 import { UnitPipe } from './unit-pipe';
 
 type Permission = keyof typeof warehouseGrants;
@@ -155,6 +156,7 @@ interface MoveCommand {
   from: string | null;
   to: string | null;
   quantity: string;
+  unit: string;
   id: string;
   body: object;
 }
@@ -163,6 +165,7 @@ interface MoveCommand {
   imports: [
     HlmCardImports,
     HlmLabel,
+    HlmInputGroupImports,
     UnitPipe,
     LucideChevronRight,
     HlmCollapsibleImports,
@@ -208,6 +211,7 @@ export class WarehouseWorkspace {
   private readonly preferences = inject(Preferences);
   protected readonly t = this.preferences.t;
   private readonly locale = this.preferences.locale;
+  protected readonly format = inject(Values).format;
   protected readonly warehouseRoute = warehouseRoute;
   protected readonly goalNavigation = inject(WorkspaceGoalNavigation);
   protected readonly stockCorrectionRoute = stockCorrectionRoute;
@@ -310,6 +314,10 @@ export class WarehouseWorkspace {
   protected readonly layout = signal<Read<Layout> | null>(null);
   protected readonly binUsage = signal<Read<Map<string, string>> | null>(null);
   protected readonly stock = signal<Read<Stock> | null>(null);
+  protected readonly stockUnit = computed(() => {
+    const result = this.stock();
+    return result?.kind === 'ok' ? result.value.unit : 'EA';
+  });
   protected readonly balances = computed(() => {
     const result = this.stock();
     if (result?.kind !== 'ok') return [];
@@ -432,6 +440,9 @@ export class WarehouseWorkspace {
   protected readonly stockColumns = computed<RecordColumn<WarehouseStockRow>[]>(
     () => {
       const t = this.t();
+      // In a column of pieces only another unit is named.
+      const amount = (value: string, unit: string) =>
+        unit === 'EA' ? value : this.format().quantity(value, unit);
       return [
         {
           key: 'sku',
@@ -453,21 +464,27 @@ export class WarehouseWorkspace {
           key: 'physical',
           label: t('stockPhysical'),
           numeric: true,
-          value: (row) => row.physical ?? t('stockNotEvidenced'),
+          value: (row) =>
+            row.physical === null
+              ? t('stockNotEvidenced')
+              : amount(row.physical, row.unit),
           sort: (row) => (row.physical == null ? null : Number(row.physical)),
         },
         {
           key: 'reserved',
           label: t('stockHeld'),
           numeric: true,
-          value: (row) => row.reserved ?? t('stockNotEvidenced'),
+          value: (row) =>
+            row.reserved === null
+              ? t('stockNotEvidenced')
+              : amount(row.reserved, row.unit),
           sort: (row) => (row.reserved == null ? null : Number(row.reserved)),
         },
         {
           key: 'available',
           label: t('warehouseFree'),
           numeric: true,
-          value: (row) => row.available,
+          value: (row) => amount(row.available, row.unit),
           sort: (row) => Number(row.available),
         },
         {
@@ -513,7 +530,7 @@ export class WarehouseWorkspace {
         key: 'quantity',
         label: t('warehouseMoved'),
         numeric: true,
-        value: (row) => formatQuantity(this.locale(), row.quantity, 'EA'),
+        value: (row) => this.format().quantity(row.quantity, row.unit),
         sort: (row) => Number(row.quantity),
       },
       {
@@ -1321,10 +1338,13 @@ export class WarehouseWorkspace {
       : mode === 'return_to_pool'
         ? null
         : destination;
-    const amount = reverse?.quantity ?? quantity;
+    const { unit } = stock.value;
+    const typed = reverse?.quantity ?? quantity;
+    const amount =
+      reverse?.quantity ?? typedQuantity(quantity, unit, this.locale());
     // Empty required fields are marked and counted by the form.
     if (
-      blank(amount) ||
+      blank(typed) ||
       ((reverse || mode === 'transfer') && blank(reference)) ||
       (!reverse && mode !== 'put_away' && blank(source)) ||
       (!reverse && mode !== 'return_to_pool' && blank(destination))
@@ -1341,7 +1361,7 @@ export class WarehouseWorkspace {
       stock.value.location_id !== null ||
       !evidence ||
       evidence.physical === null ||
-      !warehousePieces.test(amount) ||
+      amount === null ||
       Number(evidence.available) < Number(amount) ||
       from === to ||
       (from !== null && !this.locationsById().get(from)?.active) ||
@@ -1353,7 +1373,9 @@ export class WarehouseWorkspace {
           reverse.item.sku !== stock.value.sku ||
           reverse.item.revision !== stock.value.revision))
     ) {
-      this.moveNotice.set('warehouseMoveEvidence');
+      this.moveNotice.set(
+        unit === 'EA' ? 'warehouseMoveEvidence' : 'warehouseMoveMeasure',
+      );
       return;
     }
     const query = {
@@ -1370,6 +1392,7 @@ export class WarehouseWorkspace {
       sku: query.sku,
       revision: query.revision,
       quantity: amount,
+      ...(unit === 'EA' ? {} : { unit }),
     };
     const route = transfer
       ? `${this.path}/stock-transfers${reverses ? `/${reverses}/reversals` : ''}`
@@ -1390,7 +1413,7 @@ export class WarehouseWorkspace {
             product_revision: query.revision,
             ...(from ? { from_location_id: from } : {}),
             ...(to ? { to_location_id: to } : {}),
-            quantity: { value: amount, unit: 'EA' },
+            quantity: { value: amount, unit },
           };
     this.moveNotice.set(null);
     this.command.set({
@@ -1400,6 +1423,7 @@ export class WarehouseWorkspace {
       from,
       to,
       quantity: amount,
+      unit,
       id: posting.movement_id,
       body,
     });

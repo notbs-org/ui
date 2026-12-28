@@ -33,7 +33,6 @@ import {
   youngRecord,
 } from './stock-age-api';
 import { StatusLabel } from './ui';
-import { formatMoney } from './values';
 import { UnitPipe } from './unit-pipe';
 import { dayCount, formatQuantity, Values } from './values';
 
@@ -95,7 +94,7 @@ type ManagementFacts = {
         <li>
           <span class="label">{{ t()('stockAgesUsed') }}</span>
           <span class="value">
-            {{ pieces(facts.issuedLastYear) }}
+            {{ format().quantity('' + facts.issuedLastYear, facts.unit) }}
             @if (young(facts); as day) {
               <small class="muted">{{
                 t()('stockAgesRecorded').replace('{date}', format().date(day))
@@ -157,7 +156,7 @@ type ManagementFacts = {
                     sku: sku(),
                   }"
                   >{{ count(figure.pieces) }}{{ figure.more ? '+' : '' }}
-                  {{ 'EA' | nabsUnit }}
+                  {{ figure.unit | nabsUnit }}
                   @if (figure.orders) {
                     · {{ figure.orders }}
                     {{
@@ -197,7 +196,14 @@ type ManagementFacts = {
         <li>
           <span class="label">{{ t()('insightLastPrice') }}</span>
           <span class="value">
-            {{ money(price.amount, price.currency) }}
+            {{
+              format().unitPrice(
+                price.amount,
+                price.per,
+                price.unit,
+                price.currency
+              )
+            }}
             @if (price.number) {
               <small class="muted">{{ price.number }}</small>
             }
@@ -292,8 +298,8 @@ export class ArticleFacts {
   protected readonly stockText = computed(() => {
     const part = this.stock();
     if (part.state !== 'known') return '';
-    const { available, warehouses } = part.value;
-    return `${formatQuantity(this.locale(), String(available), 'EA')}${warehouses > 1 ? ` · ${warehouses} ${this.t()('insightWarehousesShort')}` : ''}`;
+    const { available, unit, warehouses } = part.value;
+    return `${formatQuantity(this.locale(), String(available), unit)}${warehouses > 1 ? ` · ${warehouses} ${this.t()('insightWarehousesShort')}` : ''}`;
   });
 
   constructor() {
@@ -370,17 +376,9 @@ export class ArticleFacts {
     return dayCount(days, this.locale(), this.t());
   }
 
-  protected pieces(value: number) {
-    return formatQuantity(this.locale(), String(value), 'EA');
-  }
-
   protected readonly young = youngRecord;
 
   protected range(age: StockAge) {
     return rangeText(this.t(), this.locale(), age);
-  }
-
-  protected money(amount: string, currency: string) {
-    return formatMoney(this.locale(), amount, currency);
   }
 }

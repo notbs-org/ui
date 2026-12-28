@@ -11,13 +11,16 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInput } from '@spartan-ng/helm/input';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { ActionIcon } from './action-icon';
 import { entryProblem } from './entry-problem';
+import { typedQuantity } from './part-quantity';
 import { Preferences } from './preferences';
 import { typedDecimal } from './typed-number';
 import { Feedback } from './ui';
+import { UnitPipe } from './unit-pipe';
 import { Values } from './values';
 
 /** Where goods can go: a shelf, or `id` '' for no shelf. */
@@ -29,8 +32,9 @@ export interface Place {
 export interface PlaceQuestion {
   name: string;
   sku: string;
-  /** Pieces still to put away. */
+  /** Still to put away, in `unit`. */
   left: number;
+  unit: string;
   /** Chosen already by dropping there, else the proposal. */
   place: string;
   /** Let the place be chosen: the article was tapped, not dropped. */
@@ -40,7 +44,7 @@ export interface PlaceQuestion {
 }
 export interface Placed {
   place: string;
-  pieces: number;
+  quantity: number;
 }
 // More places than this are chosen from a list.
 const tilesUpTo = 8;
@@ -54,9 +58,11 @@ const tilesUpTo = 8;
     HlmButton,
     HlmDialogImports,
     HlmInput,
+    HlmInputGroupImports,
     HlmLabel,
     HlmNativeSelectImports,
     ReactiveFormsModule,
+    UnitPipe,
   ],
   template: `
     <hlm-dialog>
@@ -133,7 +139,15 @@ const tilesUpTo = 8;
               />
             </div>
           }
-          <p class="m-0 font-semibold">{{ t()('goodsReceiptHowMany') }}</p>
+          <p class="m-0 font-semibold">
+            {{
+              t()(
+                asked.unit === 'EA'
+                  ? 'goodsReceiptHowMany'
+                  : 'goodsReceiptHowMuch'
+              )
+            }}
+          </p>
           <form
             class="flex flex-wrap gap-2"
             (submit)="$event.preventDefault(); counted()"
@@ -146,25 +160,37 @@ const tilesUpTo = 8;
             >
               <nabs-action-icon action="check" />
               {{
-                t()('goodsReceiptAllOf').replace(
+                t()(
+                  asked.unit === 'EA'
+                    ? 'goodsReceiptAllOf'
+                    : 'goodsReceiptAllMuch'
+                ).replace(
                   '{pieces}',
-                  format().quantity(asked.left.toString(), 'EA')
+                  format().quantity(asked.left.toString(), asked.unit)
                 )
               }}
             </button>
-            @if (asked.left > 1) {
+            @if (asked.left > 1 || asked.unit !== 'EA') {
               <div class="flex min-w-56 flex-1 gap-2">
-                <input
-                  hlmInput
-                  id="receipt-place-pieces"
-                  class="h-12 min-w-0 flex-1"
-                  inputmode="numeric"
-                  autocomplete="off"
-                  [attr.aria-label]="t()('goodsReceiptOther')"
-                  [attr.aria-invalid]="!!problem()"
-                  [placeholder]="t()('goodsReceiptOther')"
-                  [formControl]="pieces"
-                />
+                <hlm-input-group class="h-12 min-w-0 flex-1">
+                  <input
+                    hlmInputGroupInput
+                    id="receipt-place-pieces"
+                    [attr.inputmode]="
+                      asked.unit === 'EA' ? 'numeric' : 'decimal'
+                    "
+                    autocomplete="off"
+                    [attr.aria-label]="t()('goodsReceiptOther')"
+                    [attr.aria-invalid]="!!problem()"
+                    [placeholder]="t()('goodsReceiptOther')"
+                    [formControl]="typed"
+                  />
+                  @if (asked.unit !== 'EA') {
+                    <hlm-input-group-addon align="inline-end">
+                      <span hlmInputGroupText>{{ asked.unit | nabsUnit }}</span>
+                    </hlm-input-group-addon>
+                  }
+                </hlm-input-group>
                 <button hlmBtn type="submit" variant="outline" class="h-12">
                   <nabs-action-icon action="choose" />
                   {{ t()('goodsReceiptPut') }}
@@ -191,7 +217,7 @@ export class GoodsReceiptPlace {
   protected readonly chosen = toSignal(this.place.valueChanges, {
     initialValue: '',
   });
-  protected readonly pieces = new FormControl('', { nonNullable: true });
+  protected readonly typed = new FormControl('', { nonNullable: true });
   protected readonly problem = signal('');
   protected readonly placeName = computed(() => {
     const place = this.places().find(({ id }) => id === this.chosen());
@@ -202,16 +228,20 @@ export class GoodsReceiptPlace {
     this.places.set(places);
     this.question.set(question);
     this.place.setValue(question.place);
-    this.pieces.setValue('');
+    this.typed.setValue('');
     this.problem.set('');
     this.dialog().open();
   }
 
   protected counted() {
-    const left = this.question()?.left ?? 0;
+    const { left, unit } = this.question() ?? { left: 0, unit: 'EA' };
     const german = this.preferences.german();
-    const pieces = Number(typedDecimal(this.pieces.value, german, 0) ?? 0);
-    if (pieces >= 1 && pieces <= left) return this.put(pieces);
+    const quantity = Number(
+      unit === 'EA'
+        ? typedDecimal(this.typed.value, german, 0)
+        : typedQuantity(this.typed.value, unit, this.preferences.locale()),
+    );
+    if (quantity > 0 && quantity <= left) return this.put(quantity);
     const t = this.t();
     this.problem.set(
       entryProblem(
@@ -219,14 +249,17 @@ export class GoodsReceiptPlace {
         german,
         this.format(),
         t('goodsReceiptOther'),
-        t('entryPieces').replace('{max}', this.format().quantity(String(left))),
-        this.pieces.value,
+        t(unit === 'EA' ? 'entryPieces' : 'entryMeasure').replace(
+          '{max}',
+          this.format().amount(left, unit),
+        ),
+        this.typed.value,
       ),
     );
   }
 
-  protected put(pieces: number) {
+  protected put(quantity: number) {
     this.dialog().close();
-    this.placed.emit({ place: this.place.value, pieces });
+    this.placed.emit({ place: this.place.value, quantity });
   }
 }

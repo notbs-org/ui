@@ -1,6 +1,5 @@
 import type { Route } from '@playwright/test';
 
-const ea = (value: string) => ({ value, unit: 'EA' });
 const id = (last: number) =>
   `00000000-0000-4000-8000-${String(last).padStart(12, '0')}`;
 
@@ -12,11 +11,13 @@ export const receiptPermissions = [
   'inventory.warehouse-stock.read',
 ];
 
-/** One issued purchase order of two pieces per line, and its receipts. */
+/** One issued purchase order of two pieces per line, or of what `each` says,
+ * and its receipts. */
 export function purchaseReceipts(
   count: number,
   number = 'PO-00000033',
   lotTracked: number[] = [],
+  each = { value: '2', unit: 'EA' },
 ) {
   const orderId = id(9000);
   const received = new Map<string, number>();
@@ -30,7 +31,10 @@ export function purchaseReceipts(
     sku: `WP-K-${String(index + 1).padStart(3, '0')}`,
     product_revision: null,
   }));
-  const open = (line: string) => 2 - (received.get(line) ?? 0);
+  const ea = (value: string) => ({ value, unit: each.unit });
+  const ordered = Number(each.value);
+  const open = (line: string) =>
+    Math.round((ordered - (received.get(line) ?? 0)) * 1000) / 1000;
   const done = () => lines.every((line) => !open(line.line_id));
   const order = () => ({
     purchase_order_id: orderId,
@@ -41,7 +45,7 @@ export function purchaseReceipts(
     supplier: { id: id(9001), code: 'L-20018', name: 'Example Supplier GmbH' },
     issued_by: id(9002),
     currency: 'EUR',
-    total: { amount: `${count * 3}.00`, currency: 'EUR' },
+    total: { amount: `${count * ordered * 1.5}.00`, currency: 'EUR' },
     expected_date: '2027-01-06',
     due_date: '2027-01-06',
     due_date_source: 'expected',
@@ -50,9 +54,9 @@ export function purchaseReceipts(
       ...line,
       name: `Insert ${index + 1}`,
       supplier_article_number: `SUP-${700 + index}`,
-      quantity: ea('2'),
+      quantity: each,
       unit_price: { amount: '1.5', currency: 'EUR', per: ea('1') },
-      net: { amount: '3.00', currency: 'EUR' },
+      net: { amount: `${ordered * 1.5}.00`, currency: 'EUR' },
       lead_time_days: 2,
     })),
     created_at: '2026-12-18T07:00:00Z',
@@ -85,7 +89,7 @@ export function purchaseReceipts(
           lines: lines.map((line, index) => ({
             ...line,
             ...(lotTracked.includes(index) ? { lot_tracked: true } : {}),
-            ordered: ea('2'),
+            ordered: each,
             received: ea(String(received.get(line.line_id) ?? 0)),
             open: ea(String(open(line.line_id))),
           })),
@@ -107,7 +111,7 @@ export function purchaseReceipts(
             ...lines.find((line) => line.line_id === line_id),
             quantity,
             received_total: ea(String(total)),
-            ordered: ea('2'),
+            ordered: each,
           };
         }),
         allocations: [],

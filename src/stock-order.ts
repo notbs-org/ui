@@ -12,6 +12,8 @@ import {
 } from '@angular/core';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   FormArray,
   FormControl,
@@ -23,6 +25,9 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { ArticleApi, validSku } from './article-api';
+import { typedQuantity } from './part-quantity';
+import { readStockUnit, readStockUnitBySku } from './stock-unit';
+import { UnitPipe } from './unit-pipe';
 import { readArticleCatalog } from './article-catalog-api';
 import { Lookup, type LookupHit, type LookupSearch } from './lookup';
 import { findSalesOrders } from './sales-order-lookup';
@@ -44,12 +49,19 @@ import { StockPurchaseOrders } from './stock-purchase-orders';
 import { Feedback, ListPanel, PageHeading } from './ui';
 import { typedDecimal } from './typed-number';
 
+interface ArticleHit {
+  sku: string;
+  /** Known when the catalog found it. */
+  id?: string;
+}
 type Supplier = Pick<PartnerReference, 'id' | 'code' | 'name'>;
 const newLine = () =>
   new FormGroup({
     kind: new FormControl<'article' | 'text'>('article', { nonNullable: true }),
     item: new FormControl('', { nonNullable: true }),
     quantity: new FormControl('', { nonNullable: true }),
+    /** What the chosen article is counted in. */
+    unit: new FormControl('EA', { nonNullable: true }),
     price: new FormControl('', { nonNullable: true }),
   });
 const textPattern = /^\S(?:[^\x00-\x1f\x7f]*\S)?$/;
@@ -64,6 +76,8 @@ const textPattern = /^\S(?:[^\x00-\x1f\x7f]*\S)?$/;
     HlmButtonImports,
     HlmCardImports,
     HlmInputImports,
+    HlmInputGroupImports,
+    UnitPipe,
     HlmLabel,
     Feedback,
     ListPanel,
@@ -136,16 +150,21 @@ const textPattern = /^\S(?:[^\x00-\x1f\x7f]*\S)?$/;
                 </h2>
               </div>
               <div hlmCardContent class="stack">
-                <div class="lines" formArrayName="lines">
+                <div
+                  class="lines"
+                  [class.measured]="measured()"
+                  formArrayName="lines"
+                >
                   <div class="line-head" aria-hidden="true">
                     <span>{{ t()('stockOrderLineKind') }}</span>
                     <span>{{ t()('purchaseNewItem') }}</span>
-                    <span>{{ t()('stockOrderQuantity') }}</span>
-                    <span>{{ t()('stockOrderPrice') }}</span>
+                    <span>{{ t()(labels().quantity) }}</span>
+                    <span>{{ t()(labels().price) }}</span>
                   </div>
                   @for (line of lines.controls; track line; let i = $index) {
                     @let id = 'stock-order-line-' + i;
                     @let isText = line.controls.kind.value === 'text';
+                    @let unit = line.controls.unit.value;
                     <fieldset class="line" [formGroupName]="i">
                       <legend class="sr-only">
                         {{ t()('orderPosition') }} {{ i + 1 }}
@@ -158,7 +177,10 @@ const textPattern = /^\S(?:[^\x00-\x1f\x7f]*\S)?$/;
                           class="block w-full"
                           [selectId]="id + '-kind'"
                           formControlName="kind"
-                          (valueChange)="line.controls.item.reset()"
+                          (valueChange)="
+                            line.controls.item.reset();
+                            line.controls.unit.reset()
+                          "
                         >
                           <option hlmNativeSelectOption value="article">
                             {{ t()('stockOrderLineArticle') }}
@@ -190,36 +212,60 @@ const textPattern = /^\S(?:[^\x00-\x1f\x7f]*\S)?$/;
                             [disabled]="busy()"
                             [required]="true"
                             (valueChange)="chosen(line, $event)"
-                            (edited)="line.controls.item.setValue($event)"
+                            (change)="readUnit(line)"
+                            (edited)="
+                              line.controls.item.setValue($event);
+                              line.controls.unit.reset()
+                            "
                           />
                         }
                       </div>
                       <div class="field">
                         <label hlmLabel [for]="id + '-quantity'">{{
-                          t()('stockOrderQuantity')
+                          t()(labels().quantity)
                         }}</label>
-                        <input
-                          hlmInput
-                          [id]="id + '-quantity'"
-                          formControlName="quantity"
-                          inputmode="numeric"
-                          autocomplete="off"
-                          required
-                        />
+                        <hlm-input-group>
+                          <input
+                            hlmInputGroupInput
+                            [id]="id + '-quantity'"
+                            formControlName="quantity"
+                            [attr.inputmode]="
+                              unit === 'EA' ? 'numeric' : 'decimal'
+                            "
+                            autocomplete="off"
+                            required
+                          />
+                          @if (measured()) {
+                            <hlm-input-group-addon align="inline-end">
+                              <span hlmInputGroupText>{{
+                                unit | nabsUnit
+                              }}</span>
+                            </hlm-input-group-addon>
+                          }
+                        </hlm-input-group>
                       </div>
                       <div class="field">
                         <label hlmLabel [for]="id + '-price'">{{
-                          t()('stockOrderPrice')
+                          t()(labels().price)
                         }}</label>
-                        <input
-                          hlmInput
-                          [id]="id + '-price'"
-                          formControlName="price"
-                          inputmode="decimal"
-                          autocomplete="off"
-                          [required]="isText"
-                          aria-describedby="stock-order-price-help"
-                        />
+                        <hlm-input-group>
+                          <input
+                            hlmInputGroupInput
+                            [id]="id + '-price'"
+                            formControlName="price"
+                            inputmode="decimal"
+                            autocomplete="off"
+                            [required]="isText"
+                            aria-describedby="stock-order-price-help"
+                          />
+                          @if (measured()) {
+                            <hlm-input-group-addon align="inline-end">
+                              <span hlmInputGroupText
+                                >/ {{ unit | nabsUnit }}</span
+                              >
+                            </hlm-input-group-addon>
+                          }
+                        </hlm-input-group>
                       </div>
                       @if (lines.length > 1) {
                         @let remove =
@@ -309,6 +355,9 @@ const textPattern = /^\S(?:[^\x00-\x1f\x7f]*\S)?$/;
     .lines {
       --line-columns: 8.75rem minmax(0, 1fr) 6rem 7rem var(--action-height);
     }
+    .lines.measured {
+      --line-columns: 8.75rem minmax(0, 1fr) 8rem 9rem var(--action-height);
+    }
   `,
 })
 export class StockOrder {
@@ -316,11 +365,25 @@ export class StockOrder {
   private readonly router = inject(Router);
   readonly t = inject(Preferences).t;
   private readonly german = inject(Preferences).german;
+  private readonly locale = inject(Preferences).locale;
   protected readonly newLine = newLine;
   protected readonly form = new FormGroup({
     lines: new FormArray([newLine()]),
   });
   protected readonly lines = this.form.controls.lines;
+  private readonly values = toSignal(this.form.valueChanges);
+  /** Metres or kilograms on a line: then every line names its unit. */
+  protected readonly measured = computed(
+    () => this.values()?.lines?.some(({ unit }) => unit !== 'EA') ?? false,
+  );
+  protected readonly labels = computed(() =>
+    this.measured()
+      ? ({
+          quantity: 'purchaseOrderQuantity',
+          price: 'stockOrderPriceUnit',
+        } as const)
+      : ({ quantity: 'stockOrderQuantity', price: 'stockOrderPrice' } as const),
+  );
   protected readonly supplier = signal<Supplier | null>(null);
   protected readonly forOrder = signal<LookupHit<string> | null>(null);
   protected readonly canReadOrders = this.api.canReadSales;
@@ -364,7 +427,7 @@ export class StockOrder {
 
   /** Articles by number or part of the name; a complete number the search
    * does not know stays selectable, and Procurement checks it. */
-  protected readonly findArticle: LookupSearch<string> = async (
+  protected readonly findArticle: LookupSearch<ArticleHit> = async (
     text,
     signal,
   ) => {
@@ -380,22 +443,36 @@ export class StockOrder {
       key: article.sku,
       label: article.sku,
       detail: article.name,
-      value: article.sku,
+      value: { sku: article.sku, id: article.id },
     }));
     const sku = text.toUpperCase();
     return validSku(sku) &&
       /\d/.test(sku) &&
-      !hits.some((hit) => hit.value === sku)
-      ? [...hits, { key: sku, label: sku, value: sku }]
+      !hits.some((hit) => hit.key === sku)
+      ? [...hits, { key: sku, label: sku, value: { sku } }]
       : hits;
   };
 
   protected chosen(
     line: ReturnType<typeof newLine>,
-    hit: LookupHit<string> | null,
+    hit: LookupHit<ArticleHit> | null,
   ) {
-    line.controls.item.setValue(hit?.value ?? '');
-    line.controls.item.markAsDirty();
+    const { item, unit } = line.controls;
+    item.setValue(hit?.value.sku ?? '');
+    item.markAsDirty();
+    unit.reset();
+    void this.readUnit(line, hit?.value.id);
+  }
+
+  /** What the article is counted in, also of a number typed in full. */
+  protected async readUnit(line: ReturnType<typeof newLine>, id?: string) {
+    const { item, unit } = line.controls;
+    const typed = item.value;
+    const call = [this.api.requestHeaders(), this.lifetime.signal] as const;
+    const counted = id
+      ? await readStockUnit(id, ...call)
+      : await readStockUnitBySku(typed.trim().toUpperCase(), ...call);
+    if (item.value === typed) unit.setValue(counted);
   }
 
   /** Orders by number, or by the customer's name or code. */
@@ -415,19 +492,24 @@ export class StockOrder {
   private stated(): StockOrderLine[] | null {
     const lines = this.lines.getRawValue().map((line) => {
       const item = line.item.trim();
-      const quantity = line.quantity.trim();
+      const quantity = typedQuantity(line.quantity, line.unit, this.locale());
       const typedPrice = line.price.trim();
       const price = typedPrice
         ? typedDecimal(typedPrice, this.german(), 3)
         : '';
-      if (!/^[1-9]\d{0,8}$/.test(quantity) || price === null) return null;
+      if (!quantity || price === null) return null;
       if (line.kind === 'text')
         return item.length <= 200 && textPattern.test(item) && price
-          ? { text: item, quantity, unitPrice: price }
+          ? { text: item, quantity, unit: 'EA' as const, unitPrice: price }
           : null;
       const sku = item.toUpperCase();
       return /^[A-Z0-9-]{1,32}$/.test(sku)
-        ? { sku, quantity, ...(price ? { unitPrice: price } : {}) }
+        ? {
+            sku,
+            quantity,
+            unit: line.unit,
+            ...(price ? { unitPrice: price } : {}),
+          }
         : null;
     });
     return lines.every((line) => line !== null) ? lines : null;

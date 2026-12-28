@@ -23,6 +23,18 @@ export function partQuantity(value: unknown): PartQuantity | null {
     : null;
 }
 
+/** The same with a sign: what a count found more or less. */
+export const isDifference = (value: unknown, unit: unknown): value is string =>
+  typeof value === 'string' &&
+  value !== '-0' &&
+  isMeasure(value.replace(/^-/, ''), unit);
+
+/** The figure of a quantity that has to be in this unit. */
+export function amountIn(value: unknown, unit: string): string | null {
+  const read = partQuantity(value);
+  return read?.unit === unit ? read.value : null;
+}
+
 /** Above zero, as the parts of an assembly are. */
 export function usedQuantity(value: unknown): PartQuantity | null {
   const used = partQuantity(value);
@@ -62,6 +74,10 @@ export function typedQuantity(
   const amount = Number(typed.replace(',', '.'));
   return amount > 0 && amount <= 1_000_000 ? String(amount) : null;
 }
+
+/** The same for a count, which may find nothing. */
+export const typedCount = (text: string, unit: string, locale: string) =>
+  /^0+$/.test(text.trim()) ? '0' : typedQuantity(text, unit, locale);
 
 /** The figure as the reader types it: a comma in German, never grouped. */
 export const quantityInput = (value: string, locale: string) =>

@@ -1,3 +1,4 @@
+import { partQuantity, type PartQuantity } from './part-quantity';
 import { readBoundedJson } from './bounded-json';
 import { ownerRead, ownerRequest, type OwnerRead } from './owner-client';
 import { isDirectoryId } from './sales-api';
@@ -115,8 +116,8 @@ export type CheckLine = {
   line: string;
   sku?: string;
   quantity: string;
-  ordered?: number;
-  received?: number;
+  ordered?: PartQuantity;
+  received?: PartQuantity;
   invoicedBefore?: string;
   orderedPrice?: string;
 };
@@ -212,14 +213,18 @@ function decodeLine(value: unknown): InvoiceLine | null {
   };
 }
 
+/** Pieces come as a plain number, anything else with its unit. */
+const matched = (value: unknown): PartQuantity | null =>
+  count(value) ? { value: `${value}`, unit: 'EA' } : partQuantity(value);
+
 function decodeCheckLine(value: unknown): CheckLine | null {
   if (
     !object(value) ||
     !text(value['line']) ||
     !optionalText(value['sku']) ||
     !decimal(value['quantity']) ||
-    (value['ordered'] !== undefined && !count(value['ordered'])) ||
-    (value['received'] !== undefined && !count(value['received'])) ||
+    (value['ordered'] !== undefined && !matched(value['ordered'])) ||
+    (value['received'] !== undefined && !matched(value['received'])) ||
     !optionalDecimal(value['invoiced_before']) ||
     !optionalDecimal(value['ordered_price'])
   )
@@ -228,8 +233,8 @@ function decodeCheckLine(value: unknown): CheckLine | null {
     line: value['line'],
     sku: maybe(value['sku'], text),
     quantity: value['quantity'],
-    ordered: maybe(value['ordered'], count),
-    received: maybe(value['received'], count),
+    ordered: matched(value['ordered']) ?? undefined,
+    received: matched(value['received']) ?? undefined,
     invoicedBefore: maybe(value['invoiced_before'], decimal),
     orderedPrice: maybe(value['ordered_price'], decimal),
   };

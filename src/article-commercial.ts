@@ -22,6 +22,7 @@ import {
 } from '@angular/forms';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -64,6 +65,8 @@ import { Values } from './values';
 import { shownDecimal, typedDecimal } from './typed-number';
 import { LucideChevronRight } from '@lucide/angular';
 import { HlmCollapsibleImports } from '@spartan-ng/helm/collapsible';
+import { quantityInput, typedQuantity } from './part-quantity';
+import { readStockUnit } from './stock-unit';
 import { UnitPipe } from './unit-pipe';
 import { unitName } from './values';
 
@@ -101,6 +104,7 @@ const breakDetails: Record<string, Message> = {
     Feedback,
     HlmButtonImports,
     HlmInputImports,
+    HlmInputGroupImports,
     HlmLabelImports,
     HlmNativeSelectImports,
     HlmTableImports,
@@ -193,8 +197,8 @@ const breakDetails: Record<string, Message> = {
             @if (known.kind !== 'service') {
               <dt>{{ t()('articleMinimumStock') }}</dt>
               <dd>
-                @if (known.minimumStock !== null) {
-                  {{ count(+known.minimumStock) }} {{ 'EA' | nabsUnit }}
+                @if (known.minimumStock; as minimum) {
+                  {{ count(+minimum.value) }} {{ minimum.unit | nabsUnit }}
                 } @else {
                   {{ t()('articleCommercialNotSet') }}
                 }
@@ -322,6 +326,9 @@ const breakDetails: Record<string, Message> = {
                   >{{ t()(field.label) }}
                   @if (service()) {
                     ({{ t()(flat() ? 'articleFlatRate' : 'articlePerHour') }})
+                  } @else if (priceUnits()[field.control] !== 'EA') {
+                    ({{ t()('articlePricePer') }}
+                    {{ priceUnits()[field.control] | nabsUnit }})
                   }
                 </label>
                 @if (kept()[field.control]; as saved) {
@@ -361,7 +368,9 @@ const breakDetails: Record<string, Message> = {
                                   ? flat()
                                     ? t()('articleFlatRate')
                                     : 'h'
-                                  : 'EA'
+                                  : priceUnits()[field.control] === 'EA'
+                                    ? 'EA'
+                                    : (priceUnits()[field.control] | nabsUnit)
                               }})
                             </th>
                             <th hlmTh scope="col" class="whitespace-normal">
@@ -549,16 +558,31 @@ const breakDetails: Record<string, Message> = {
             @if (!service()) {
               <div class="field">
                 <label hlmLabel for="article-commercial-minimum">{{
-                  t()('articleMinimumStockInput')
+                  t()(
+                    stockUnit() === 'EA'
+                      ? 'articleMinimumStockInput'
+                      : 'articleMinimumMeasureInput'
+                  )
                 }}</label>
-                <input
-                  hlmInput
-                  id="article-commercial-minimum"
-                  formControlName="minimumStock"
-                  inputmode="numeric"
-                  autocomplete="off"
-                  aria-describedby="article-commercial-minimum-help"
-                />
+                <hlm-input-group>
+                  <input
+                    hlmInputGroupInput
+                    id="article-commercial-minimum"
+                    formControlName="minimumStock"
+                    [attr.inputmode]="
+                      stockUnit() === 'EA' ? 'numeric' : 'decimal'
+                    "
+                    autocomplete="off"
+                    aria-describedby="article-commercial-minimum-help"
+                  />
+                  @if (stockUnit() !== 'EA') {
+                    <hlm-input-group-addon align="inline-end">
+                      <span hlmInputGroupText>{{
+                        stockUnit() | nabsUnit
+                      }}</span>
+                    </hlm-input-group-addon>
+                  }
+                </hlm-input-group>
                 <small
                   id="article-commercial-minimum-help"
                   class="text-muted-foreground"
@@ -889,7 +913,20 @@ export class ArticleCommercialFacts {
   protected readonly vatPercents = vatPercents;
   protected readonly vatLabels = vatLabels;
   protected readonly keepRecorded = signal(false);
-  // Prices outside EUR per 1 EA cannot be edited here and are sent unchanged.
+  /** What the article is counted in; its prices are for one of it. */
+  protected readonly stockUnit = signal('EA');
+  /** A saved price keeps its unit, a new one is per stock unit. */
+  protected readonly priceUnits = computed(() => {
+    const facts = this.facts();
+    const unit = (price: CommercialPrice | null | undefined) =>
+      price && isEurPerEach(price) ? 'EA' : this.stockUnit();
+    return {
+      salesPrice: unit(facts?.salesPrice),
+      purchasePrice: unit(facts?.purchasePrice),
+    };
+  });
+  // Prices outside EUR per 1 of that unit cannot be edited here and are sent
+  // unchanged.
   protected readonly kept = signal<{
     salesPrice: CommercialPrice | null;
     purchasePrice: CommercialPrice | null;
@@ -984,8 +1021,14 @@ export class ArticleCommercialFacts {
     this.supplier.set(null);
     this.read.set('loading');
     const headers = this.api.requestHeaders();
-    const result = await readArticleCommercial(id, headers, controller.signal);
+    const [result, unit] = await Promise.all([
+      readArticleCommercial(id, headers, controller.signal),
+      // Only who sets prices needs to know what they are for.
+      this.canWrite() ? readStockUnit(id, headers, controller.signal) : 'EA',
+    ]);
     if (controller.signal.aborted) return;
+    // Work is not stocked; made goods, it is counted in pieces.
+    this.stockUnit.set(['H', 'LS'].includes(unit) ? 'EA' : unit);
     // A read of another revision is not this Article's reviewed state.
     if (result.kind !== 'ready' || result.article.revision !== revision) {
       this.read.set('unavailable');
@@ -1063,30 +1106,38 @@ export class ArticleCommercialFacts {
       (price) => price?.per.unit === 'LS',
     );
     const serviceUnit = flat ? 'LS' : 'H';
-    const unit = facts?.kind === 'service' ? serviceUnit : 'EA';
-    const editable = (price: CommercialPrice | null | undefined) =>
-      price && isEurPerEach(price, unit)
-        ? shownDecimal(price.amount, this.preferences.german())
-        : '';
-    const foreign = (price: CommercialPrice | null | undefined) =>
-      price && !isEurPerEach(price, unit) ? price : null;
+    const own = (field: PriceField) => {
+      const price = facts?.[field];
+      const unit =
+        facts?.kind === 'service' ? serviceUnit : this.priceUnits()[field];
+      return price && isEurPerEach(price, unit) ? price : null;
+    };
+    const editable = (field: PriceField) => {
+      const price = own(field);
+      return price ? shownDecimal(price.amount, this.preferences.german()) : '';
+    };
+    const foreign = (field: PriceField) =>
+      own(field) ? null : (facts?.[field] ?? null);
     this.kept.set({
-      salesPrice: foreign(facts?.salesPrice),
-      purchasePrice: foreign(facts?.purchasePrice),
+      salesPrice: foreign('salesPrice'),
+      purchasePrice: foreign('purchasePrice'),
     });
     this.form.reset({
       name: this.article().name,
       kind: facts?.kind ?? 'goods',
       serviceUnit,
-      salesPrice: editable(facts?.salesPrice),
-      purchasePrice: editable(facts?.purchasePrice),
+      salesPrice: editable('salesPrice'),
+      purchasePrice: editable('purchasePrice'),
       leadTime:
         facts?.preferredSupplier != null
           ? String(facts.preferredSupplier.leadTimeDays)
           : '',
       supplierNumber: facts?.preferredSupplier?.supplierArticleNumber ?? '',
       vatPercent: facts?.vatPercent ?? '19',
-      minimumStock: facts?.minimumStock ?? '',
+      minimumStock: quantityInput(
+        facts?.minimumStock?.value ?? '',
+        this.preferences.locale(),
+      ),
       serialNumbered: facts?.serialNumbered ?? false,
       lotTracked: facts?.lotTracked ?? false,
       tariffNumber: facts?.tariffNumber ?? '',
@@ -1103,7 +1154,7 @@ export class ArticleCommercialFacts {
       for (const step of steps ?? []) {
         const row = breakRow();
         row.setValue({
-          from: step.from.value,
+          from: quantityInput(step.from.value, this.preferences.locale()),
           price: shownDecimal(step.price.amount, this.preferences.german()),
         });
         rows.push(row, { emitEvent: false });
@@ -1164,22 +1215,23 @@ export class ArticleCommercialFacts {
     if (!rows.length) return stored.length ? [] : undefined;
     if (!price) return 'articleBreaksNeedPrice';
     if (rows.length > maxPriceBreaks) return 'articleBreaksMax';
-    const unit = price.per.unit === 'EA' ? 'EA' : this.serviceUnit();
+    const { unit } = price.per;
     let previous = 1;
     const steps: PriceBreak[] = [];
     for (const row of rows) {
-      if (!/^[1-9]\d{0,8}$/.test(row.from)) return 'articleBreakFromInvalid';
-      if (Number(row.from) <= previous) return 'articleBreaksAscend';
+      const from = /^[1-9]\d{0,8}$/.test(row.from)
+        ? row.from
+        : unit === this.stockUnit() && !this.service()
+          ? typedQuantity(row.from, unit, this.preferences.locale())
+          : null;
+      if (!from) return 'articleBreakFromInvalid';
+      if (Number(from) <= previous) return 'articleBreaksAscend';
       const stepPrice = eurPerEach(row.price, this.preferences.german(), unit);
       if (!stepPrice) return 'articleBreakPriceInvalid';
-      previous = Number(row.from);
-      steps.push({ from: { value: row.from, unit }, price: stepPrice });
+      previous = Number(from);
+      steps.push({ from: { value: from, unit }, price: stepPrice });
     }
     return steps;
-  }
-
-  private serviceUnit() {
-    return this.form.controls.serviceUnit.value;
   }
 
   private input(facts: ArticleCommercial | null): CommercialInput | Message {
@@ -1194,7 +1246,9 @@ export class ArticleCommercialFacts {
         ? (eurPerEach(
             text,
             this.preferences.german(),
-            value.kind === 'service' ? value.serviceUnit : 'EA',
+            value.kind === 'service'
+              ? value.serviceUnit
+              : this.priceUnits()[control],
           ) ?? 'invalid')
         : null;
     };
@@ -1232,15 +1286,18 @@ export class ArticleCommercialFacts {
       };
     }
     // Empty clears the minimum; a service is never stocked.
-    const minimum = value.kind === 'service' ? '' : value.minimumStock.trim();
-    if (minimum && !/^(?:0|[1-9]\d{0,8})$/.test(minimum))
-      return 'articleCommercialInvalid';
+    const typed = value.kind === 'service' ? '' : value.minimumStock.trim();
+    const unit = this.stockUnit();
+    const minimum = /^(?:0|[1-9]\d{0,8})$/.test(typed)
+      ? typed
+      : typedQuantity(typed, unit, this.preferences.locale());
+    if (typed && !minimum) return 'articleCommercialInvalid';
     const customs = this.customs(facts);
     if (typeof customs === 'string') return customs;
     return {
       kind: value.kind,
       vat_percent: value.vatPercent,
-      minimum_stock: minimum ? { value: minimum, unit: 'EA' } : null,
+      minimum_stock: minimum ? { value: minimum, unit } : null,
       // A service never ships, so it has no serial numbers.
       serial_numbered: value.kind !== 'service' && value.serialNumbered,
       lot_tracked: value.kind !== 'service' && value.lotTracked,

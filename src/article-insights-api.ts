@@ -1,5 +1,6 @@
 import { ownerRead, type OwnerRead } from './owner-client';
 import { purchaseOrderRead } from './article-api';
+import { exact, isMeasure, isUnit } from './part-quantity';
 import { readBoundedJson } from './bounded-json';
 import {
   listOrderPurchaseOrders,
@@ -20,17 +21,26 @@ export type Part<T> =
 export interface StockFigure {
   available: number;
   physical: number | null;
+  /** What the article is counted in. */
+  unit: string;
   warehouses: number;
 }
 
 export interface OrderFigure {
-  /** Pieces still on their way, and the open purchase orders they are on. */
+  /** Still on its way in `unit`, and the open purchase orders it is on. */
   pieces: number;
+  unit: string;
   orders: number;
   more: boolean;
   /** Whether it was ever ordered: then its purchase orders can be opened. */
   ordered: boolean;
-  lastPrice: { amount: string; currency: string; number: string | null } | null;
+  lastPrice: {
+    amount: string;
+    per: string;
+    unit: string;
+    currency: string;
+    number: string | null;
+  } | null;
 }
 
 const PAGE = 50;
@@ -44,10 +54,8 @@ function commonPrefix(values: readonly string[]) {
   return prefix;
 }
 
-const count = (value: unknown): number | null =>
-  typeof value === 'string' && /^(?:0|[1-9]\d{0,9})$/.test(value)
-    ? Number(value)
-    : null;
+const count = (value: unknown, unit: string): number | null =>
+  isMeasure(value, unit) ? Number(value) : null;
 
 async function stockPage(
   query: URLSearchParams,
@@ -104,20 +112,23 @@ export async function readStock(
         const sku = typeof row['sku'] === 'string' ? row['sku'] : '';
         last = sku;
         if (!wanted.has(sku)) continue;
-        const available = count(row['available']);
+        const unit = row['unit'];
+        if (!isUnit(unit)) return fail('unavailable');
+        const available = count(row['available'], unit);
         if (available === null) return fail('unavailable');
-        const physical = count(row['physical']);
+        const physical = count(row['physical'], unit);
         const entry = totals.get(sku) ?? {
           available: 0,
           physical: 0,
+          unit,
           warehouses: 0,
           ids: new Set<string>(),
         };
-        entry.available += available;
+        entry.available = exact(entry.available + available);
         entry.physical =
           entry.physical === null || physical === null
             ? null
-            : entry.physical + physical;
+            : exact(entry.physical + physical);
         entry.ids.add(String(row['warehouse_id']));
         entry.warehouses = entry.ids.size;
         totals.set(sku, entry);
@@ -142,15 +153,16 @@ export async function readStock(
           ? {
               available: entry.available,
               physical: entry.physical,
+              unit: entry.unit,
               warehouses: entry.warehouses,
             }
-          : { available: 0, physical: 0, warehouses: 0 },
+          : { available: 0, physical: 0, unit: 'EA', warehouses: 0 },
       });
   }
   return result;
 }
 
-/** The pieces of `sku` an order still brings: nothing on a cancelled or fully
+/** How much of `sku` an order still brings: nothing on a cancelled or fully
  * received one, else what has not arrived yet. */
 export function stillToCome(order: OrderPurchaseOrder, sku: string) {
   if (order.state !== 'issued' && order.state !== 'partly_received') return 0;
@@ -158,7 +170,9 @@ export function stillToCome(order: OrderPurchaseOrder, sku: string) {
     .filter((line) => line.sku === sku)
     .reduce(
       (sum, line) =>
-        sum + Math.max(0, Number(line.quantity) - Number(line.received ?? 0)),
+        exact(
+          sum + Math.max(0, Number(line.quantity) - Number(line.received ?? 0)),
+        ),
       0,
     );
 }
@@ -236,6 +250,8 @@ export async function readOrders(
         last = order.issuedAt;
         lastPrice = {
           amount: line.unitPrice,
+          per: line.pricePer,
+          unit: line.unit,
           currency: order.currency,
           number: order.number,
         };
@@ -243,7 +259,13 @@ export async function readOrders(
   return {
     state: 'known',
     value: {
-      pieces: open.reduce((sum, order) => sum + stillToCome(order, sku), 0),
+      pieces: open.reduce(
+        (sum, order) => exact(sum + stillToCome(order, sku)),
+        0,
+      ),
+      unit:
+        items.flatMap(({ lines }) => lines).find((line) => line.sku === sku)
+          ?.unit ?? 'EA',
       orders: open.length,
       more: next !== null,
       ordered: issued.length > 0,

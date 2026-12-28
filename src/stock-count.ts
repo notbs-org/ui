@@ -1,5 +1,6 @@
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmInput } from '@spartan-ng/helm/input';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { LucideChevronRight } from '@lucide/angular';
 import { HlmCollapsibleImports } from '@spartan-ng/helm/collapsible';
@@ -51,7 +52,9 @@ import {
   type Warehouse,
   type WarehouseResult,
 } from './warehouse-api';
+import { typedCount } from './part-quantity';
 import { UnitPipe } from './unit-pipe';
+import { Values } from './values';
 
 const field = () => new FormControl('', { nonNullable: true });
 const countSku = /^[A-Z0-9-]{1,32}(?![\s\S])/;
@@ -86,6 +89,7 @@ type Notice = { message: Message; tone: 'neutral' | 'success' | 'error' };
     RecordLink,
     HlmLabel,
     HlmInput,
+    HlmInputGroupImports,
     HlmButton,
     UnitPipe,
     LucideChevronRight,
@@ -148,7 +152,7 @@ type Notice = { message: Message; tone: 'neutral' | 'success' | 'error' };
               [label]="t()('stockCountExpected')"
               let-row
               numeric
-              >{{ row.expected_physical }}</ng-template
+              >{{ amount(row.expected_physical, row.unit) }}</ng-template
             >
             <ng-template
               [nabsCellOf]="result.value.rows"
@@ -157,7 +161,7 @@ type Notice = { message: Message; tone: 'neutral' | 'success' | 'error' };
               [label]="t()('stockCountObserved')"
               let-row
               numeric
-              >{{ row.observed_physical }}</ng-template
+              >{{ amount(row.observed_physical, row.unit) }}</ng-template
             >
             <ng-template
               [nabsCellOf]="result.value.rows"
@@ -166,7 +170,10 @@ type Notice = { message: Message; tone: 'neutral' | 'success' | 'error' };
               [label]="t()('stockCountVariance')"
               let-row
               numeric
-              >{{ signed(row.variance) }}</ng-template
+              >{{ signed(row.variance)
+              }}{{
+                row.unit === 'EA' ? '' : ' ' + (row.unit | nabsUnit)
+              }}</ng-template
             >
             <ng-template
               [nabsCellOf]="result.value.rows"
@@ -247,21 +254,33 @@ type Notice = { message: Message; tone: 'neutral' | 'success' | 'error' };
         </p>
         <p>
           {{
-            t()('stockCountAdjustNote').replace(
-              '{variance}',
-              signed(adjust.count.variance)
+            t()(
+              adjust.count.unit === 'EA'
+                ? 'stockCountAdjustNote'
+                : 'stockCountAdjustMeasure'
             )
+              .replace('{variance}', signed(adjust.count.variance))
+              .replace('{unit}', adjust.count.unit | nabsUnit)
           }}
         </p>
         @if (adjustment(); as posted) {
           <h4>{{ t()('stockCountAdjustment') }}</h4>
           <dl class="entity-details">
             <dt>{{ t()('stockCountBefore') }}</dt>
-            <dd>{{ posted.before.physical }} {{ 'EA' | nabsUnit }}</dd>
+            <dd>
+              {{ format().plain(posted.before.physical) }}
+              {{ adjust.count.unit | nabsUnit }}
+            </dd>
             <dt>{{ t()('stockCountDelta') }}</dt>
-            <dd>{{ signed(posted.warehouse_delta) }} {{ 'EA' | nabsUnit }}</dd>
+            <dd>
+              {{ signed(posted.warehouse_delta) }}
+              {{ adjust.count.unit | nabsUnit }}
+            </dd>
             <dt>{{ t()('stockCountAfter') }}</dt>
-            <dd>{{ posted.after.physical }} {{ 'EA' | nabsUnit }}</dd>
+            <dd>
+              {{ format().plain(posted.after.physical) }}
+              {{ adjust.count.unit | nabsUnit }}
+            </dd>
           </dl>
           <div class="warehouse-toolbar">
             <button
@@ -345,11 +364,19 @@ type Notice = { message: Message; tone: 'neutral' | 'success' | 'error' };
                 <nabs-article-version [label]="recorded.revision" />
               </dd>
               <dt>{{ t()('stockCountExpected') }}</dt>
-              <dd>{{ recorded.expected_physical }} {{ 'EA' | nabsUnit }}</dd>
+              <dd>
+                {{ format().plain(recorded.expected_physical) }}
+                {{ recorded.unit | nabsUnit }}
+              </dd>
               <dt>{{ t()('stockCountObserved') }}</dt>
-              <dd>{{ recorded.observed_physical }} {{ 'EA' | nabsUnit }}</dd>
+              <dd>
+                {{ format().plain(recorded.observed_physical) }}
+                {{ recorded.unit | nabsUnit }}
+              </dd>
               <dt>{{ t()('stockCountVariance') }}</dt>
-              <dd>{{ signed(recorded.variance) }} {{ 'EA' | nabsUnit }}</dd>
+              <dd>
+                {{ signed(recorded.variance) }} {{ recorded.unit | nabsUnit }}
+              </dd>
               <dt>{{ t()('stockCountStatus') }}</dt>
               <dd>{{ t()(statusLabel[recorded.status]) }}</dd>
             </dl>
@@ -389,8 +416,9 @@ type Notice = { message: Message; tone: 'neutral' | 'success' | 'error' };
                 {{ binName(body.location_id) }} · <bdi>{{ body.sku }}</bdi>
               </h3>
               <p>
-                {{ t()('stockCountObserved') }}: {{ body.observed_physical }}
-                {{ 'EA' | nabsUnit }} · {{ body.reason }}
+                {{ t()('stockCountObserved') }}:
+                {{ format().plain(body.observed_physical) }}
+                {{ body.unit | nabsUnit }} · {{ body.reason }}
               </p>
               <div class="warehouse-toolbar">
                 <button
@@ -478,15 +506,33 @@ type Notice = { message: Message; tone: 'neutral' | 'success' | 'error' };
                 >
                   <div class="warehouse-fields">
                     <label hlmLabel class="block"
-                      >{{ t()('stockCountObservedInput')
-                      }}<input
-                        class="mt-1"
-                        hlmInput
-                        formControlName="observed"
-                        inputmode="numeric"
-                        autocomplete="off"
-                        required
-                      />
+                      >{{
+                        t()(
+                          read.value.stock.unit === 'EA'
+                            ? 'stockCountObservedInput'
+                            : 'stockCountedMeasure'
+                        )
+                      }}
+                      <hlm-input-group class="mt-1">
+                        <input
+                          hlmInputGroupInput
+                          formControlName="observed"
+                          [attr.inputmode]="
+                            read.value.stock.unit === 'EA'
+                              ? 'numeric'
+                              : 'decimal'
+                          "
+                          autocomplete="off"
+                          required
+                        />
+                        @if (read.value.stock.unit !== 'EA') {
+                          <hlm-input-group-addon align="inline-end">
+                            <span hlmInputGroupText>{{
+                              read.value.stock.unit | nabsUnit
+                            }}</span>
+                          </hlm-input-group-addon>
+                        }
+                      </hlm-input-group>
                     </label>
                     <label hlmLabel class="block"
                       >{{ t()('stockCountReason')
@@ -529,6 +575,7 @@ export class StockCountPanel {
   private readonly api = inject(ArticleApi);
   private readonly preferences = inject(Preferences);
   protected readonly t = this.preferences.t;
+  protected readonly format = inject(Values).format;
   readonly warehouseId = input.required<string>();
   readonly warehouse = input.required<Warehouse | null>();
   readonly locations = input.required<Location[]>();
@@ -661,7 +708,13 @@ export class StockCountPanel {
   }
 
   protected signed(value: string) {
-    return value.startsWith('-') || value === '0' ? value : `+${value}`;
+    const figure = this.format().plain(value);
+    return value.startsWith('-') || value === '0' ? figure : `+${figure}`;
+  }
+
+  /** In a column of pieces only another unit is named. */
+  protected amount(value: string, unit: string) {
+    return unit === 'EA' ? value : this.format().quantity(value, unit);
   }
 
   protected time(value: string) {
@@ -744,15 +797,23 @@ export class StockCountPanel {
     const read = this.basis();
     const snapshot = read?.value.snapshot;
     const { observed, reason } = this.observation.getRawValue();
-    const count = observed.trim();
+    const unit = read?.value.stock.unit ?? 'EA';
+    const typed = observed.trim();
+    const count =
+      unit === 'EA'
+        ? typed
+        : typedCount(typed, unit, this.preferences.locale());
     if (!read || !snapshot || !this.expected(read.value)) return;
     // Empty required fields are marked and counted by the form.
-    if (blank(count) || blank(reason)) {
+    if (blank(typed) || blank(reason)) {
       this.notice.set(null);
       return;
     }
-    if (!isCountQuantity(count) || !warehouseText(reason.trim())) {
-      this.notice.set({ message: 'stockCountInvalid', tone: 'error' });
+    if (!isCountQuantity(count, unit) || !warehouseText(reason.trim())) {
+      this.notice.set({
+        message: unit === 'EA' ? 'stockCountInvalid' : 'stockInvalidMeasured',
+        tone: 'error',
+      });
       return;
     }
     this.notice.set(null);
@@ -762,7 +823,7 @@ export class StockCountPanel {
       location_id: read.location_id,
       sku: read.value.stock.sku,
       revision: read.value.stock.revision,
-      unit: 'EA',
+      unit,
       snapshot,
       observed_physical: count,
       reason: reason.trim(),

@@ -30,6 +30,7 @@ import {
   type ReceiptStatus,
 } from './order-purchasing-api';
 import { goodsReceiptGrants, goodsReceiptRoute } from './goods-receipt-route';
+import { exact } from './part-quantity';
 import { Preferences } from './preferences';
 import { purchaseDefinitions, purchaseProcess } from './process-stages';
 import { ProcessStrip } from './process-strip';
@@ -260,7 +261,7 @@ function received(
               let-line
               numeric
             >
-              {{ format().quantity(line.ordered, 'EA') }}
+              {{ format().quantity(line.ordered, line.unit) }}
             </ng-template>
             @if (selected()) {
               <ng-template
@@ -272,7 +273,7 @@ function received(
                 numeric
               >
                 <strong>
-                  {{ format().quantity(line.now, 'EA') }}
+                  {{ format().quantity(line.now, line.unit) }}
                 </strong>
               </ng-template>
             }
@@ -284,7 +285,7 @@ function received(
               let-line
               numeric
             >
-              {{ format().quantity(line.received, 'EA') }}
+              {{ format().quantity(line.received, line.unit) }}
             </ng-template>
             <ng-template
               [nabsCellOf]="lines()"
@@ -294,7 +295,7 @@ function received(
               let-line
               numeric
             >
-              {{ format().quantity(line.open, 'EA') }}
+              {{ format().quantity(line.open, line.unit) }}
             </ng-template>
           </nabs-record-list>
           @if (order.state === 'issued' || order.state === 'partly_received') {
@@ -345,7 +346,7 @@ function received(
                 <ul class="m-0 mt-1 ps-4">
                   @for (line of receipt.lines; track $index) {
                     <li>
-                      {{ format().quantity(line.quantity, 'EA') }} ×
+                      {{ format().of(line.quantity, line.unit) }}
                       <bdi>{{ names().get(line.lineId) ?? line.sku }}</bdi>
                       <bdi
                         class="block font-mono text-xs text-muted-foreground [overflow-wrap:anywhere] sm:ms-1 sm:inline"
@@ -548,7 +549,7 @@ export class GoodsReceipt {
       now: String(
         (receipt?.lines ?? [])
           .filter((entry) => entry.lineId === line.lineId)
-          .reduce((sum, { quantity }) => sum + Number(quantity), 0),
+          .reduce((sum, { quantity }) => exact(sum + Number(quantity)), 0),
       ),
     }));
   });

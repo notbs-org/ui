@@ -1,7 +1,7 @@
 export const shelfEn = {
   shelfStock: 'Stock on shelves',
   shelfStockFigures:
-    '{physical} EA in stock · {reserved} reserved · {available} available',
+    '{physical} in stock · {reserved} reserved · {available} available',
   shelfColumn: 'Shelf',
   shelfPieces: 'Pieces',
   shelfNone: 'On no shelf',
@@ -9,15 +9,16 @@ export const shelfEn = {
   shelfUnavailable: 'Inventory is unavailable. Try again in a moment.',
   shelfRetry: 'Try again',
   shelfMove: 'Move',
-  shelfMoveFrom: 'Move {pieces} EA from {shelf}',
+  shelfMoveFrom: 'Move {pieces} from {shelf}',
   shelfMoveTo: 'To shelf',
-  shelfMoveQuantity: 'Quantity (EA)',
+  shelfMoveQuantity: 'Quantity ({unit})',
   shelfMoveSave: 'Move',
-  shelfMoveInvalid: 'Enter whole pieces, at most what lies there.',
-  shelfMoved: 'Moved {pieces} EA to {shelf}.',
+  shelfMoveInvalid:
+    'Enter at most what lies there: whole pieces, or up to three decimals for metres, kilograms and the like.',
+  shelfMoved: 'Moved {pieces} to {shelf}.',
   shelfMoveUnknown:
     'The answer did not arrive. Move again: the same move is not booked twice.',
-  shelfMoveRefused: 'Inventory did not move the pieces. Reload the stock.',
+  shelfMoveRefused: 'Inventory did not move the stock. Reload the page.',
   shelfMoveDenied: 'You may see the stock but not move it.',
   shelfFrom: 'From shelf',
   shelfUnnamed: 'No shelf',
@@ -37,7 +38,7 @@ export const shelfEn = {
   refusalInventoryUnknownShelf:
     'This shelf does not exist in the warehouse of this line. Choose another shelf.',
   refusalInventoryShelfShort:
-    'Fewer pieces lie on the shelf than asked. Choose another shelf or fewer pieces.',
+    'Less lies on the shelf than asked. Choose another shelf or a smaller quantity.',
 };
 
 export const shelfDe: Record<keyof typeof shelfEn, string> = {
@@ -53,7 +54,7 @@ export const shelfDe: Record<keyof typeof shelfEn, string> = {
   shelfEmpty: 'Leer',
   shelfStock: 'Bestand in den Regalen',
   shelfStockFigures:
-    '{physical} Stück am Lager · {reserved} reserviert · {available} verfügbar',
+    '{physical} am Lager · {reserved} reserviert · {available} verfügbar',
   shelfColumn: 'Regal',
   shelfPieces: 'Stück',
   shelfNone: 'In keinem Regal',
@@ -64,12 +65,13 @@ export const shelfDe: Record<keyof typeof shelfEn, string> = {
     'Die Lagerverwaltung antwortet gerade nicht. Versuch es gleich noch einmal.',
   shelfRetry: 'Erneut versuchen',
   shelfMove: 'Umlagern',
-  shelfMoveFrom: '{pieces} Stück aus {shelf} umlagern',
+  shelfMoveFrom: '{pieces} aus {shelf} umlagern',
   shelfMoveTo: 'Ins Regal',
-  shelfMoveQuantity: 'Menge in Stück',
+  shelfMoveQuantity: 'Menge in {unit}',
   shelfMoveSave: 'Umlagern',
-  shelfMoveInvalid: 'Gib ganze Stück ein, höchstens so viele wie dort liegen.',
-  shelfMoved: '{pieces} Stück nach {shelf} umgelagert.',
+  shelfMoveInvalid:
+    'Gib höchstens so viel ein, wie dort liegt: ganze Stück oder bei Meter, Kilogramm und Ähnlichem bis zu drei Stellen nach dem Komma.',
+  shelfMoved: '{pieces} nach {shelf} umgelagert.',
   shelfMoveUnknown:
     'Die Antwort kam nicht an. Lager einfach noch einmal um: Dieselbe Umlagerung wird nicht doppelt gebucht.',
   shelfMoveRefused:
@@ -82,5 +84,5 @@ export const shelfDe: Record<keyof typeof shelfEn, string> = {
   refusalInventoryUnknownShelf:
     'Dieses Regal gibt es im Lager dieser Position nicht. Wähle ein anderes Regal.',
   refusalInventoryShelfShort:
-    'Im Regal liegen weniger Stück als angegeben. Wähle ein anderes Regal oder weniger Stück.',
+    'Im Regal liegt weniger als angegeben. Wähle ein anderes Regal oder eine kleinere Menge.',
 };

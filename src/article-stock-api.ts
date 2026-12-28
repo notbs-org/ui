@@ -1,5 +1,6 @@
 import { ownerRead, type OwnerCall } from './owner-client';
-import { receiptId, receiptPieces } from './purchase-receipt-api';
+import { exact, partFigure } from './part-quantity';
+import { receiptId } from './purchase-receipt-api';
 
 const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
@@ -16,19 +17,15 @@ export function inventoryRelease(raw: unknown) {
     : null;
 }
 
-function pieces(raw: unknown) {
-  if (!object(raw) || raw['unit'] !== 'EA') return undefined;
-  const value = raw['value'];
-  return value === '0' || receiptPieces(value) ? Number(value) : undefined;
-}
-
 function balance(raw: Record<string, unknown>) {
-  const physical = raw['in_stock'] === null ? null : pieces(raw['in_stock']);
-  const available = pieces(raw['available']);
-  return physical !== undefined &&
-    available !== undefined &&
-    (physical === null || physical >= available)
-    ? { physical, available }
+  const available = partFigure(raw['available']);
+  if (!available) return null;
+  const { value, unit } = available;
+  if (raw['in_stock'] === null)
+    return { physical: null, available: value, unit };
+  const physical = partFigure(raw['in_stock']);
+  return physical?.unit === unit && physical.value >= value
+    ? { physical: physical.value, available: value, unit }
     : null;
 }
 
@@ -38,6 +35,8 @@ export interface StockRelease {
   articleId: string;
   physical: number | null;
   available: number;
+  /** Of both figures. */
+  unit: string;
 }
 
 // Inventory's version layers belong to the warehouse pool. A bin, a different
@@ -60,6 +59,7 @@ function releases(pool: Record<string, unknown>) {
     if (
       !release ||
       !quantities ||
+      quantities.unit !== total.unit ||
       (quantities.physical === null) !== (total.physical === null) ||
       ids.has(release.id) ||
       labels.has(release.label) ||
@@ -68,11 +68,11 @@ function releases(pool: Record<string, unknown>) {
       return null;
     ids.add(release.id);
     labels.add(release.label);
-    available += quantities.available;
+    available = exact(available + quantities.available);
     physical =
       physical === null || quantities.physical === null
         ? null
-        : physical + quantities.physical;
+        : exact(physical + quantities.physical);
     rows.push({ ...release, ...quantities });
   }
   return available === total.available && physical === total.physical
@@ -80,7 +80,7 @@ function releases(pool: Record<string, unknown>) {
     : null;
 }
 
-/** The material revisions Inventory has pieces of; null stands for none. */
+/** The material revisions Inventory has stock of; null stands for none. */
 export function readStockedRevisions(sku: string, call: OwnerCall) {
   return ownerRead(
     `/v1/inventory/article-stock/revisions?${new URLSearchParams({ sku })}`,
@@ -94,7 +94,7 @@ export function readStockedRevisions(sku: string, call: OwnerCall) {
         if (revision !== null && typeof revision !== 'string') return null;
         if (
           stock['warehouses'].some(
-            (row) => object(row) && pieces(row['in_stock']),
+            (row) => object(row) && partFigure(row['in_stock'])?.value,
           )
         )
           stocked.push(revision);

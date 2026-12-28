@@ -52,7 +52,8 @@ import { Values } from './values';
         <ul class="my-1 ps-4">
           @for (line of order.lines; track $index) {
             <li>
-              {{ format().ordered(line.quantity, line.packed) }} ×
+              {{ format().ordered(line.quantity, line.unit, line.packed)
+              }}{{ line.unit === 'EA' ? ' ×' : '' }}
               <nabs-record-link kind="article" [ref]="line.sku"
                 >{{ line.sku }} · {{ line.name }}</nabs-record-link
               >
@@ -67,7 +68,7 @@ import { Values } from './values';
                   format().unitPrice(
                     line.unitPrice,
                     line.pricePer,
-                    'EA',
+                    line.unit,
                     order.currency
                   )
                 }}
@@ -80,7 +81,7 @@ import { Values } from './values';
                   {{
                     t()('orderPurchasingPackedNeeded').replace(
                       '{quantity}',
-                      format().quantity(packed.needed, 'EA')
+                      format().quantity(packed.needed, line.unit)
                     )
                   }}
                 }
@@ -88,6 +89,7 @@ import { Values } from './values';
               @if (line.net !== null) {
                 <nabs-price-break-note
                   [from]="line.priceBreakFrom"
+                  [unit]="line.unit"
                   [cheaper]="line.cheaperBreak"
                   [quantity]="line.quantity"
                   [net]="line.net"

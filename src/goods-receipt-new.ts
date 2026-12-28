@@ -50,6 +50,7 @@ import {
   type ReceiptLine,
 } from './order-purchasing-api';
 import { PageSearch, type PageSearchContext } from './page-search';
+import { exact } from './part-quantity';
 import { Preferences } from './preferences';
 import { PurchaseDue } from './purchase-due';
 import { RecordLink } from './record-link';
@@ -75,12 +76,13 @@ type Row = ReceiptLine & {
   proposed: string;
 };
 type OpenRow = Row & { left: number };
-/** Pieces of a line put onto one place. */
+/** What of a line is put onto one place. */
 interface Part {
   key: string;
   lineId: string;
   name: string;
-  pieces: number;
+  quantity: number;
+  unit: string;
   place: string;
   lot: string;
 }
@@ -181,8 +183,8 @@ export class GoodsReceiptNew {
     return this.rows().flatMap((row) => {
       const put = parts
         .filter(({ lineId }) => lineId === row.lineId)
-        .reduce((sum, { pieces }) => sum + pieces, 0);
-      const left = Number(row.open) - put;
+        .reduce((sum, { quantity }) => sum + quantity, 0);
+      const left = exact(Number(row.open) - put);
       return left > 0 ? [{ ...row, left }] : [];
     });
   });
@@ -238,17 +240,29 @@ export class GoodsReceiptNew {
     const parts = this.parts();
     const total = this.rows().length;
     const lines = new Set(parts.map(({ lineId }) => lineId)).size;
-    const pieces = parts.length
-      ? parts.reduce((sum, part) => sum + part.pieces, 0)
-      : this.rows().reduce((sum, { open }) => sum + Number(open), 0);
-    return this.t()(
+    const booked = parts.length
+      ? parts
+      : this.rows().map(({ open, unit }) => ({ quantity: +open, unit }));
+    const [{ unit } = { unit: 'EA' }] = booked;
+    // Metres and pieces have no sum: then the lines are counted.
+    const summed = booked.every((part) => part.unit === unit);
+    const sum = exact(booked.reduce((all, part) => all + part.quantity, 0));
+    const t = this.t();
+    return t(
       !parts.length
         ? 'goodsReceiptBookAll'
         : lines === total && !this.open().length
           ? 'goodsReceiptBookPieces'
-          : 'goodsReceiptBookPiecesOf',
+          : summed
+            ? 'goodsReceiptBookPiecesOf'
+            : 'goodsReceiptBookLinesOf',
     )
-      .replace('{pieces}', this.format().quantity(String(pieces), 'EA'))
+      .replace(
+        '{pieces}',
+        summed
+          ? this.format().quantity(String(sum), unit)
+          : t('goodsReceiptBookLines').replace('{lines}', String(total)),
+      )
       .replace('{n}', String(lines))
       .replace('{total}', String(total));
   });
@@ -394,6 +408,7 @@ export class GoodsReceiptNew {
         name: row.name,
         sku: row.sku,
         left: row.left,
+        unit: row.unit,
         place: place ?? row.proposed,
         choose: place === undefined,
         lot: row.lotTracked ? row.lot : null,
@@ -402,12 +417,12 @@ export class GoodsReceiptNew {
     );
   }
 
-  protected put({ place, pieces }: Placed) {
-    if (this.asked) this.add(this.asked, place, pieces);
+  protected put({ place, quantity }: Placed) {
+    if (this.asked) this.add(this.asked, place, quantity);
     this.asked = null;
   }
 
-  private add(row: Row, place: string, pieces: number) {
+  private add(row: Row, place: string, quantity: number) {
     const lot = row.lot.value.trim();
     // The next pieces may be of another lot.
     row.lot.setValue('');
@@ -415,7 +430,8 @@ export class GoodsReceiptNew {
       key: JSON.stringify([row.lineId, place, lot]),
       lineId: row.lineId,
       name: row.name,
-      pieces,
+      quantity,
+      unit: row.unit,
       place,
       lot,
     });
@@ -428,7 +444,7 @@ export class GoodsReceiptNew {
       const lying = parts.find(({ key }) => key === part.key);
       return [
         ...parts.filter((other) => other !== lying),
-        { ...part, pieces: part.pieces + (lying?.pieces ?? 0) },
+        { ...part, quantity: exact(part.quantity + (lying?.quantity ?? 0)) },
       ];
     });
   }
@@ -502,12 +518,15 @@ export class GoodsReceiptNew {
     this.refusal.set(null);
     // Nothing was put away by hand: everything arrived, as proposed.
     if (!this.parts().length) this.placeRest();
-    const lines = this.parts().map(({ lineId, pieces, place, lot }) => ({
-      lineId,
-      pieces: String(pieces),
-      shelf: place || null,
-      lot: lot || null,
-    }));
+    const lines = this.parts().map(
+      ({ lineId, quantity, unit, place, lot }) => ({
+        lineId,
+        quantity: String(quantity),
+        unit,
+        shelf: place || null,
+        lot: lot || null,
+      }),
+    );
     const key = JSON.stringify([order.id, lines]);
     if (this.retry?.key !== key) this.retry = { key, id: crypto.randomUUID() };
     const { signal } = this.lifetime;

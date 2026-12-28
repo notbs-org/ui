@@ -76,7 +76,7 @@ export const orderPurchasingEn = {
   orderPurchasingReason_purchase_price_withheld:
     'You may not see its purchase price; someone from purchasing orders it',
   orderPurchasingReason_price_unit_mismatch:
-    'The purchase price is not per piece',
+    'The purchase price is for another unit than the article is counted in',
   orderPurchasingNoProposal: 'No purchase order can be proposed.',
   orderPurchasingCreate: 'Create draft purchase orders',
   orderPurchasingCreating: 'Creating the drafts…',
@@ -109,8 +109,8 @@ export const orderPurchasingEn = {
     'The purchase order changed in the meantime. The list was read again.',
   orderPurchasingPartlyReceived: 'Partly received',
   orderPurchasingReceived: 'Received',
-  orderPurchasingReceivedOf: 'received {received} of {ordered} EA',
-  orderPurchasingOpenOf: '{open} of {ordered} EA open; received now (EA)',
+  orderPurchasingReceivedOf: 'received {received} of {ordered}',
+  orderPurchasingOpenOf: '{open} of {ordered} open; received now ({unit})',
   orderPurchasingConfirm: 'Supplier confirmation',
   orderPurchasingConfirmHelp:
     'Record the delivery date the supplier confirmed for the whole order. A later confirmation replaces this one; the order is overdue once the date has passed.',
@@ -124,7 +124,7 @@ export const orderPurchasingEn = {
     'Enter what arrived per line. Inventory adds it to stock and gives it to waiting orders, earliest delivery date first.',
   orderPurchasingReceiveSave: 'Book goods receipt',
   orderPurchasingReceiveInvalid:
-    'Enter whole pieces from 1 up to the open quantity for at least one line.',
+    'Enter what arrived for at least one line, up to the open quantity: whole pieces, or at most three decimals for metres, kilograms and the like.',
   orderPurchasingReceiveTooMuch:
     'Inventory did not accept the receipt: more than is open, or a line not on the order.',
   orderPurchasingReceiveUnknown:
@@ -180,13 +180,14 @@ export const orderPurchasingEn = {
   stockOrderText: 'Description',
   stockOrderQuantity: 'Quantity (pieces)',
   stockOrderPrice: 'Unit price in EUR per piece',
+  stockOrderPriceUnit: 'Unit price in EUR',
   stockOrderPriceHelp:
     'Optional for an article: empty uses its purchase price. Required for a text line.',
   stockOrderAddLine: 'Add line',
   stockOrderRemoveLine: 'Remove line',
   stockOrderCreate: 'Create draft',
   stockOrderInvalid:
-    'Choose a supplier and enter each line: an article no. or a description, whole pieces and a price of up to 3 decimals.',
+    'Choose a supplier and enter each line: an article no. or a description, whole pieces (metres, kilograms and the like with up to 3 decimals) and a price of up to 3 decimals.',
   stockOrderRefused:
     'Procurement refused the draft: an unknown article, a missing purchase price, more than one currency or a partner that is not a supplier.',
   stockOrderDenied: 'Your role cannot draft purchase orders.',
@@ -272,7 +273,7 @@ export const orderPurchasingDe: Record<keyof typeof orderPurchasingEn, string> =
     orderPurchasingReason_purchase_price_withheld:
       'Den Einkaufspreis siehst du nicht; bestellen kann es der Einkauf',
     orderPurchasingReason_price_unit_mismatch:
-      'Der Einkaufspreis gilt nicht pro Stück',
+      'Der Einkaufspreis gilt für eine andere Einheit, als der Artikel gezählt wird',
     orderPurchasingNoProposal: 'Es lässt sich keine Bestellung vorschlagen.',
     orderPurchasingCreate: 'Bestellentwürfe anlegen',
     orderPurchasingCreating: 'Entwürfe werden angelegt…',
@@ -305,9 +306,9 @@ export const orderPurchasingDe: Record<keyof typeof orderPurchasingEn, string> =
       'Die Bestellung wurde inzwischen geändert. Die Liste wurde neu gelesen.',
     orderPurchasingPartlyReceived: 'Teilweise eingegangen',
     orderPurchasingReceived: 'Eingegangen',
-    orderPurchasingReceivedOf: '{received} von {ordered} Stück eingegangen',
+    orderPurchasingReceivedOf: '{received} von {ordered} eingegangen',
     orderPurchasingOpenOf:
-      '{open} von {ordered} Stück offen; jetzt eingegangen',
+      '{open} von {ordered} offen; jetzt eingegangen ({unit})',
     orderPurchasingConfirm: 'Lieferantenbestätigung',
     orderPurchasingConfirmHelp:
       'Erfasse den Liefertermin, den der Lieferant für die ganze Bestellung bestätigt hat. Eine spätere Bestätigung ersetzt diese; nach dem Termin ist die Bestellung überfällig.',
@@ -321,7 +322,7 @@ export const orderPurchasingDe: Record<keyof typeof orderPurchasingEn, string> =
       'Gib je Position ein, was angekommen ist. Das Lager bucht es ein und gibt es wartenden Aufträgen, frühester Liefertermin zuerst.',
     orderPurchasingReceiveSave: 'Wareneingang buchen',
     orderPurchasingReceiveInvalid:
-      'Gib für mindestens eine Position ganze Stück von 1 bis zur offenen Menge ein.',
+      'Gib für mindestens eine Position ein, was angekommen ist, höchstens die offene Menge: ganze Stück oder bei Meter, Kilogramm und Ähnlichem bis zu drei Stellen nach dem Komma.',
     orderPurchasingReceiveTooMuch:
       'Das Lager hat den Eingang nicht angenommen: mehr als offen oder eine Position, die nicht zur Bestellung gehört.',
     orderPurchasingReceiveUnknown:
@@ -378,13 +379,14 @@ export const orderPurchasingDe: Record<keyof typeof orderPurchasingEn, string> =
     stockOrderText: 'Beschreibung',
     stockOrderQuantity: 'Menge (Stück)',
     stockOrderPrice: 'Stückpreis in EUR',
+    stockOrderPriceUnit: 'Einzelpreis in EUR',
     stockOrderPriceHelp:
       'Für einen Artikel optional: leer nimmt seinen Einkaufspreis. Für eine Textposition erforderlich.',
     stockOrderAddLine: 'Position hinzufügen',
     stockOrderRemoveLine: 'Position entfernen',
     stockOrderCreate: 'Entwurf anlegen',
     stockOrderInvalid:
-      'Wähle einen Lieferanten und fülle jede Position aus: eine Artikelnummer oder eine Beschreibung, ganze Stück und einen Preis mit höchstens 3 Nachkommastellen.',
+      'Wähle einen Lieferanten und fülle jede Position aus: eine Artikelnummer oder eine Beschreibung, ganze Stück (Meter, Kilogramm und Ähnliches mit höchstens 3 Nachkommastellen) und einen Preis mit höchstens 3 Nachkommastellen.',
     stockOrderRefused:
       'Der Entwurf wurde abgelehnt: unbekannter Artikel, fehlender Einkaufspreis, mehr als eine Währung oder ein Partner, der kein Lieferant ist.',
     stockOrderDenied: 'Deine Rolle darf keine Bestellungen entwerfen.',

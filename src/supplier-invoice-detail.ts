@@ -1,3 +1,4 @@
+import type { PartQuantity } from './part-quantity';
 import { RecordIcon } from './record-icon';
 import { DateField } from './date-field';
 import { AssistantPanel } from './assistant-panel';
@@ -454,11 +455,8 @@ const marks: Record<string, readonly string[]> = {
                           '{billed}',
                           format().quantity(row.quantity, row.unit)
                         )
-                        .replace('{ordered}', check.ordered?.toString() ?? '–')
-                        .replace(
-                          '{received}',
-                          check.received?.toString() ?? '–'
-                        )
+                        .replace('{ordered}', matched(check.ordered))
+                        .replace('{received}', matched(check.received))
                     }}</span
                   >
                 }
@@ -471,12 +469,12 @@ const marks: Record<string, readonly string[]> = {
             </ng-template>
             <ng-template [nabsCellOf]="rows" nabsCell="ordered" let-row>
               <span [class]="mark(row, 'ordered')">{{
-                row.check?.ordered ?? '–'
+                matched(row.check?.ordered)
               }}</span>
             </ng-template>
             <ng-template [nabsCellOf]="rows" nabsCell="received" let-row>
               <span [class]="mark(row, 'received')">{{
-                row.check?.received ?? '–'
+                matched(row.check?.received)
               }}</span>
             </ng-template>
             <ng-template [nabsCellOf]="rows" nabsCell="invoicedBefore" let-row>
@@ -986,6 +984,14 @@ export class SupplierInvoiceDetail {
       ? `${this.t()('siLineRef').replace('{line}', deviation.line)}: ${text}`
       : text;
   };
+  /** Pieces as a plain number, a measure with its unit. */
+  protected matched(amount: PartQuantity | undefined) {
+    return !amount
+      ? '–'
+      : amount.unit === 'EA'
+        ? amount.value
+        : this.format().quantity(amount.value, amount.unit);
+  }
   private readonly german = inject(Preferences).german;
   /** Procurement explains a deviation in English; in German its short word
    * comes with the figures of the line. */
@@ -1009,9 +1015,9 @@ export class SupplierInvoiceDetail {
             this.format().money(check.orderedPrice, currency),
           ]
         : deviation.code === 'quantity_over_order'
-          ? [billedSoFar, check?.ordered]
+          ? [billedSoFar, check?.ordered && this.matched(check.ordered)]
           : deviation.code === 'quantity_not_received'
-            ? [billedSoFar, check?.received]
+            ? [billedSoFar, check?.received && this.matched(check.received)]
             : [];
     const [billed, ordered] = pair;
     const text = [row?.article, this.codeLabel(deviation)]

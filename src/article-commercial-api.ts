@@ -1,3 +1,4 @@
+import { partQuantity, type PartQuantity } from './part-quantity';
 import type { Message } from './messages';
 import { decodeArticle, isArticleId, type Article } from './article-api';
 import { readBoundedJson } from './bounded-json';
@@ -70,8 +71,8 @@ export type ArticleCommercial = {
     /** The supplier's own number for the article (core#722). */
     supplierArticleNumber: string | null;
   } | null;
-  /** Whole pieces (EA); null when no minimum is kept. */
-  minimumStock: string | null;
+  /** In the unit the article is counted in; null when no minimum is kept. */
+  minimumStock: PartQuantity | null;
   /** Each unit ships with its own serial number. */
   serialNumbered: boolean;
   /** Goods receipts and product files ask for the supplier's lot. */
@@ -101,7 +102,7 @@ export type CommercialInput = {
     supplier_article_number?: string;
   };
   /** null clears the minimum; an omitted one is kept by Master Data. */
-  minimum_stock?: { value: string; unit: 'EA' } | null;
+  minimum_stock?: PartQuantity | null;
   serial_numbered?: boolean;
   lot_tracked?: boolean;
   /** An omitted rate is kept by Master Data. */
@@ -200,14 +201,8 @@ export function decodeCommercial(value: unknown): CommercialRead {
   const purchasePriceBreaks = decodeBreaks(facts.purchase_price_breaks);
   if (salesPriceBreaks === 'invalid' || purchasePriceBreaks === 'invalid')
     return 'invalid';
-  const minimum = facts.minimum_stock;
-  if (
-    minimum != null &&
-    (!object(minimum) ||
-      minimum.unit !== 'EA' ||
-      !code(minimum.value, /^(?:0|[1-9]\d{0,17})$/))
-  )
-    return 'invalid';
+  const minimum = partQuantity(facts.minimum_stock);
+  if (facts.minimum_stock != null && !minimum) return 'invalid';
   if (
     supplier !== undefined &&
     (!object(supplier) ||
@@ -243,7 +238,7 @@ export function decodeCommercial(value: unknown): CommercialRead {
             (supplier.supplier_article_number as string | undefined) ?? null,
         }
       : null,
-    minimumStock: object(minimum) ? (minimum.value as string) : null,
+    minimumStock: minimum,
     serialNumbered: serial === true,
     lotTracked: facts.lot_tracked === true,
     vatPercent: vat as VatPercent,
@@ -257,11 +252,11 @@ export function decodeCommercial(value: unknown): CommercialRead {
   };
 }
 
-/** Canonical EUR price per 1 EA (or per hour) from the actor's text. */
+/** Canonical EUR price per 1 EA (hour, metre, …) from the actor's text. */
 export function eurPerEach(
   text: string,
   german: boolean,
-  unit: 'EA' | 'H' | 'LS' = 'EA',
+  unit = 'EA',
 ): CommercialPrice | null {
   const amount = typedDecimal(text, german, 6);
   if (amount === null) return null;
@@ -272,10 +267,7 @@ export function eurPerEach(
   };
 }
 
-export function isEurPerEach(
-  price: CommercialPrice,
-  unit: 'EA' | 'H' | 'LS' = 'EA',
-) {
+export function isEurPerEach(price: CommercialPrice, unit = 'EA') {
   return (
     price.currency === 'EUR' &&
     price.per.value === '1' &&

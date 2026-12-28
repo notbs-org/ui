@@ -1,3 +1,4 @@
+import { isMeasure, isUnit } from './part-quantity';
 import { bomExplorerRoute } from './bom-explorer-api';
 import { refusalOf, type Refusal } from './refusal';
 import { decodeInvitation, type Invitation } from './access-api';
@@ -320,17 +321,16 @@ function terms(value: unknown): SupplierTerms | null {
   const { value: count, unit } = quantity;
   const { amount, currency, per } = price;
   const basis = per['value'];
-  return typeof count === 'string' &&
-    /^[1-9]\d{0,17}$/.test(count) &&
-    typeof unit === 'string' &&
-    /^[A-Z][A-Z0-9_-]{0,15}$/.test(unit) &&
+  return isUnit(unit) &&
+    isMeasure(count, unit) &&
+    count !== '0' &&
     typeof amount === 'string' &&
     /^(?:0|[1-9]\d{0,17})(?:\.\d{1,18})?$/.test(amount) &&
     typeof currency === 'string' &&
     /^[A-Z]{3}$/.test(currency) &&
     per['unit'] === unit &&
-    typeof basis === 'string' &&
-    /^[1-9]\d{0,17}$/.test(basis)
+    isMeasure(basis, unit) &&
+    basis !== '0'
     ? { date, quantity: count, unit, price: amount, currency, per: basis }
     : null;
 }

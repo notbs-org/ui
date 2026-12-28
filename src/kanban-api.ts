@@ -1,13 +1,14 @@
+import { isUnit } from './part-quantity';
 import { receiptId } from './purchase-receipt-api';
 import {
   decodeJournal,
   decodeStock,
   layoutRevision,
   matches,
+  movedAmount,
   object,
   recordedTime,
   warehouseItemRevision,
-  warehousePieces,
   warehouseRequest,
   warehousesPath,
   warehouseSku,
@@ -37,7 +38,8 @@ export interface KanbanTerms {
   sku: string;
   /** Null is stock without a version, as goods usually are. */
   revision: string | null;
-  unit: 'EA';
+  /** The article's; what a container holds is in it. */
+  unit: string;
   container_quantity: string;
 }
 
@@ -109,6 +111,7 @@ export function sameTerms(left: KanbanTerms, right: KanbanTerms): boolean {
     sameBin(left.destination, right.destination) &&
     left.sku === right.sku &&
     left.revision === right.revision &&
+    left.unit === right.unit &&
     left.container_quantity === right.container_quantity
   );
 }
@@ -141,8 +144,8 @@ export function decodeTerms(raw: unknown): KanbanTerms | null {
     !sameBin(source, destination) &&
     matches(sku, warehouseSku) &&
     (revision === null || matches(revision, warehouseItemRevision)) &&
-    unit === 'EA' &&
-    matches(container_quantity, warehousePieces)
+    isUnit(unit) &&
+    movedAmount(container_quantity, unit)
     ? { source, destination, sku, revision, unit, container_quantity }
     : null;
 }
@@ -357,7 +360,7 @@ export async function readKanbanPosting(
           raw['actor'] === completion.fulfilled_by &&
           raw['sku'] === terms.sku &&
           raw['revision'] === terms.revision &&
-          raw['unit'] === 'EA' &&
+          raw['unit'] === terms.unit &&
           quantity === terms.container_quantity &&
           recordedTime(recorded_at)
           ? { recorded_at, quantity }
@@ -389,6 +392,7 @@ export async function readKanbanPosting(
         entry.item.revision === terms.revision &&
         entry.source?.location_id === terms.source.location_id &&
         entry.destination?.location_id === terms.destination.location_id &&
+        entry.unit === terms.unit &&
         entry.quantity === terms.container_quantity,
     );
     if (row) return { ...result, value: row };

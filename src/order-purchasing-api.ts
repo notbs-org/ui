@@ -1,5 +1,12 @@
 import { decodeTags } from './tag-values';
 import { actorName } from './actor-name';
+import {
+  amountIn,
+  exact,
+  isUnit,
+  partQuantity,
+  usedQuantity,
+} from './part-quantity';
 import { priceBreakFrom, type CheaperBreak } from './price-breaks';
 import {
   ownerRead,
@@ -49,16 +56,6 @@ const isInstant = (value: unknown): value is string =>
 const currency = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Z]{3}$/.test(value);
 
-/** Whole pieces in EA, as text. */
-function count(value: unknown): string | null {
-  return object(value) &&
-    value['unit'] === 'EA' &&
-    typeof value['value'] === 'string' &&
-    /^(?:0|[1-9]\d{0,9})$/.test(value['value'])
-    ? value['value']
-    : null;
-}
-
 function money(value: unknown, code: string): string | null {
   return object(value) &&
     value['currency'] === code &&
@@ -68,11 +65,12 @@ function money(value: unknown, code: string): string | null {
     : null;
 }
 
-// The price applies per `per` EA: 1, or a larger whole basis such as
-// 100 EA when the supplier quotes it that way.
+// The price applies per `per` of the line's unit: 1, or a larger whole basis
+// such as 100 EA or 100 M when the supplier quotes it that way.
 function unitPrice(
   value: unknown,
   code: string,
+  unit: string,
 ): { amount: string; per: string } | null {
   const per = object(value) ? value['per'] : null;
   return object(value) &&
@@ -82,7 +80,7 @@ function unitPrice(
     object(per) &&
     typeof per['value'] === 'string' &&
     /^[1-9]\d{0,17}$/.test(per['value']) &&
-    per['unit'] === 'EA'
+    per['unit'] === unit
     ? { amount: value['amount'], per: per['value'] }
     : null;
 }
@@ -102,22 +100,24 @@ function decodePart(value: unknown) {
   if (!object(value)) return null;
   const key = part(value);
   const lineIds = value['line_ids'];
-  const needed = count(value['needed']);
-  const inStock = value['in_stock'] === null ? null : count(value['in_stock']);
-  const available = count(value['available']);
-  const reserved = count(value['reserved']);
+  const needed = partQuantity(value['needed']);
+  if (!needed) return null;
+  const { unit } = needed;
+  const count = (key: string) => amountIn(value[key], unit);
+  const inStock = value['in_stock'] === null ? null : count('in_stock');
+  const available = count('available');
+  const reserved = count('reserved');
   // Built by this order's open assembly orders instead of bought (1.25.0).
   const inAssembly =
-    value['in_assembly'] === undefined ? '0' : count(value['in_assembly']);
-  const drafted = count(value['drafted']);
-  const ordered = count(value['ordered']);
-  const missing = count(value['missing']);
+    value['in_assembly'] === undefined ? '0' : count('in_assembly');
+  const drafted = count('drafted');
+  const ordered = count('ordered');
+  const missing = count('missing');
   if (
     !key ||
     !Array.isArray(lineIds) ||
     !lineIds.length ||
     !lineIds.every(isId) ||
-    needed === null ||
     (value['in_stock'] !== null && inStock === null) ||
     available === null ||
     reserved === null ||
@@ -130,7 +130,9 @@ function decodePart(value: unknown) {
   return {
     ...key,
     lineIds: lineIds as string[],
-    needed,
+    /** Of all figures here. */
+    unit,
+    needed: needed.value,
     inStock,
     available,
     reserved,
@@ -178,17 +180,18 @@ export type UnresolvedPart = NonNullable<ReturnType<typeof decodeUnresolved>>;
 export function decodeUnresolved(value: unknown) {
   if (!object(value)) return null;
   const key = part(value);
-  const missing = count(value['missing']);
+  const missing = partQuantity(value['missing']);
   const reason = value['reason'];
   const name = value['name'];
   return key &&
-    missing !== null &&
+    missing &&
     (name === null || text(name)) &&
     unresolvedReasons.includes(reason as UnresolvedReason)
     ? {
         ...key,
         name: name as string | null,
-        missing,
+        missing: missing.value,
+        unit: missing.unit,
         reason: reason as UnresolvedReason,
       }
     : null;
@@ -222,8 +225,9 @@ function decodeLine(
     value['sku'] === undefined &&
     value['product_revision'] === undefined;
   const key = textLine ? { sku: null, revision: null } : part(value);
-  const quantity = count(value['quantity']);
-  const price = unitPrice(value['unit_price'], code);
+  const quantity = partQuantity(value['quantity']);
+  const unit = quantity?.unit ?? 'EA';
+  const price = unitPrice(value['unit_price'], code, unit);
   const net = money(value['net'], code);
   const lead = value['lead_time_days'];
   // The supplier's own article number, a snapshot on the line (core#722).
@@ -234,8 +238,8 @@ function decodeLine(
     version !== false &&
     (supplierNumber === undefined || text(supplierNumber, 64)) &&
     text(value['name']) &&
-    quantity !== null &&
-    quantity !== '0' &&
+    quantity &&
+    quantity.value !== '0' &&
     (withheld || (price !== null && net !== null)) &&
     Number.isInteger(lead) &&
     (lead as number) >= 0 &&
@@ -243,7 +247,8 @@ function decodeLine(
     ? {
         ...key,
         name: value['name'] as string,
-        quantity,
+        quantity: quantity.value,
+        unit,
         /** null, like `net`, for someone who may not see purchase prices. */
         unitPrice: price?.amount ?? null,
         pricePer: price?.per ?? '1',
@@ -252,9 +257,9 @@ function decodeLine(
         supplierArticleNumber: (supplierNumber as string | undefined) ?? null,
         version: version as LineVersion | null,
         // The purchase quantity break that priced the line (core#803).
-        priceBreakFrom: priceBreakFrom(value['price_break_from'], 'EA'),
-        cheaperBreak: decodeCheaperBreak(value['cheaper_break'], code),
-        packed: decodePacked(value['packed']),
+        priceBreakFrom: priceBreakFrom(value['price_break_from'], unit),
+        cheaperBreak: decodeCheaperBreak(value['cheaper_break'], code, unit),
+        packed: decodePacked(value['packed'], unit),
       }
     : null;
 }
@@ -262,10 +267,14 @@ function decodeLine(
 // Procurement's hint that buying a higher break's quantity costs less
 // overall. A hint it reports in a shape this Workspace cannot read is left
 // out; the line itself stays as priced.
-function decodeCheaperBreak(value: unknown, code: string): CheaperBreak | null {
+function decodeCheaperBreak(
+  value: unknown,
+  code: string,
+  unit: string,
+): CheaperBreak | null {
   if (!object(value)) return null;
-  const from = count(value['from']);
-  const price = unitPrice(value['unit_price'], code);
+  const from = amountIn(value['from'], unit);
+  const price = unitPrice(value['unit_price'], code, unit);
   const net = money(value['net'], code);
   return from && from !== '0' && price && net !== null
     ? { from, unitPrice: price.amount, pricePer: price.per, net }
@@ -273,25 +282,29 @@ function decodeCheaperBreak(value: unknown, code: string): CheaperBreak | null {
 }
 
 /** A quantity in the article's purchase unit: 1 carton of 100 pieces, for the
- * 40 that were needed (procurement 1.34). */
+ * 40 that were needed (procurement 1.34), or a ring of 100 metres. */
 export interface PackedQuantity {
   quantity: string;
   unit: string;
   piecesPerUnit: string;
+  /** What the article is counted in. */
+  stockUnit: string;
   needed: string;
 }
-function decodePacked(value: unknown): PackedQuantity | null {
+function decodePacked(
+  value: unknown,
+  stockUnit: string,
+): PackedQuantity | null {
   if (!object(value) || !object(value['quantity'])) return null;
   const { value: quantity, unit } = value['quantity'];
-  const piecesPerUnit = count(value['pieces_per_unit']);
-  const needed = count(value['needed']);
+  const piecesPerUnit = amountIn(value['pieces_per_unit'], stockUnit);
+  const needed = amountIn(value['needed'], stockUnit);
   return typeof quantity === 'string' &&
     /^[1-9]\d{0,9}$/.test(quantity) &&
-    typeof unit === 'string' &&
-    /^[A-Z][A-Z0-9_-]{0,15}$/.test(unit) &&
+    isUnit(unit) &&
     piecesPerUnit !== null &&
     needed !== null
-    ? { quantity, unit, piecesPerUnit, needed }
+    ? { quantity, unit, piecesPerUnit, stockUnit, needed }
     : null;
 }
 
@@ -405,11 +418,11 @@ function decodeReceivedLines(value: unknown, lines: PurchaseLine[]) {
       return id === undefined || isId(id)
         ? { lineId: (id as string | undefined) ?? null, received: null }
         : null;
-    const pieces = count(total);
+    const amount = amountIn(total, lines[index]?.unit ?? 'EA');
     return isId(id) &&
-      pieces !== null &&
-      +pieces <= +(lines[index]?.quantity ?? 0)
-      ? { lineId: id, received: pieces }
+      amount !== null &&
+      +amount <= +(lines[index]?.quantity ?? 0)
+      ? { lineId: id, received: amount }
       : null;
   });
   const known = received.filter((line) => line !== null);
@@ -823,16 +836,18 @@ function decodeReceiptStatusLine(value: unknown) {
   if (!object(value)) return null;
   const line = receiptArticle(value);
   if (!line) return null;
-  const ordered = count(value['ordered']);
-  const received = count(value['received']);
-  const open = count(value['open']);
-  return ordered !== null &&
-    received !== null &&
+  const ordered = partQuantity(value['ordered']);
+  if (!ordered) return null;
+  const { unit } = ordered;
+  const received = amountIn(value['received'], unit);
+  const open = amountIn(value['open'], unit);
+  return received !== null &&
     open !== null &&
-    +received + +open === +ordered
+    exact(+received + +open) === +ordered.value
     ? {
         ...line,
-        ordered,
+        unit,
+        ordered: ordered.value,
         received,
         open,
         lotTracked: value['lot_tracked'] === true,
@@ -843,15 +858,14 @@ function decodeReceiptStatusLine(value: unknown) {
 function decodeAllocation(value: unknown) {
   const line = receiptLine(value);
   if (!line || !object(value) || !isId(value['sales_order_id'])) return null;
-  const quantity = count(value['quantity']);
+  const quantity = usedQuantity(value['quantity']);
   const date = value['delivery_date'];
-  return quantity !== null &&
-    quantity !== '0' &&
-    (date === null || isDate(date))
+  return quantity && (date === null || isDate(date))
     ? {
         ...line,
         salesOrderId: value['sales_order_id'],
-        quantity,
+        quantity: quantity.value,
+        unit: quantity.unit,
         deliveryDate: date as string | null,
       }
     : null;
@@ -875,13 +889,16 @@ function decodeReceipt(value: unknown, purchaseOrderId: string) {
     if (!object(line)) return null;
     const key = receiptArticle(line);
     if (!key) return null;
-    const quantity = count(line['quantity']);
-    const total = count(line['received_total']);
-    const ordered = count(line['ordered']);
-    return quantity !== null && total !== null && ordered !== null
+    const quantity = partQuantity(line['quantity']);
+    if (!quantity) return null;
+    const { unit } = quantity;
+    const total = amountIn(line['received_total'], unit);
+    const ordered = amountIn(line['ordered'], unit);
+    return total !== null && ordered !== null
       ? {
           ...key,
-          quantity,
+          quantity: quantity.value,
+          unit,
           receivedTotal: total,
           ordered,
           lot: typeof line['lot'] === 'string' ? line['lot'] : null,
@@ -970,7 +987,8 @@ export function receiveGoods(
   commandId: string,
   lines: {
     lineId: string;
-    pieces: string;
+    quantity: string;
+    unit: string;
     shelf?: string | null;
     lot?: string | null;
   }[],
@@ -983,8 +1001,8 @@ export function receiveGoods(
       command_id: commandId,
       lines: lines.map((line) => ({
         line_id: line.lineId,
-        quantity: { value: line.pieces, unit: 'EA' },
-        // The shelf the pieces go onto (core#860); none leaves them unshelved.
+        quantity: { value: line.quantity, unit: line.unit },
+        // The shelf the goods go onto (core#860); none leaves them unshelved.
         ...(line.shelf ? { location_id: line.shelf } : {}),
         ...(line.lot ? { lot: line.lot } : {}),
       })),
@@ -1002,13 +1020,17 @@ export function receiveGoods(
 function decodeReorderArticle(value: unknown) {
   if (!object(value)) return null;
   const key = part(value);
+  const reorder = partQuantity(value['reorder']);
+  if (!reorder) return null;
+  const { unit } = reorder;
+  const count = (field: string) => amountIn(value[field], unit);
   const figures = {
-    minimum: count(value['minimum_stock']),
-    available: count(value['available']),
-    onOrder: count(value['on_order']),
-    drafted: count(value['drafted']),
-    waiting: count(value['waiting']),
-    reorder: count(value['reorder']),
+    minimum: count('minimum_stock'),
+    available: count('available'),
+    onOrder: count('on_order'),
+    drafted: count('drafted'),
+    waiting: count('waiting'),
+    reorder: reorder.value,
   };
   return key &&
     text(value['name']) &&
@@ -1016,6 +1038,7 @@ function decodeReorderArticle(value: unknown) {
     ? {
         ...key,
         name: value['name'] as string,
+        unit,
         ...(figures as Record<keyof typeof figures, string>),
       }
     : null;
@@ -1108,16 +1131,11 @@ export const createReorderDrafts = (
   );
 
 /** A line of a purchase order for stock: an article by SKU, or a text line
- * that is bought but never stocked. Prices are EUR per piece. */
+ * that is bought but never stocked. Prices are EUR per piece, or per one of
+ * the line's unit. */
 export type StockOrderLine =
-  | { sku: string; quantity: string; unitPrice?: string }
-  | { text: string; quantity: string; unitPrice: string };
-
-const eurPerPiece = (amount: string) => ({
-  amount,
-  currency: 'EUR',
-  per: { value: '1', unit: 'EA' },
-});
+  | { sku: string; quantity: string; unit: string; unitPrice?: string }
+  | { text: string; quantity: string; unit: 'EA'; unitPrice: string };
 
 /** Drafts one purchase order for stock with exactly the stated lines. */
 export function createStockPurchaseOrder(
@@ -1137,8 +1155,16 @@ export function createStockPurchaseOrder(
       ...(forSalesOrder ? { for_sales_order_id: forSalesOrder } : {}),
       lines: lines.map((line) => ({
         ...('sku' in line ? { sku: line.sku } : { text: line.text }),
-        quantity: { value: line.quantity, unit: 'EA' },
-        ...(line.unitPrice ? { unit_price: eurPerPiece(line.unitPrice) } : {}),
+        quantity: { value: line.quantity, unit: line.unit },
+        ...(line.unitPrice
+          ? {
+              unit_price: {
+                amount: line.unitPrice,
+                currency: 'EUR',
+                per: { value: '1', unit: line.unit },
+              },
+            }
+          : {}),
       })),
     },
     { headers, signal },

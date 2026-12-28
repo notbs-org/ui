@@ -27,7 +27,7 @@ export interface RegisterUnits {
   sales?: { unit: string; stock_per_unit: string };
 }
 
-const unitRolesWrite = 'master-data.article-unit-roles.write';
+export const unitRolesWrite = 'master-data.article-unit-roles.write';
 const packRuleWrite = 'master-data.article-pack-rule.write';
 
 /** "12" or "0,125" as Master Data's canonical decimal, else null. */

@@ -396,7 +396,11 @@
               @if (result.value.total; as total) {
                 <nabs-record-list
                   listId="warehouse-balances"
-                  [caption]="t()('warehouseStock') + ' · ' + ('EA' | nabsUnit)"
+                  [caption]="
+                    t()('warehouseStock') +
+                    ' · ' +
+                    (result.value.unit | nabsUnit)
+                  "
                   [rows]="balances()"
                 >
                   <ng-template
@@ -416,7 +420,11 @@
                     let-row
                     numeric
                   >
-                    {{ row.physical ?? t()('stockNotEvidenced') }}
+                    {{
+                      row.physical === null
+                        ? t()('stockNotEvidenced')
+                        : format().plain(row.physical)
+                    }}
                   </ng-template>
                   <ng-template
                     [nabsCellOf]="balances()"
@@ -426,7 +434,11 @@
                     let-row
                     numeric
                   >
-                    {{ row.reserved ?? t()('stockNotEvidenced') }}
+                    {{
+                      row.reserved === null
+                        ? t()('stockNotEvidenced')
+                        : format().plain(row.reserved)
+                    }}
                   </ng-template>
                   <ng-template
                     [nabsCellOf]="balances()"
@@ -436,7 +448,7 @@
                     let-row
                     numeric
                   >
-                    {{ row.available }}
+                    {{ format().plain(row.available) }}
                   </ng-template>
                 </nabs-record-list>
                 @if (warehouseId(); as id) {
@@ -474,8 +486,8 @@
                 {{ t()(moveActions[move.mode].label) }}
               </h3>
               <p>
-                {{ move.query.sku }} · {{ move.quantity }}
-                {{ 'EA' | nabsUnit }} · {{ locationName(move.from) }} →
+                {{ move.query.sku }} · {{ format().plain(move.quantity) }}
+                {{ move.unit | nabsUnit }} · {{ locationName(move.from) }} →
                 {{ locationName(move.to) }}
               </p>
               <button
@@ -551,7 +563,8 @@
               <div class="warehouse-fields warehouse-move-fields">
                 @if (reversal(); as reverse) {
                   <p>
-                    {{ reverse.quantity }} {{ 'EA' | nabsUnit }} ·
+                    {{ format().plain(reverse.quantity) }}
+                    {{ reverse.unit | nabsUnit }} ·
                     {{ locationName(reverse.destination?.location_id ?? null) }}
                     →
                     {{ locationName(reverse.source?.location_id ?? null) }}
@@ -627,15 +640,32 @@
                     </label>
                   }
                   <label hlmLabel class="block"
-                    >{{ t()('warehouseQuantity')
-                    }}<input
-                      class="mt-1"
-                      hlmInput
-                      formControlName="quantity"
-                      inputmode="numeric"
-                      maxlength="7"
-                      required
-                  /></label>
+                    >{{
+                      t()(
+                        stockUnit() === 'EA'
+                          ? 'warehouseQuantity'
+                          : 'warehouseMeasure'
+                      )
+                    }}
+                    <hlm-input-group class="mt-1">
+                      <input
+                        hlmInputGroupInput
+                        formControlName="quantity"
+                        [attr.inputmode]="
+                          stockUnit() === 'EA' ? 'numeric' : 'decimal'
+                        "
+                        maxlength="11"
+                        required
+                      />
+                      @if (stockUnit() !== 'EA') {
+                        <hlm-input-group-addon align="inline-end">
+                          <span hlmInputGroupText>{{
+                            stockUnit() | nabsUnit
+                          }}</span>
+                        </hlm-input-group-addon>
+                      }
+                    </hlm-input-group>
+                  </label>
                   @if (moveMode() === 'transfer') {
                     <label hlmLabel class="block"
                       >{{ t()('warehouseReference')

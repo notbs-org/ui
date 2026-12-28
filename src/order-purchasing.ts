@@ -54,6 +54,7 @@ import { RecordCell, RecordList, type RecordColumn } from './record-list';
 import { statuses, Values } from './values';
 import { recordScopeQuery } from './record-links';
 import { salesOrdersRoute } from './sales-api';
+import { exact, quantityInput, typedQuantity } from './part-quantity';
 import { purchaseProcess } from './process-stages';
 import { ProcessStrip } from './process-strip';
 import { purchaseDirectoryRoute } from './purchase-directory-api';
@@ -164,7 +165,7 @@ const readFailures = {
                 <span class="block text-xs text-muted-foreground">{{
                   t()('orderPurchasingReservedOf')
                     .replace('{all}', reserved)
-                    .replace('{own}', format().quantity(part.reserved))
+                    .replace('{own}', format().amount(part.reserved, part.unit))
                 }}</span>
               }
             </ng-template>
@@ -173,7 +174,7 @@ const readFailures = {
               nabsCell="missing"
               let-part
             >
-              <strong>{{ format().quantity(part.missing) }}</strong>
+              <strong>{{ format().amount(part.missing, part.unit) }}</strong>
             </ng-template>
           </nabs-record-list>
         }
@@ -264,7 +265,9 @@ const readFailures = {
                 <ul>
                   @for (line of order.lines; track $index) {
                     <li>
-                      {{ format().ordered(line.quantity, line.packed) }} ×
+                      {{
+                        format().ordered(line.quantity, line.unit, line.packed)
+                      }}{{ line.unit === 'EA' ? ' ×' : '' }}
                       <nabs-record-link kind="article" [ref]="line.sku">{{
                         line.sku
                       }}</nabs-record-link><nabs-article-version
@@ -283,7 +286,7 @@ const readFailures = {
                           format().unitPrice(
                             line.unitPrice,
                             line.pricePer,
-                            'EA',
+                            line.unit,
                             order.currency
                           )
                         }}
@@ -298,7 +301,7 @@ const readFailures = {
                           {{
                             t()('orderPurchasingPackedNeeded').replace(
                               '{quantity}',
-                              format().quantity(packed.needed, 'EA')
+                              format().quantity(packed.needed, line.unit)
                             )
                           }}
                         }
@@ -306,6 +309,7 @@ const readFailures = {
                       @if (line.net !== null) {
                         <nabs-price-break-note
                           [from]="line.priceBreakFrom"
+                          [unit]="line.unit"
                           [cheaper]="line.cheaperBreak"
                           [quantity]="line.quantity"
                           [net]="line.net"
@@ -427,7 +431,7 @@ const readFailures = {
                             )
                             .replace(
                               '{ordered}',
-                              format().quantity(line.quantity)
+                              format().quantity(line.quantity, line.unit)
                             )
                         }}
                         @if (line.supplierArticleNumber; as number) {
@@ -538,12 +542,18 @@ const readFailures = {
                           ·
                           {{
                             t()('orderPurchasingOpenOf')
-                              .replace('{open}', line.open)
-                              .replace('{ordered}', line.ordered)
+                              .replace('{open}', format().quantity(line.open))
+                              .replace('{unit}', format().unit(line.unit))
+                              .replace(
+                                '{ordered}',
+                                format().quantity(line.ordered, line.unit)
+                              )
                           }}
                           <input
                             hlmInput
-                            inputmode="numeric"
+                            [attr.inputmode]="
+                              line.unit === 'EA' ? 'numeric' : 'decimal'
+                            "
                             [formControl]="line.control"
                             (input)="writeMessage.set(null)"
                             [aria-describedby]="'order-purchasing-receive-help'"
@@ -603,11 +613,17 @@ const readFailures = {
                     line.sku
                   }}</nabs-record-link><nabs-article-version
                     [label]="line.version?.label"
-                  />: {{ format().quantity(line.quantity, 'EA') }} ·
+                  />: {{ format().quantity(line.quantity, line.unit) }} ·
                   {{
                     t()('orderPurchasingReceivedOf')
-                      .replace('{received}', line.receivedTotal)
-                      .replace('{ordered}', line.ordered)
+                      .replace(
+                        '{received}',
+                        format().quantity(line.receivedTotal)
+                      )
+                      .replace(
+                        '{ordered}',
+                        format().quantity(line.ordered, line.unit)
+                      )
                   }}
                 </li>
               }
@@ -629,7 +645,7 @@ const readFailures = {
                     <nabs-record-link kind="article" [ref]="served.sku">{{
                       served.sku
                     }}</nabs-record-link>:
-                    {{ format().quantity(served.quantity, 'EA') }}
+                    {{ format().quantity(served.quantity, served.unit) }}
                     @if (served.deliveryDate) {
                       · {{ t()('orderPurchasingDeliveryDate') }}
                       {{ format().date(served.deliveryDate) }}
@@ -749,7 +765,7 @@ export class OrderPurchasing {
   protected readonly partColumns = computed(
     (): RecordColumn<AvailabilityPart>[] => {
       const t = this.t();
-      const { quantity } = this.format();
+      const { amount } = this.format();
       const figure = (
         key: keyof AvailabilityPart & string,
         label: Message,
@@ -771,24 +787,28 @@ export class OrderPurchasing {
           value: (part) => part.sku,
           version: (part) => part.revision,
         },
-        figure('needed', 'orderPurchasingNeeded', (p) => quantity(p.needed)),
-        figure('missing', 'orderPurchasingMissing', (p) => quantity(p.missing)),
+        figure('needed', 'orderPurchasingNeeded', (p) =>
+          amount(p.needed, p.unit),
+        ),
+        figure('missing', 'orderPurchasingMissing', (p) =>
+          amount(p.missing, p.unit),
+        ),
         figure('inStock', 'orderPurchasingInStock', (p) =>
           p.inStock === null
             ? t('orderPurchasingNotTracked')
-            : quantity(p.inStock),
+            : amount(p.inStock, p.unit),
         ),
         figure('available', 'orderPurchasingAvailable', (p) =>
-          quantity(p.available),
+          amount(p.available, p.unit),
         ),
         figure('reserved', 'orderPurchasingReserved', (p) =>
-          quantity(p.reserved),
+          amount(p.reserved, p.unit),
         ),
         // Shown only where the order has open assembly orders (core#854).
         ...(this.availability()?.parts.some((p) => p.inAssembly !== '0')
           ? [
               figure('inAssembly', 'assemblyStateOpen', (p) =>
-                quantity(p.inAssembly),
+                amount(p.inAssembly, p.unit),
               ),
             ]
           : []),
@@ -796,19 +816,21 @@ export class OrderPurchasing {
         ...(this.availability()?.parts.some((p) => p.drafted !== '0')
           ? [
               figure('drafted', 'orderPurchasingDrafted', (p) =>
-                quantity(p.drafted),
+                amount(p.drafted, p.unit),
               ),
             ]
           : []),
-        figure('ordered', 'orderPurchasingOrdered', (p) => quantity(p.ordered)),
+        figure('ordered', 'orderPurchasingOrdered', (p) =>
+          amount(p.ordered, p.unit),
+        ),
       ];
     },
   );
   /** All reserved pieces, when other orders hold some of them too. */
   protected reservedElsewhere(part: AvailabilityPart) {
-    const all = Number(part.inStock ?? 0) - Number(part.available);
+    const all = exact(Number(part.inStock ?? 0) - Number(part.available));
     return part.reserved !== '0' && all > Number(part.reserved)
-      ? this.format().quantity(String(all))
+      ? this.format().amount(all, part.unit)
       : null;
   }
   /** The one article a purchase order still has to bring, else null. */
@@ -950,10 +972,7 @@ export class OrderPurchasing {
   protected readonly onlyDrafted = computed(() =>
     (this.availability()?.parts ?? [])
       .filter((part) => part.drafted !== '0')
-      .map(
-        (part) =>
-          `${this.format().quantity(part.drafted ?? '0')} × ${part.sku}`,
-      )
+      .map((part) => this.format().partOf(part.drafted, part.unit, part.sku))
       .join(', '),
   );
   readonly canOrderParts = computed(() => this.anyMissing() && this.canDraft());
@@ -1160,37 +1179,42 @@ export class OrderPurchasing {
         .filter((line) => line.open !== '0')
         .map((line) => ({
           ...line,
-          control: new FormControl(line.open, { nonNullable: true }),
+          control: new FormControl(
+            quantityInput(line.open, this.preferences.locale()),
+            { nonNullable: true },
+          ),
         })),
     );
   }
 
   protected async receive(order: OrderPurchaseOrder) {
     const lines = this.receiptLines() ?? [];
-    const chosen = lines
-      .map((line) => ({ line, pieces: line.control.value.trim() }))
-      .filter(({ pieces }) => pieces !== '0' && pieces !== '');
-    if (
-      !chosen.length ||
-      chosen.some(
-        ({ line, pieces }) =>
-          !/^[1-9]\d{0,6}$/.test(pieces) || +pieces > +line.open,
-      )
-    ) {
+    const stated = lines.filter(
+      ({ control }) => !['', '0'].includes(control.value.trim()),
+    );
+    const chosen = stated.flatMap(({ lineId, unit, open, control }) => {
+      const quantity = typedQuantity(
+        control.value,
+        unit,
+        this.preferences.locale(),
+      );
+      return quantity && +quantity <= +open ? [{ lineId, quantity, unit }] : [];
+    });
+    if (!stated.length || chosen.length < stated.length) {
       this.writeMessage.set('orderPurchasingReceiveInvalid');
       return;
     }
     if (this.busy()) return;
     const signal = this.lifetime.signal;
     const key = `receive:${order.id}:${chosen
-      .map(({ line, pieces }) => `${line.lineId}=${pieces}`)
+      .map(({ lineId, quantity }) => `${lineId}=${quantity}`)
       .join(',')}`;
     this.busy.set(true);
     this.writeMessage.set(null);
     const result = await receiveGoods(
       order.id,
       this.commandId(key),
-      chosen.map(({ line, pieces }) => ({ lineId: line.lineId, pieces })),
+      chosen,
       this.api.requestHeaders(),
       signal,
     );

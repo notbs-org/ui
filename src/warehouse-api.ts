@@ -1,4 +1,5 @@
 import { readBoundedJson } from './bounded-json';
+import { exact, isDifference, isMeasure, isUnit } from './part-quantity';
 import { receiptId } from './purchase-receipt-api';
 
 // Inventory #527/#529/#531.
@@ -70,6 +71,8 @@ export interface StockQuery {
 }
 
 export interface Stock extends StockQuery {
+  /** Of every quantity here. */
+  unit: string;
   total: Quantities | null;
   buckets: (Quantities & { location_id: string | null })[];
 }
@@ -94,6 +97,7 @@ export interface StockAllocation {
   location_id: string;
   sku: string;
   revision: string | null;
+  unit: string;
   requested: string;
   allocated: string;
   shortage: string;
@@ -146,6 +150,7 @@ export interface Movement {
   recorded_at: string;
   actor: string;
   item: Pick<StockQuery, 'sku' | 'revision'> | { article_id: string };
+  unit: string;
   quantity: string;
   warehouse_delta: string;
   source: Endpoint;
@@ -198,9 +203,9 @@ export function recordedTime(value: unknown): value is string {
   return typeof value === 'string' && Number.isFinite(Date.parse(value));
 }
 
-function allocationPieces(value: unknown): value is string {
-  return value === '0' || matches(value, warehousePieces);
-}
+/** What one booking may move: above 0 and at most 1,000,000. */
+export const movedAmount = (value: unknown, unit: string): value is string =>
+  isMeasure(value, unit) && value !== '0' && Number(value) <= 1_000_000;
 
 export function decodeAllocation(raw: unknown): StockAllocation | null {
   if (!object(raw)) return null;
@@ -221,11 +226,11 @@ export function decodeAllocation(raw: unknown): StockAllocation | null {
     receiptId(location_id) &&
     matches(sku, warehouseSku) &&
     (revision === null || matches(revision, warehouseItemRevision)) &&
-    unit === 'EA' &&
-    matches(requested, warehousePieces) &&
-    allocationPieces(allocated) &&
-    allocationPieces(shortage) &&
-    Number(requested) === Number(allocated) + Number(shortage) &&
+    isUnit(unit) &&
+    movedAmount(requested, unit) &&
+    isMeasure(allocated, unit) &&
+    isMeasure(shortage, unit) &&
+    Number(requested) === exact(Number(allocated) + Number(shortage)) &&
     warehouseText(business_reference) &&
     receiptId(actor) &&
     recordedTime(recorded_at)
@@ -234,6 +239,7 @@ export function decodeAllocation(raw: unknown): StockAllocation | null {
         location_id,
         sku,
         revision,
+        unit,
         requested,
         allocated,
         shortage,
@@ -394,15 +400,14 @@ export function decodeLocationPage(raw: unknown) {
   return page && { ...page, warehouse_revision: raw['warehouse_revision'] };
 }
 
-function decodeQuantities(raw: unknown): Quantities | null {
+function decodeQuantities(raw: unknown, unit: string): Quantities | null {
   if (!object(raw)) return null;
   const { physical, reserved, available } = raw;
-  const pieces = /^(?:0|[1-9][0-9]{0,11})(?![\s\S])/;
-  return matches(available, pieces) &&
+  return isMeasure(available, unit) &&
     ((physical === null && reserved === null) ||
-      (matches(physical, pieces) &&
-        matches(reserved, pieces) &&
-        Number(physical) === Number(reserved) + Number(available)))
+      (isMeasure(physical, unit) &&
+        isMeasure(reserved, unit) &&
+        Number(physical) === exact(Number(reserved) + Number(available))))
     ? { physical, reserved, available }
     : null;
 }
@@ -414,21 +419,21 @@ export function decodeStock(
 ): Stock | null {
   if (
     !object(raw) ||
-    raw['unit'] !== 'EA' ||
+    !isUnit(raw['unit']) ||
     raw['warehouse_id'] !== warehouse ||
     raw['sku'] !== query.sku ||
     raw['revision'] !== query.revision ||
     raw['location_id'] !== query.location_id
   )
     return null;
-  const { total, buckets } = raw;
+  const { total, buckets, unit } = raw;
   if (!Array.isArray(buckets) || buckets.length > 257) return null;
-  const quantities = decodeQuantities(total);
+  const quantities = decodeQuantities(total, unit);
   if (buckets.length ? !quantities : total !== null) return null;
   const decoded: Stock['buckets'] = [];
   const identities = new Set<string | null>();
   for (const rawBucket of buckets) {
-    const bucket = decodeQuantities(rawBucket);
+    const bucket = decodeQuantities(rawBucket, unit);
     if (!bucket || !object(rawBucket) || !nullableId(rawBucket['location_id']))
       return null;
     const location_id = rawBucket['location_id'];
@@ -440,7 +445,7 @@ export function decodeStock(
     identities.add(location_id);
     decoded.push({ ...bucket, location_id });
   }
-  return { ...query, total: quantities, buckets: decoded };
+  return { ...query, unit, total: quantities, buckets: decoded };
 }
 
 function endpoint(raw: unknown): Endpoint | undefined {
@@ -481,7 +486,6 @@ function decodeMovement(raw: unknown): Movement | null {
   const movementKind = movementKinds.find((candidate) => candidate === kind);
   const source = endpoint(raw['source']);
   const destination = endpoint(raw['destination']);
-  const signedQuantity = /^(?:0|-?[1-9][0-9]{0,9})(?![\s\S])/;
   if (
     !movementKind ||
     typeof recorded_at !== 'string' ||
@@ -489,9 +493,9 @@ function decodeMovement(raw: unknown): Movement | null {
     typeof actor !== 'string' ||
     !object(item) ||
     !object(references) ||
-    unit !== 'EA' ||
-    !matches(quantity, signedQuantity) ||
-    !matches(warehouse_delta, signedQuantity) ||
+    !isUnit(unit) ||
+    !isDifference(quantity, unit) ||
+    !isDifference(warehouse_delta, unit) ||
     source === undefined ||
     destination === undefined
   )
@@ -533,7 +537,7 @@ function decodeMovement(raw: unknown): Movement | null {
     (!source ||
       !destination ||
       !decoded.movement_id ||
-      !warehousePieces.test(quantity) ||
+      !movedAmount(quantity, unit) ||
       warehouse_delta !== transferDelta)
   )
     return null;
@@ -557,6 +561,7 @@ function decodeMovement(raw: unknown): Movement | null {
     recorded_at,
     actor,
     item: identity,
+    unit,
     quantity,
     warehouse_delta,
     source,
@@ -678,13 +683,11 @@ export interface WarehouseStockRow {
   sku: string;
   revision: string | null;
   locationId: string | null;
+  unit: string;
   physical: string | null;
   reserved: string | null;
   available: string;
 }
-
-const stockCount = (value: unknown): value is string =>
-  typeof value === 'string' && /^(?:0|[1-9]\d{0,9})$/.test(value);
 
 function decodeStockRows(
   raw: unknown,
@@ -697,18 +700,20 @@ function decodeStockRows(
   const decoded = rows.map((value: unknown): WarehouseStockRow | null => {
     if (value === null || typeof value !== 'object') return null;
     const row = value as Record<string, unknown>;
-    const { sku, revision, location_id: location } = row;
+    const { sku, revision, location_id: location, unit } = row;
     return row['warehouse_id'] === warehouseId &&
       typeof sku === 'string' &&
       (revision === null || typeof revision === 'string') &&
       (location === null || typeof location === 'string') &&
-      stockCount(row['available']) &&
-      (row['physical'] === null || stockCount(row['physical'])) &&
-      (row['reserved'] === null || stockCount(row['reserved']))
+      isUnit(unit) &&
+      isMeasure(row['available'], unit) &&
+      (row['physical'] === null || isMeasure(row['physical'], unit)) &&
+      (row['reserved'] === null || isMeasure(row['reserved'], unit))
       ? {
           sku,
           revision,
           locationId: location,
+          unit,
           physical: row['physical'] as string | null,
           reserved: row['reserved'] as string | null,
           available: row['available'] as string,

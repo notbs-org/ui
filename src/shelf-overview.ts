@@ -16,6 +16,7 @@ import { ArticleApi } from './article-api';
 import { FilterBar } from './filter-bar';
 import type { Message } from './messages';
 import { forgetClearedSearch, PageSearch } from './page-search';
+import { exact } from './part-quantity';
 import { Preferences } from './preferences';
 import { RecordLink } from './record-link';
 import {
@@ -25,6 +26,7 @@ import {
 } from './shelf-api';
 import { Feedback, PageHeading } from './ui';
 import { UnitPipe } from './unit-pipe';
+import { Values } from './values';
 import { bookmarkSearchTerm } from './workspace-search-state';
 
 // Every shelf (layout location) of the company's warehouses with what lies
@@ -95,7 +97,7 @@ import { bookmarkSearchTerm } from './workspace-search-state';
                     {{ number(shelf.articles.length) }}
                   </td>
                   <td hlmTd class="text-right tabular-nums">
-                    {{ number(total(shelf.articles)) }}
+                    {{ total(shelf.articles) }}
                   </td>
                   <td hlmTd class="whitespace-normal">
                     @for (article of shelf.articles; track article.sku) {
@@ -107,7 +109,8 @@ import { bookmarkSearchTerm } from './workspace-search-state';
                             >{{ article.sku }}</nabs-record-link
                           ></span
                         >
-                        {{ number(article.pieces) }} {{ 'EA' | nabsUnit }}</span
+                        {{ number(article.pieces) }}
+                        {{ article.unit | nabsUnit }}</span
                       >
                     } @empty {
                       <span class="text-muted-foreground">{{
@@ -139,6 +142,7 @@ export class ShelfOverview {
   private readonly api = inject(ArticleApi);
   private readonly preferences = inject(Preferences);
   protected readonly t = this.preferences.t;
+  private readonly format = inject(Values).format;
   protected readonly warehouses = signal<WarehouseShelves[]>([]);
   protected readonly message = signal<Message | null>(null);
   protected readonly query = signal('');
@@ -214,8 +218,16 @@ export class ShelfOverview {
     this.message.set(withShelves.length ? null : 'shelfOverviewEmpty');
   }
 
-  protected total(articles: readonly { pieces: number }[]) {
-    return articles.reduce((sum, article) => sum + article.pieces, 0);
+  /** Metres are not added to pieces: "12 · 40 m". */
+  protected total(articles: readonly { pieces: number; unit: string }[]) {
+    const sums = new Map<string, number>();
+    for (const { pieces, unit } of articles)
+      sums.set(unit, exact((sums.get(unit) ?? 0) + pieces));
+    return (
+      [...sums]
+        .map(([unit, sum]) => this.format().amount(sum, unit))
+        .join(' · ') || '0'
+    );
   }
 
   protected number(value: number) {

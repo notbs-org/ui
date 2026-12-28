@@ -115,7 +115,7 @@
                     >
                       <strong>{{ row.name }}</strong>
                       <span class="count">{{
-                        format().quantity(row.left.toString(), 'EA')
+                        format().quantity(row.left.toString(), row.unit)
                       }}</span>
                     </button>
                     <div class="facts-line">
@@ -272,7 +272,7 @@
                     [cdkDragStartDelay]="dragDelay"
                   >
                     <span class="min-w-0 wrap-anywhere"
-                      >{{ format().quantity(part.pieces.toString(), 'EA') }} ×
+                      >{{ format().of(part.quantity, part.unit) }}
                       {{ part.name }}
                       @if (part.lot) {
                         · {{ t()('unitLotText').replace('{lot}', part.lot) }}

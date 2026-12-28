@@ -191,6 +191,84 @@ test('An article shows its stock shelf by shelf and moves pieces between shelves
   });
 });
 
+test('Cable lies on its shelves in metres and moves in metres', async ({
+  page,
+  baseURL,
+}) => {
+  const articleId = '00000000-0000-4000-8000-000000000863';
+  const m = (value: string) => ({ value, unit: 'M' });
+  const moves: Record<string, unknown>[] = [];
+  await openFixtureWorkspace(
+    page,
+    baseURL,
+    [
+      'master-data.article.read',
+      'inventory.reservation.read',
+      'inventory.warehouse.read',
+      'inventory.warehouse-stock.read',
+      'inventory.warehouse-stock.place',
+    ],
+    (route, url) => {
+      const path = url.pathname;
+      if (path === `/v1/articles/${articleId}`)
+        return route.fulfill({
+          json: {
+            ...scope,
+            id: articleId,
+            sku: 'CABLE',
+            name: 'Cable',
+            revision: 1,
+          },
+        });
+      if (path === '/v1/inventory/article-stock')
+        return route.fulfill({
+          json: {
+            sku: 'CABLE',
+            product_revision: null,
+            warehouses: [
+              {
+                warehouse_id: warehouseId,
+                in_stock: m('92.95'),
+                available: m('80.6'),
+                reserved: m('12.35'),
+                outstanding: m('0'),
+                on_order: m('0'),
+                orders: [],
+                shelves: [
+                  { ...back, quantity: m('87.6') },
+                  { ...novels, quantity: m('5.25') },
+                ],
+                unshelved: m('0.1'),
+              },
+            ],
+          },
+        });
+      if (path === '/v1/inventory/shelf-moves') {
+        moves.push(route.request().postDataJSON());
+        return route.fulfill({
+          status: 201,
+          json: { sku: 'CABLE', product_revision: null },
+        });
+      }
+      return shelves(route, path, {});
+    },
+  );
+  await visit(page, `/products/${articleId}?${query}`);
+  const section = page.locator('#article-shelves');
+  await expect(section).toContainText(
+    '92.95 M in stock · 12.35 reserved · 80.6 available',
+  );
+  await expect(section.getByRole('row', { name: /LAGER/ })).toContainText(
+    '87.6',
+  );
+  await section.getByRole('button', { name: 'Move 87.6 M from LAGER' }).click();
+  await section.getByLabel('To shelf').selectOption(novels.location_id);
+  await section.getByLabel('Quantity (M)').fill('2.5');
+  await section.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(section).toContainText('Moved 2.5 M to VR-ROMANE.');
+  expect(moves).toMatchObject([{ sku: 'CABLE', quantity: m('2.5') }]);
+});
+
 test('A goods receipt is booked with the open quantity onto the shelf where the article lies', async ({
   page,
   baseURL,

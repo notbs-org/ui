@@ -16,6 +16,8 @@ export const refusalEn = {
     'The calculation works with net prices, but the prices of this quotation include VAT. Enter the prices on the quotation yourself.',
   refusalSalesLineUnit:
     '{sku} is sold in another unit: goods in pieces, services in hours or as a flat rate.',
+  refusalSalesLineMeasured:
+    '{sku} is not counted in pieces and cannot be sold yet. Use an article counted in pieces.',
   refusalSalesLineArticleUnknown: '{sku} is unknown or discontinued.',
   refusalSalesCustomerCurrency:
     '{customer} bills in {currency}. Quotations are currently only possible for EUR customers.',
@@ -129,6 +131,8 @@ export const refusalDe: typeof refusalEn = {
     'Die Kalkulation rechnet mit Nettopreisen, die Preise dieses Angebots enthalten aber die USt. Gib die Preise selbst im Angebot ein.',
   refusalSalesLineUnit:
     '{sku} wird in einer anderen Einheit verkauft: Waren in Stück, Dienstleistungen in Stunden oder pauschal.',
+  refusalSalesLineMeasured:
+    '{sku} wird nicht in Stück gezählt und lässt sich noch nicht verkaufen. Nimm einen Artikel, der in Stück gezählt wird.',
   refusalSalesLineArticleUnknown: '{sku} ist unbekannt oder abgekündigt.',
   refusalSalesCustomerCurrency:
     '{customer} rechnet in {currency} ab. Angebote sind derzeit nur für EUR-Kunden möglich.',

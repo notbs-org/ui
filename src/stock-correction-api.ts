@@ -9,6 +9,12 @@ import {
   type OwnerRead,
   type OwnerWrite,
 } from './owner-client';
+import {
+  amountIn,
+  isDifference,
+  partQuantity,
+  usedQuantity,
+} from './part-quantity';
 
 // Inventory stock corrections (core#683): what a count would book, the
 // booking guarded by the expected stock, and an article's history.
@@ -16,20 +22,21 @@ export const stockCorrectionRoute = '/stock/corrections';
 const path = '/v1/inventory/stock-corrections';
 export const stockSku = /^[A-Z0-9-]{1,32}$/;
 export const stockRevision = /^[A-Za-z0-9._-]{1,32}$/;
-export const countedPieces = /^(?:0|[1-9][0-9]{0,5}|1000000)$/;
 
 /** An order line that gets found pieces or gives reserved pieces back. */
 export interface CorrectionLine {
   orderId: string;
   deliveryDate: string | null;
   quantity: string;
+  unit: string;
 }
 export interface CorrectionOutcome {
   sku: string;
   revision: string | null;
   /** The counted article version, such as "v1.2"; null without versions. */
   version: string | null;
-  // Whole EA as text; `difference` carries its sign.
+  /** Of all figures here; `difference` carries its sign. */
+  unit: string;
   expected: string;
   counted: string;
   difference: string;
@@ -46,26 +53,24 @@ export interface StockCorrection extends CorrectionOutcome {
 
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
-const pieces = (value: unknown, pattern = /^(?:0|[1-9][0-9]{0,9})$/) =>
-  record(value) &&
-  value['unit'] === 'EA' &&
-  typeof value['value'] === 'string' &&
-  pattern.test(value['value'])
-    ? value['value']
-    : null;
 
 function lines(value: unknown): CorrectionLine[] | null {
   if (!Array.isArray(value)) return null;
   const decoded = value.map((line) => {
     if (!record(line)) return null;
     const { sales_order_id: order, delivery_date: date } = line;
-    const quantity = pieces(line['quantity'], /^[1-9][0-9]{0,6}$/);
+    const quantity = usedQuantity(line['quantity']);
     return typeof order === 'string' &&
       isArticleId(order) &&
       (date === null ||
         (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date))) &&
       quantity
-      ? { orderId: order.toLowerCase(), deliveryDate: date, quantity }
+      ? {
+          orderId: order.toLowerCase(),
+          deliveryDate: date,
+          quantity: quantity.value,
+          unit: quantity.unit,
+        }
       : null;
   });
   return decoded.every(Boolean) ? (decoded as CorrectionLine[]) : null;
@@ -75,10 +80,13 @@ function decodeOutcome(value: unknown): CorrectionOutcome | null {
   if (!record(value)) return null;
   const { sku, product_revision: revision } = value;
   const version = inventoryRelease(value['article_version']);
-  const expected = pieces(value['expected']);
-  const counted = pieces(value['counted'], countedPieces);
-  const available = pieces(value['available']);
-  const difference = pieces(value['difference'], /^(?:0|-?[1-9][0-9]{0,6})$/);
+  const expected = partQuantity(value['expected']);
+  if (!expected) return null;
+  const { unit } = expected;
+  const counted = amountIn(value['counted'], unit);
+  const available = amountIn(value['available'], unit);
+  const change = value['difference'];
+  const difference = record(change) ? change['value'] : null;
   const allocations = lines(value['allocations']);
   const withdrawals = lines(value['withdrawals']);
   if (
@@ -87,10 +95,11 @@ function decodeOutcome(value: unknown): CorrectionOutcome | null {
     (revision !== null &&
       (typeof revision !== 'string' || !stockRevision.test(revision))) ||
     (value['article_version'] !== undefined && !version) ||
-    expected === null ||
     counted === null ||
     available === null ||
-    difference === null ||
+    !record(change) ||
+    change['unit'] !== unit ||
+    !isDifference(difference, unit) ||
     !allocations ||
     !withdrawals
   )
@@ -99,7 +108,8 @@ function decodeOutcome(value: unknown): CorrectionOutcome | null {
     sku,
     revision: revision as string | null,
     version: version?.label ?? null,
-    expected,
+    unit,
+    expected: expected.value,
     counted,
     difference,
     available,
@@ -135,7 +145,7 @@ const call = (headers: Record<string, string>, signal: AbortSignal) => ({
   signal,
 });
 
-/** What counting `counted` pieces would book now; nothing is written.
+/** What counting `counted`, in the article's unit, would book now; nothing is written.
  * `refused` (409): the company has no warehouse, warehouse work holds pieces
  * that would have to be taken back, or the article is in stock in several
  * versions and `version` names none of them. */
@@ -208,6 +218,7 @@ export function bookStockCorrection(
     version_id: string | null;
     counted: string;
     expected: string;
+    unit: string;
     reason: string;
   },
   headers: Record<string, string>,
@@ -218,6 +229,7 @@ export function bookStockCorrection(
     version_id: version,
     counted,
     expected,
+    unit,
     ...rest
   } = command;
   return ownerWrite(
@@ -226,8 +238,8 @@ export function bookStockCorrection(
       ...rest,
       ...(revision ? { product_revision: revision } : {}),
       ...(version ? { version_id: version } : {}),
-      counted: { value: counted, unit: 'EA' },
-      expected: { value: expected, unit: 'EA' },
+      counted: { value: counted, unit },
+      expected: { value: expected, unit },
     },
     { ...call(headers, signal), timeout: 20000 },
     decodeCorrection,

@@ -191,7 +191,7 @@ export class Reorder {
     `${article.sku}/${article.revision ?? ''}`;
   protected readonly columns = computed((): RecordColumn<ReorderArticle>[] => {
     const t = this.t();
-    const { quantity } = this.format();
+    const { amount } = this.format();
     const figure = (
       key: keyof ReorderArticle & string,
       label: Message,
@@ -202,7 +202,7 @@ export class Reorder {
       label: t(label),
       numeric: true,
       sort: (article) => Number(article[key]),
-      value: (article) => quantity(article[key] as string),
+      value: (article) => amount(article[key] as string, article.unit),
     });
     return [
       {

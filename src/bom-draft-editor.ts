@@ -11,6 +11,7 @@ import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { DateField } from './date-field';
 import { ActionIcon } from './action-icon';
+import { ArticleApi } from './article-api';
 import { blank, RequiredFields } from './required-fields';
 import {
   Component,
@@ -35,8 +36,8 @@ import {
   validateDraft,
   type DraftReport,
 } from './bom-authoring-api';
-import { ArticleUnitRolesApi } from './article-unit-roles-api';
 import { quantityInput, typedQuantity } from './part-quantity';
+import { readStockUnit } from './stock-unit';
 import { UnitPipe } from './unit-pipe';
 import {
   bomExplorerRoute,
@@ -103,7 +104,6 @@ export class BomDraftEditor {
   protected readonly t = inject(Preferences).t;
   private readonly locale = inject(Preferences).locale;
   private readonly format = inject(Values).format;
-  private readonly unitRoles = inject(ArticleUnitRolesApi);
   /** What the chosen article is counted in. */
   protected readonly unit = signal('EA');
   protected readonly busy = signal(false);
@@ -131,6 +131,7 @@ export class BomDraftEditor {
   /** The versions of the chosen subassembly; empty for a bought part, null
    * while they are read. */
   protected readonly versions = signal<readonly ArticleRevision[] | null>([]);
+  private readonly api = inject(ArticleApi);
   private readonly bomArticles = inject(BomArticles);
   protected readonly answer = new FormControl<'yes' | 'no' | null>(null);
   /** From the second release on, one question gives the version. */
@@ -304,17 +305,20 @@ export class BomDraftEditor {
     this.versions.set(sku ? null : []);
     if (!sku) return;
     const owner = this.connect()(this.lifetime.signal);
-    const [found, roles] = await Promise.all([
+    const [found, unit] = await Promise.all([
       this.bomArticles.read(owner, [sku]),
-      this.unitRoles.read(article.id, this.lifetime.signal),
+      readStockUnit(
+        article.id,
+        this.api.requestHeaders(),
+        this.lifetime.signal,
+      ),
     ]);
     if (!owner.current() || this.component()?.sku !== sku) return;
     // Unreadable: the owner still refuses a version that does not exist.
     const versions = found?.get(sku) ?? [];
     this.versions.set(versions);
     // An assembly is always counted in pieces, as is an article without units.
-    if (!versions.length && roles.kind === 'ready')
-      this.unit.set(roles.value.stock.unit);
+    if (!versions.length) this.unit.set(unit);
     if (versions.length)
       this.revision.setValue(
         (versions.find(({ status }) => status === 'released') ?? versions[0])
