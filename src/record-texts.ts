@@ -67,6 +67,8 @@ const en: Record<string, string> = {
   'assembly-order.created#detail': '{lines}',
   'assembly-order.completed': 'Assembled for {number}',
   'assembly-order.completed#detail': '{lines}',
+  'assembly-order.lowered':
+    'Assembly order {number}: {quantity} instead of {lines}',
   // Documents linked to the record (Documents)
   'document.linked': 'Document added: {title}',
   'document.revised': 'Document revised: {title}',
@@ -322,6 +324,7 @@ const de: Record<string, string> = {
   'assembly-order.created#detail': '{lines}',
   'assembly-order.completed': 'Fertig montiert für {number}',
   'assembly-order.completed#detail': '{lines}',
+  'assembly-order.lowered': 'Montageauftrag {number}: {quantity} statt {lines}',
   'document.linked': 'Dokument hinzugefügt: {title}',
   'document.revised': 'Dokument überarbeitet: {title}',
   'document.revised#detail': 'Version {version}',

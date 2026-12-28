@@ -19,7 +19,7 @@ export const assemblyEn = {
   assemblyStateCompleted: 'Finished',
   assemblyStateCancelled: 'Cancelled',
   assemblyCancelledNote:
-    'Cancelled with the order or its line: the reserved components were released; nothing more is assembled.',
+    'The reserved components were released; nothing more is assembled.',
   assemblySettingNoBom:
     'No bill of materials is released yet. Release one so its articles can be assembled.',
   assemblySettingBomsLeft:
@@ -82,6 +82,18 @@ export const assemblyEn = {
   assemblyShort:
     'Missing: {list}. If everything is finished anyway, report it; the parts are fitted later.',
   assemblyFinishAnyway: 'Finish anyway',
+  assemblyLower: 'Stop building the rest',
+  assemblyLowerTitle: 'Build fewer pieces of {number}',
+  assemblyLowerHelp:
+    'The parts reserved for the remaining pieces are free again for other orders.',
+  assemblyLowerQuantity: 'Pieces in all',
+  assemblyLowerRange: '{done} finished, {total} planned.',
+  assemblyLowerRangeUnits:
+    '{done} finished, {units} with a started product file, {total} planned.',
+  assemblyLowerNone: 'With 0 pieces the assembly order is cancelled.',
+  assemblyLowerInvalid: 'Enter whole pieces from {least} to {most}.',
+  assemblyLowered: 'It now builds {count} in all.',
+  assemblyDropped: 'The assembly order is cancelled.',
   assemblyLate: 'To be fitted later: {list}.',
   assemblyLateFit: 'Parts fitted',
   assemblyLateFitted: 'Fitted and booked out.',
@@ -139,7 +151,7 @@ export const assemblyDe: Record<keyof typeof assemblyEn, string> = {
   assemblyStateCompleted: 'Fertig',
   assemblyStateCancelled: 'Storniert',
   assemblyCancelledNote:
-    'Mit dem Auftrag oder der Position storniert: die reservierten Komponenten sind freigegeben; es wird nichts mehr montiert.',
+    'Die reservierten Komponenten sind wieder frei; es wird nichts mehr montiert.',
   assemblySettingNoBom:
     'Noch keine Stückliste ist freigegeben. Gib eine frei, damit ihre Artikel montiert werden können.',
   assemblySettingBomsLeft:
@@ -204,6 +216,18 @@ export const assemblyDe: Record<keyof typeof assemblyEn, string> = {
   assemblyShort:
     'Es fehlen: {list}. Ist trotzdem alles fertig, melde es fertig; die Teile werden nachgereicht.',
   assemblyFinishAnyway: 'Trotzdem fertig melden',
+  assemblyLower: 'Rest nicht mehr bauen',
+  assemblyLowerTitle: 'Weniger Stück von {number} bauen',
+  assemblyLowerHelp:
+    'Die Teile, die für die übrigen Stücke reserviert sind, werden wieder frei für andere Aufträge.',
+  assemblyLowerQuantity: 'Stück insgesamt',
+  assemblyLowerRange: '{done} fertig, {total} geplant.',
+  assemblyLowerRangeUnits:
+    '{done} fertig, {units} mit begonnener Produktakte, {total} geplant.',
+  assemblyLowerNone: 'Mit 0 Stück wird der Montageauftrag storniert.',
+  assemblyLowerInvalid: 'Gib ganze Stück von {least} bis {most} ein.',
+  assemblyLowered: 'Gebaut werden jetzt insgesamt {count} Stück.',
+  assemblyDropped: 'Der Montageauftrag ist storniert.',
   assemblyLate: 'Wird nachgereicht: {list}.',
   assemblyLateFit: 'Teile nachgereicht',
   assemblyLateFitted: 'Nachgereicht und ausgebucht.',

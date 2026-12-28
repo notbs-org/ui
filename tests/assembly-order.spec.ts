@@ -821,3 +821,63 @@ test('fixture: an assembly order says when its order needs more or fewer pieces'
   });
   await expect(finished.first()).toContainText('NM-FILLER-000002');
 });
+
+// The Virtual Factory again: the customer wants fewer, so fewer are built.
+test('fixture: the rest of an assembly order is not built any more', async ({
+  page,
+  baseURL,
+}) => {
+  let pieces = '2';
+  const line = await openAssembly(page, baseURL, () => pieces);
+  line.machine();
+  pieces = '1';
+  await page.clock.runFor(5_000);
+  await expect(line.main).toContainText('The order needs only 1.');
+  const open = line.main.getByRole('button', {
+    name: 'Stop building the rest',
+  });
+  await open.click();
+  const dialog = page.getByRole('dialog');
+  const total = dialog.getByLabel('Pieces in all');
+  // What the order needs is proposed; what is finished stays.
+  await expect(total).toHaveValue('1');
+  await expect(dialog).toContainText('1 finished, 2 planned.');
+  const confirm = dialog.getByRole('button', {
+    name: 'Stop building the rest',
+  });
+  await total.fill('0');
+  await confirm.click();
+  await expect(dialog).toContainText('Enter whole pieces from 1 to 1.');
+  await total.fill('1');
+  await confirm.click();
+  await expect(line.main).toContainText('It now builds 1 in all.');
+  await expect(line.main).toContainText('1 of 1 finished');
+  await expect(line.main).not.toContainText('The order needs only');
+  await expect(open).toHaveCount(0);
+});
+
+test('fixture: an assembly order without a finished piece is dropped', async ({
+  page,
+  baseURL,
+}) => {
+  const line = await openAssembly(page, baseURL);
+  await line.main
+    .getByRole('button', { name: 'Stop building the rest' })
+    .click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Pieces in all')).toHaveValue('0');
+  await expect(dialog).toContainText(
+    'With 0 pieces the assembly order is cancelled.',
+  );
+  await dialog.getByRole('button', { name: 'Stop building the rest' }).click();
+  await expect(line.main).toContainText('The assembly order is cancelled.');
+  await expect(line.main).toContainText('nothing more is assembled');
+  await expect(
+    line.main.getByRole('button', { name: 'Report finished' }),
+  ).toHaveCount(0);
+  // The order can have its pieces assembled anew.
+  await visit(page, orderPage);
+  await expect(page.getByRole('region', { name: 'Assembly' })).toContainText(
+    '2 to assemble',
+  );
+});

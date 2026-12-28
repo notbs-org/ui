@@ -26,7 +26,8 @@ export const assemblyGrants = {
   settings: 'manufacturing.settings.write',
 } as const;
 
-// An assembly order is cancelled with its Sales order (manufacturing 1.9).
+// An assembly order is cancelled with its Sales order (manufacturing 1.9), or
+// by people before its first finished piece (1.20).
 export type AssemblyState = 'open' | 'completed' | 'cancelled';
 export const assemblyStates: readonly AssemblyState[] = [
   'open',
@@ -451,6 +452,22 @@ export function createAssemblyOrder(
       quantity: ea(command.quantity),
     },
     { headers, signal },
+    decodeAssemblyOrder,
+  );
+}
+
+/** Fewer pieces in all: the parts of the others are free again. None at all
+ * cancels an order without a finished piece (manufacturing 1.20). */
+export function lowerAssemblyOrder(
+  orderId: string,
+  quantity: number,
+  headers: Headers,
+  signal: AbortSignal,
+): Promise<OwnerWrite<AssemblyOrder>> {
+  return ownerWrite(
+    `${ordersPath}/${orderId}/quantity`,
+    { quantity: ea(quantity) },
+    { headers, signal, method: 'PUT' },
     decodeAssemblyOrder,
   );
 }

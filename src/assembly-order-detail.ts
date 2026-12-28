@@ -34,6 +34,7 @@ import {
   completeAssemblyOrder,
   createAssemblyOrder,
   fitLateParts,
+  lowerAssemblyOrder,
   orderAssemblies,
   readAssemblyOrder,
   readAssemblyStock,
@@ -216,6 +217,18 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
                 <nabs-action-icon action="reorder" />
                 {{ t()('assemblyBuyMissing') }}
               </a>
+            }
+            @if (canLower()) {
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                aria-haspopup="dialog"
+                (click)="openLower()"
+              >
+                <nabs-action-icon action="stop" />
+                {{ t()('assemblyLower') }}
+              </button>
             }
           </div>
         </nabs-task-navigator>
@@ -581,6 +594,71 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
             >
               <nabs-action-icon action="finish" />
               {{ t()(short() ? 'assemblyFinishAnyway' : 'assemblyFinish') }}
+            </button>
+          </hlm-dialog-footer>
+        </hlm-dialog-content>
+      </hlm-dialog>
+      <hlm-dialog #lowerDialog (closed)="closed()">
+        <hlm-dialog-content
+          *hlmDialogPortal="let ctx"
+          class="sm:max-w-md"
+          [closeLabel]="t()('shellClose')"
+        >
+          <hlm-dialog-header>
+            <h2 hlmDialogTitle>
+              {{ t()('assemblyLowerTitle').replace('{number}', saved.number) }}
+            </h2>
+            <p hlmDialogDescription>{{ t()('assemblyLowerHelp') }}</p>
+          </hlm-dialog-header>
+          <form
+            id="assembly-order-lower"
+            class="grid gap-3"
+            (submit)="$event.preventDefault(); lower()"
+          >
+            <div class="grid gap-1.5">
+              <label hlmLabel for="assembly-lower-quantity">{{
+                t()('assemblyLowerQuantity')
+              }}</label>
+              <input
+                hlmInput
+                id="assembly-lower-quantity"
+                class="sm:max-w-48"
+                inputmode="numeric"
+                autocomplete="off"
+                aria-describedby="assembly-lower-range"
+                [formControl]="total"
+              />
+              <p
+                id="assembly-lower-range"
+                class="m-0 text-xs text-muted-foreground"
+              >
+                {{ lowerRange() }}
+              </p>
+            </div>
+            <nabs-feedback
+              [tone]="dialogNotice() ? 'error' : 'neutral'"
+              [message]="dialogNotice() ?? (busy() ? t()('busy') : '')"
+            />
+          </form>
+          <hlm-dialog-footer>
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              [disabled]="busy()"
+              (click)="ctx.close()"
+            >
+              <nabs-action-icon action="cancel" />
+              {{ t()('cancel') }}
+            </button>
+            <button
+              hlmBtn
+              type="submit"
+              form="assembly-order-lower"
+              [disabled]="busy()"
+            >
+              <nabs-action-icon action="stop" />
+              {{ t()('assemblyLower') }}
             </button>
           </hlm-dialog-footer>
         </hlm-dialog-content>
@@ -987,6 +1065,34 @@ export class AssemblyOrderDetail {
       permissions.includes(assemblyGrants.stock)
     );
   });
+  /** Fewer than this cannot be built: finished pieces and started files. */
+  private readonly least = computed(() => {
+    const order = this.order();
+    const started = this.stockOf()?.units.filter((u) => !u.finished).length;
+    return order ? order.completed + Math.min(started ?? 0, order.open) : 0;
+  });
+  protected readonly canLower = computed(() => {
+    const order = this.order();
+    const permissions = this.api.grant()?.permissions ?? [];
+    return (
+      order?.state === 'open' &&
+      this.least() < order.quantity &&
+      permissions.includes(assemblyGrants.create) &&
+      permissions.includes(assemblyGrants.stock)
+    );
+  });
+  protected readonly lowerRange = computed(() => {
+    const order = this.order();
+    if (!order) return '';
+    const units = this.least() - order.completed;
+    const text = this.t()(
+      units ? 'assemblyLowerRangeUnits' : 'assemblyLowerRange',
+    )
+      .replace('{done}', String(order.completed))
+      .replace('{units}', String(units))
+      .replace('{total}', String(order.quantity));
+    return this.least() ? text : `${text} ${this.t()('assemblyLowerNone')}`;
+  });
   /** Parts, building, delivery: read from the stock and both orders. */
   protected readonly tasks = computed((): WorkTask[] => {
     const order = this.order();
@@ -1086,7 +1192,9 @@ export class AssemblyOrderDetail {
 
   // Report finished.
   private readonly dialog = viewChild<HlmDialog>('finishDialog');
+  private readonly lowerDialog = viewChild<HlmDialog>('lowerDialog');
   protected readonly quantity = new FormControl('', { nonNullable: true });
+  protected readonly total = new FormControl('', { nonNullable: true });
   protected readonly serials = new FormControl('', { nonNullable: true });
   protected readonly busy = signal(false);
   protected readonly dialogNotice = signal<string | null>(null);
@@ -1109,7 +1217,8 @@ export class AssemblyOrderDetail {
       this.loaded() &&
       (this.order()?.state === 'open' || this.behind()) &&
       !this.busy() &&
-      this.dialog()?.stateComputed() !== 'open',
+      this.dialog()?.stateComputed() !== 'open' &&
+      this.lowerDialog()?.stateComputed() !== 'open',
   );
   private readonly abort = new AbortController();
   protected readonly allowedText = computed(() => {
@@ -1124,7 +1233,11 @@ export class AssemblyOrderDetail {
 
   constructor() {
     // Another entry is asked about again.
-    merge(this.quantity.valueChanges, this.serials.valueChanges)
+    merge(
+      this.quantity.valueChanges,
+      this.serials.valueChanges,
+      this.total.valueChanges,
+    )
       .pipe(takeUntilDestroyed())
       .subscribe(() => {
         this.short.set(null);
@@ -1345,6 +1458,65 @@ export class AssemblyOrderDetail {
     this.dialogNotice.set(null);
     this.notice.set(null);
     this.dialog()?.open();
+  }
+
+  /** What the order still needs is proposed; without a change, no more. */
+  protected openLower() {
+    const order = this.order();
+    if (!order) return;
+    const needed = this.surplus() ? order.quantity - this.surplus() : 0;
+    this.total.setValue(String(Math.max(needed, this.least())));
+    this.dialogNotice.set(null);
+    this.notice.set(null);
+    this.lowerDialog()?.open();
+  }
+
+  protected async lower() {
+    const order = this.order();
+    if (!order || this.busy()) return;
+    const value = this.total.value.trim();
+    const count = /^(?:0|[1-9][0-9]{0,6})$/.test(value) ? Number(value) : -1;
+    if (count < this.least() || count >= order.quantity) {
+      this.dialogNotice.set(
+        this.t()('assemblyLowerInvalid')
+          .replace('{least}', String(this.least()))
+          .replace('{most}', String(order.quantity - 1)),
+      );
+      return;
+    }
+    this.busy.set(true);
+    this.dialogNotice.set(null);
+    const result = await lowerAssemblyOrder(
+      order.id,
+      count,
+      this.api.requestHeaders(),
+      this.abort.signal,
+    );
+    if (this.abort.signal.aborted) return;
+    this.busy.set(false);
+    if (result.kind !== 'ok') {
+      this.dialogNotice.set(
+        result.kind === 'denied'
+          ? this.t()('assemblyWriteDenied')
+          : result.kind === 'unknown'
+            ? this.t()('assemblyWriteUnknown')
+            : this.t()('assemblyRefused').replace(
+                '{detail}',
+                result.problem ?? '',
+              ),
+      );
+      return;
+    }
+    this.read.set({ kind: 'ok', value: result.value });
+    this.lowerDialog()?.close();
+    this.notice.set({
+      text: this.t()(count ? 'assemblyLowered' : 'assemblyDropped').replace(
+        '{count}',
+        String(count),
+      ),
+      tone: 'success',
+    });
+    await this.loadRest(result.value, this.abort.signal);
   }
 
   protected closed() {

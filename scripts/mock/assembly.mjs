@@ -38,6 +38,7 @@ const orderPath = new RegExp(`^${ordersPath}/([0-9a-f-]{36})$`);
 const completionPath = new RegExp(
   `^${ordersPath}/([0-9a-f-]{36})/completions$`,
 );
+const quantityPath = new RegExp(`^${ordersPath}/([0-9a-f-]{36})/quantity$`);
 const latePartsPath =
   /^\/v1\/inventory\/assembly-orders\/([0-9a-f-]{36})\/late-parts$/;
 const unitsPath = /^\/v1\/inventory\/assembly-orders\/([0-9a-f-]{36})\/units$/;
@@ -63,6 +64,7 @@ export function assemblyPermission(method, path, query) {
       ? ['manufacturing.assembly-order.create']
       : ['manufacturing.assembly-order.read'];
   if (orderPath.test(path)) return ['manufacturing.assembly-order.read'];
+  if (quantityPath.test(path)) return ['manufacturing.assembly-order.create'];
   if ([completionPath, latePartsPath, unitsPath].some((p) => p.test(path)))
     return ['manufacturing.assembly-order.complete'];
   if (stockPath.test(path)) return ['inventory.reservation.read'];
@@ -179,12 +181,14 @@ export function createAssemblyScenario(
   let shipped = 0;
   let serial = 0;
 
+  const openOf = (assembly) =>
+    assembly.cancelled ? 0 : assembly.quantity - assembly.completed;
   const view = (assembly) => {
-    const open = assembly.quantity - assembly.completed;
+    const open = openOf(assembly);
     return {
       id: assembly.id,
       assembly_order_number: assembly.number,
-      state: open ? 'open' : 'completed',
+      state: assembly.cancelled ? 'cancelled' : open ? 'open' : 'completed',
       sales_order_id: assemblyOrderId,
       sales_order_number: assemblyOrderNumber,
       line_id: assemblyLineId,
@@ -208,7 +212,7 @@ export function createAssemblyScenario(
     };
   };
   const stock = (assembly) => {
-    const open = assembly.quantity - assembly.completed;
+    const open = openOf(assembly);
     return {
       assembly_order_id: assembly.id,
       sales_order_id: assemblyOrderId,
@@ -250,9 +254,9 @@ export function createAssemblyScenario(
     });
     return { status: 201, json: stock(assembly) };
   };
-  const building = () =>
-    assemblies.reduce((sum, a) => sum + a.quantity - a.completed, 0);
-  const assigned = () => assemblies.reduce((sum, a) => sum + a.quantity, 0);
+  const building = () => assemblies.reduce((sum, a) => sum + openOf(a), 0);
+  const assigned = () =>
+    assemblies.reduce((sum, a) => sum + a.completed + openOf(a), 0);
 
   const create = (body) => {
     const repeated = assemblies.find((a) => a.id === body?.id);
@@ -320,7 +324,7 @@ export function createAssemblyScenario(
     let left = count;
     for (const assembly of assemblies) {
       const part = components.find((item) => item.sku === sku);
-      const open = assembly.quantity - assembly.completed;
+      const open = openOf(assembly);
       const short =
         part.per * open + assembly.late.get(sku) - assembly.reserved.get(sku);
       const take = Math.min(short, left);
@@ -346,6 +350,31 @@ export function createAssemblyScenario(
       assembly.late.set(sku, late - used);
     }
     return { status: 200, json: stock(assembly) };
+  };
+
+  /** Fewer pieces in all; the parts of the others are free again. */
+  const lower = (assembly, body) => {
+    const count = Number(body?.quantity?.value);
+    if (assembly.cancelled ? !count : count === assembly.quantity)
+      return { status: 200, json: view(assembly) };
+    if (assembly.cancelled || count > assembly.quantity)
+      return problem(409, 'inventory_refused', 'It can only build fewer');
+    const started = (assembly.units ?? []).filter((u) => !u.finished).length;
+    if (count < assembly.completed + started)
+      return problem(
+        409,
+        'inventory_refused',
+        'It builds at least the started',
+      );
+    if (count) assembly.quantity = count;
+    else assembly.cancelled = true;
+    for (const { sku, per } of components) {
+      const needed = per * openOf(assembly) + assembly.late.get(sku);
+      const back = Math.max(0, assembly.reserved.get(sku) - needed);
+      assembly.reserved.set(sku, assembly.reserved.get(sku) - back);
+      free.set(sku, free.get(sku) + back);
+    }
+    return { status: 200, json: view(assembly) };
   };
 
   const complete = (assembly, body) => {
@@ -548,7 +577,7 @@ export function createAssemblyScenario(
     ];
     components.forEach((part, index) => {
       const needed = assemblies.reduce(
-        (sum, a) => sum + part.per * (a.quantity - a.completed),
+        (sum, a) => sum + part.per * openOf(a),
         0,
       );
       if (!needed) return;
@@ -611,6 +640,13 @@ export function createAssemblyScenario(
       const found = assemblies.find((a) => a.id === completion[1]);
       return found
         ? complete(found, body)
+        : problem(404, 'not_found', 'No such assembly order');
+    }
+    const fewer = quantityPath.exec(path);
+    if (fewer && method === 'PUT') {
+      const found = assemblies.find((a) => a.id === fewer[1]);
+      return found
+        ? lower(found, body)
         : problem(404, 'not_found', 'No such assembly order');
     }
     const fitted = latePartsPath.exec(path);
