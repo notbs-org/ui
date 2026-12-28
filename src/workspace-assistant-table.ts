@@ -94,6 +94,11 @@ const codeLabels: Readonly<
     partly_paid: 'invoiceStatusPartlyPaid',
     overdue: 'invoiceStatusOverdue',
   },
+  recurring_invoice: {
+    active: 'recurringActive',
+    due: 'recurringDue',
+    ended: 'recurringEnded',
+  },
   invoice_export: {
     customer_invoices: 'taxExportReceivable',
     supplier_invoices: 'taxExportPayable',
