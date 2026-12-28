@@ -40,6 +40,7 @@ import {
   type OrderPurchaseOrder,
 } from './order-purchasing-api';
 import { Preferences } from './preferences';
+import { exact } from './part-quantity';
 import { ProposedOrders } from './proposed-orders';
 import { RecordCell, RecordList, type RecordColumn } from './record-list';
 import { articleLink, RecordLink } from './record-link';
@@ -507,7 +508,7 @@ export class BuildHome {
         label: t(label),
         numeric: true,
         sort: (part) => part[key],
-        value: (part) => this.pieces(part[key]),
+        value: (part) => this.pieces(part[key], part.unit),
       });
       return [
         {
@@ -691,7 +692,12 @@ export class BuildHome {
     const open = build.parts.filter((part) => part.inStock < part.needed);
     const shown = open
       .slice(0, 3)
-      .map((part) => `${part.needed - part.inStock} × ${part.name}`)
+      .map((part) => {
+        const short = exact(part.needed - part.inStock);
+        return part.unit === 'EA'
+          ? `${short} × ${part.name}`
+          : `${this.pieces(short, part.unit)} ${part.name}`;
+      })
       .join(', ');
     return open.length > 3
       ? `${shown} ${this.t()('buildMore').replace('{count}', `${open.length - 3}`)}`
@@ -702,7 +708,7 @@ export class BuildHome {
     return names.every((name) => this.held().includes(name));
   }
 
-  private pieces(value: number) {
-    return this.format().quantity(String(value), 'EA');
+  private pieces(value: number, unit = 'EA') {
+    return this.format().quantity(String(value), unit);
   }
 }

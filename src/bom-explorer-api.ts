@@ -1,6 +1,7 @@
 import { decodeTags, tagQuery } from './tag-values';
 import { validRevision, validSku, type RevisionPin } from './bom-pin';
 import { readBoundedJson } from './bounded-json';
+import { usedQuantity } from './part-quantity';
 import type { Message } from './messages';
 
 export const bomExplorerRoute = '/manufacturing/boms';
@@ -37,8 +38,9 @@ export interface BomLine {
   sku: string;
   name: string;
   revision?: string;
-  pieces: number;
-  unit: 'EA';
+  /** Per assembly, in the unit the part is counted in. */
+  quantity: string;
+  unit: string;
   kind: 'assembly' | 'component';
 }
 
@@ -290,19 +292,28 @@ export function bomSummary(value: unknown): BomSummary | null {
 function bomLine(value: unknown): BomLine | null {
   const row = object(value);
   if (!row) return null;
-  const { position, sku, name, revision, pieces, unit, kind } = row;
+  const { position, sku, name, revision, kind } = row;
+  const used = usedQuantity(row['quantity']);
   if (
     !integer(position) ||
     !validSku(sku) ||
     typeof name !== 'string' ||
-    !integer(pieces, 1, 1_000_000) ||
-    unit !== 'EA'
+    !used ||
+    row['unit'] !== used.unit
   )
     return null;
   if (kind === 'assembly' && validRevision(revision))
-    return { position, sku, name, revision, pieces, unit, kind };
+    return {
+      position,
+      sku,
+      name,
+      revision,
+      quantity: used.value,
+      unit: used.unit,
+      kind,
+    };
   return kind === 'component' && revision === undefined
-    ? { position, sku, name, pieces, unit, kind }
+    ? { position, sku, name, quantity: used.value, unit: used.unit, kind }
     : null;
 }
 

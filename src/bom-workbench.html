@@ -480,7 +480,7 @@
                       </span>
                     </td>
                     <td hlmTd class="num">
-                      {{ number(node.pieces_per_parent) }}
+                      {{ number(node.per_parent) }}
                     </td>
                     <td hlmTd class="num strong">
                       {{ number(node.quantity) }}
@@ -655,9 +655,9 @@
                               >{{ pinText(parent) }}</a
                             >
                             <span class="muted">{{ parent.name }}</span>
-                            <span class="qty tabular-nums"
-                              >× {{ usage.value.pieces.get(parent.sku) }}</span
-                            >
+                            <span class="qty tabular-nums">{{
+                              usedText(usage.value, parent.sku)
+                            }}</span>
                           </li>
                         }
                       </ul>

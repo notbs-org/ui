@@ -707,6 +707,11 @@ export class BomWorkbench {
   }
 
   // -- presentation --------------------------------------------------------
+  protected usedText(usage: UsedIn, sku: string) {
+    const used = usage.used.get(sku);
+    return used ? this.format().quantity(used.value, used.unit) : '';
+  }
+
   protected number(value: string | number) {
     return this.format().decimal(String(value));
   }
@@ -785,9 +790,14 @@ export class BomWorkbench {
 
   protected suggestion(finding: Finding) {
     const evidence = finding.evidence;
+    const amount = (value?: string, unit?: string) =>
+      value ? this.format().quantity(value, unit) : '';
     return this.t()(`bwS_${finding.code}` as Message)
-      .replace('{quantity}', this.number(evidence.quantity ?? ''))
-      .replace('{reference}', this.number(evidence.referenceQuantity ?? ''))
+      .replace('{quantity}', amount(evidence.quantity, evidence.unit))
+      .replace(
+        '{reference}',
+        amount(evidence.referenceQuantity, evidence.referenceUnit),
+      )
       .replace(
         '{replaces}',
         evidence.replaces

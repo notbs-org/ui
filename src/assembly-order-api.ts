@@ -1,5 +1,6 @@
 import { isArticleId } from './article-api';
 import { readBoundedJson } from './bounded-json';
+import { exact, partFigure, type PartFigure } from './part-quantity';
 import {
   ownerRead,
   ownerRequest,
@@ -43,6 +44,8 @@ export type AssemblyComponent = {
   sku: string;
   revision: string | null;
   name: string;
+  /** Of perUnit and quantity. */
+  unit: string;
   perUnit: number;
   quantity: number;
 };
@@ -78,6 +81,8 @@ export type AssemblyStockComponent = {
   lineId: string;
   sku: string;
   revision: string | null;
+  /** Of all figures here. */
+  unit: string;
   perUnit: number;
   needed: number;
   reserved: number;
@@ -119,26 +124,41 @@ function pieces(value: unknown): number | null {
     ? Number(value['value'])
     : null;
 }
+/** Figures of one part, all in the same unit; null when they are not. */
+function figures<K extends string>(
+  row: Record<string, unknown>,
+  names: Record<K, string>,
+): (Record<K, number> & { unit: string }) | null {
+  const read = Object.entries<string>(names).map(
+    ([key, name]) => [key, partFigure(row[name])] as const,
+  );
+  const unit = read[0]?.[1]?.unit;
+  return unit && read.every(([, figure]) => figure?.unit === unit)
+    ? ({
+        ...Object.fromEntries(
+          read.map(([key, figure]) => [key, figure?.value]),
+        ),
+        unit,
+      } as Record<K, number> & { unit: string })
+    : null;
+}
 const ea = (count: number) => ({ value: String(count), unit: 'EA' });
 
 function decodeComponent(value: unknown): AssemblyComponent | null {
   if (!object(value)) return null;
-  const perUnit = pieces(value['per_unit']);
-  const quantity = pieces(value['quantity']);
+  const read = figures(value, { perUnit: 'per_unit', quantity: 'quantity' });
   const { sku, name } = value;
   return typeof sku === 'string' &&
     skuPattern.test(sku) &&
     revision(value['revision']) &&
     typeof name === 'string' &&
     name.length <= 300 &&
-    perUnit !== null &&
-    quantity !== null
+    read
     ? {
         sku,
         revision: (value['revision'] as string | null | undefined) ?? null,
         name,
-        perUnit,
-        quantity,
+        ...read,
       }
     : null;
 }
@@ -251,33 +271,25 @@ export type AssemblyPage = NonNullable<ReturnType<typeof decodePage>>;
 function decodeStockComponent(value: unknown): AssemblyStockComponent | null {
   if (!object(value)) return null;
   const { sku } = value;
-  const perUnit = pieces(value['per_unit']);
-  const needed = pieces(value['needed']);
-  const reserved = pieces(value['reserved']);
-  const outstanding = pieces(value['outstanding']);
-  const consumed = pieces(value['consumed']);
-  const late = pieces(value['late']);
+  const read = figures(value, {
+    perUnit: 'per_unit',
+    needed: 'needed',
+    reserved: 'reserved',
+    outstanding: 'outstanding',
+    consumed: 'consumed',
+    late: 'late',
+  });
   return id(value['line_id']) &&
     typeof sku === 'string' &&
     skuPattern.test(sku) &&
     revision(value['product_revision']) &&
-    perUnit !== null &&
-    needed !== null &&
-    reserved !== null &&
-    outstanding !== null &&
-    consumed !== null &&
-    late !== null
+    read
     ? {
         lineId: value['line_id'].toLowerCase(),
         sku,
         revision:
           (value['product_revision'] as string | null | undefined) ?? null,
-        perUnit,
-        needed,
-        reserved,
-        outstanding,
-        consumed,
-        late,
+        ...read,
       }
     : null;
 }
@@ -450,7 +462,7 @@ export type AssemblyCompletionResult =
   | {
       kind: 'conflict';
       problem?: string;
-      missing: { sku: string; quantity: number }[];
+      missing: ({ sku: string } & PartFigure)[];
       piecesLeft: number | null;
     };
 
@@ -482,12 +494,12 @@ export async function completeAssemblyOrder(
       const facts = object(problem) ? problem : {};
       const missing = Array.isArray(facts['missing'])
         ? facts['missing'].slice(0, 100).flatMap((item: unknown) => {
-            const quantity = object(item) ? pieces(item['quantity']) : null;
+            const short = object(item) ? partFigure(item['quantity']) : null;
             return object(item) &&
               typeof item['sku'] === 'string' &&
               skuPattern.test(item['sku']) &&
-              quantity
-              ? [{ sku: item['sku'], quantity }]
+              short?.value
+              ? [{ sku: item['sku'], ...short }]
               : [];
           })
         : [];
@@ -556,7 +568,10 @@ export function buildable(stock: AssemblyStock, open: number): number {
   return stock.components.reduce(
     (most, component) =>
       component.perUnit > 0
-        ? Math.min(most, Math.floor(component.reserved / component.perUnit))
+        ? Math.min(
+            most,
+            Math.floor(exact(component.reserved / component.perUnit)),
+          )
         : most,
     open,
   );

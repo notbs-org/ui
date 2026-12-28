@@ -7,6 +7,7 @@ import {
   orderPurchasingGrants,
 } from './order-purchasing-api';
 import { ownerRead, type OwnerCall } from './owner-client';
+import { partFigure } from './part-quantity';
 
 // What building an own assembly still needs, net (core#905): finished
 // subassemblies cover their share, free parts, open purchase orders and drafts
@@ -31,6 +32,8 @@ export interface MaterialNeed {
   revision: string | null;
   name: string;
   built: boolean;
+  /** Of all figures here. */
+  unit: string;
   needed: number;
   inStock: number;
   onOrder: number;
@@ -63,30 +66,36 @@ function decodeNeed(value: unknown): MaterialNeed | null {
   const row = object(value);
   if (!row) return null;
   const { sku, product_revision: revision, name, built } = row;
-  const needed = pieces(row['needed']);
-  const inStock = pieces(row['in_stock']);
-  const onOrder = pieces(row['on_order']);
-  const drafted = pieces(row['drafted']);
-  const missing = pieces(row['missing']);
+  const [needed, inStock, onOrder, drafted, missing] = [
+    row['needed'],
+    row['in_stock'],
+    row['on_order'],
+    row['drafted'],
+    row['missing'],
+  ].map(partFigure);
   return validSku(sku) &&
     (revision === null || validRevision(revision)) &&
     typeof name === 'string' &&
     typeof built === 'boolean' &&
-    needed !== null &&
-    inStock !== null &&
-    onOrder !== null &&
-    drafted !== null &&
-    missing !== null
+    needed &&
+    inStock &&
+    onOrder &&
+    drafted &&
+    missing &&
+    [inStock, onOrder, drafted, missing].every(
+      ({ unit }) => unit === needed.unit,
+    )
     ? {
         sku,
         revision,
         name,
         built,
-        needed,
-        inStock,
-        onOrder,
-        drafted,
-        missing,
+        unit: needed.unit,
+        needed: needed.value,
+        inStock: inStock.value,
+        onOrder: onOrder.value,
+        drafted: drafted.value,
+        missing: missing.value,
       }
     : null;
 }

@@ -1,6 +1,12 @@
 import type { ExportSource } from './table-export';
 import { validRevision, validSku } from './bom-pin';
 import {
+  isMeasure,
+  isUnit,
+  usedQuantity,
+  type PartQuantity,
+} from './part-quantity';
+import {
   bomItems,
   bomReference,
   bomRequest,
@@ -37,7 +43,7 @@ export interface GrossQuantity extends Costing {
   name: string;
   revision?: string;
   quantity: string;
-  unit: 'EA';
+  unit: string;
 }
 
 export interface CostSummary {
@@ -115,7 +121,8 @@ function costSummary(value: unknown): CostSummary | null {
 export interface GrossNode extends GrossQuantity {
   kind: 'assembly' | 'component';
   path: string;
-  pieces_per_parent: number;
+  /** In the unit of the part, as `quantity` is. */
+  per_parent: string;
   effective?: boolean;
   children: GrossNode[];
 }
@@ -129,9 +136,8 @@ export interface GrossStructure {
   cost?: CostSummary;
 }
 
-function exactQuantity(value: unknown): value is string {
-  return typeof value === 'string' && /^[1-9]\d{0,39}$/.test(value);
-}
+const exactQuantity = (value: unknown, unit: unknown): value is string =>
+  isMeasure(value, unit) && value !== '0';
 
 export function validBomPieces(value: string) {
   return /^(?:[1-9]\d{0,5}|1000000)$/.test(value);
@@ -145,8 +151,8 @@ function grossQuantity(value: unknown): GrossQuantity | null {
   return validSku(sku) &&
     typeof name === 'string' &&
     (revision === undefined || validRevision(revision)) &&
-    exactQuantity(quantity) &&
-    unit === 'EA' &&
+    isUnit(unit) &&
+    exactQuantity(quantity, unit) &&
     costs
     ? { sku, name, revision, quantity, unit, ...costs }
     : null;
@@ -160,7 +166,8 @@ function grossNode(
   const row = object(value);
   const gross = grossQuantity(value);
   if (!row || !gross || level > 16 || row['level'] !== level) return null;
-  const { kind, path, pieces_per_parent, effective } = row;
+  const { kind, path, effective } = row;
+  const perParent = usedQuantity(row['quantity_per_parent']);
   const identifier = gross.revision
     ? `${gross.sku}/${gross.revision}`
     : gross.sku;
@@ -168,7 +175,7 @@ function grossNode(
     (kind !== 'assembly' && kind !== 'component') ||
     (kind === 'assembly') !== Boolean(gross.revision) ||
     path !== `${rootPath}>${identifier}` ||
-    !integer(pieces_per_parent, 1, 1_000_000) ||
+    perParent?.unit !== gross.unit ||
     (effective !== undefined && typeof effective !== 'boolean')
   )
     return null;
@@ -176,7 +183,14 @@ function grossNode(
     grossNode(child, level + 1, path),
   );
   if (!children || (kind === 'component' && children.length)) return null;
-  return { ...gross, kind, path, pieces_per_parent, effective, children };
+  return {
+    ...gross,
+    kind,
+    path,
+    per_parent: perParent.value,
+    effective,
+    children,
+  };
 }
 
 /** The tree of one revision as a file, priced where the page shows prices. */
@@ -259,7 +273,7 @@ export function readExplosion(
 
 export type UsageMode = 'paths' | 'direct' | 'top-level';
 interface UsageStep extends BomReference {
-  pieces: number;
+  used: PartQuantity;
   /** Not released yet; only when drafts were asked for. */
   draft: boolean;
 }
@@ -269,22 +283,22 @@ type UsageRow = {
   /** The use goes through a revision that is not released. */
   draft: boolean;
 } & (
-  | { kind: 'direct'; parent: BomReference; pieces: number }
+  | { kind: 'direct'; parent: BomReference; used: PartQuantity }
   | {
       kind: 'paths';
       top: BomReference;
       steps: UsageStep[];
       relation: 'direct' | 'indirect';
-      quantity: string;
+      used: PartQuantity;
     }
-  | { kind: 'top-level'; top: BomReference; count: number; quantity: string }
+  | { kind: 'top-level'; top: BomReference; count: number; used: PartQuantity }
 );
 
 function usageStep(value: unknown): UsageStep | null {
   const ref = bomReference(value);
-  const pieces = object(value)?.['pieces'];
-  return ref && integer(pieces, 1, 1_000_000)
-    ? { ...ref, pieces, draft: object(value)?.['draft'] === true }
+  const used = usedQuantity(object(value)?.['quantity']);
+  return ref && used
+    ? { ...ref, used, draft: object(value)?.['draft'] === true }
     : null;
 }
 
@@ -297,26 +311,28 @@ function usageRow(value: unknown, mode: UsageMode): UsageRow | null {
   const {
     cursor,
     relation,
-    pieces,
+    unit,
     quantity_per_top_level_piece: quantity,
     path_count: count,
   } = row;
   if (mode === 'direct') {
     const parent = bomReference(row['parent']);
-    return parent && relation === 'direct' && integer(pieces, 1, 1_000_000)
-      ? { kind: mode, cursor, draft, parent, pieces }
+    const used = usedQuantity(row['quantity']);
+    return parent && relation === 'direct' && used
+      ? { kind: mode, cursor, draft, parent, used }
       : null;
   }
   const top = bomReference(row['top_level']);
-  if (!top || !exactQuantity(quantity)) return null;
+  if (!top || !isUnit(unit) || !exactQuantity(quantity, unit)) return null;
+  const used = { value: quantity, unit };
   if (mode === 'top-level')
     return integer(count, 1)
-      ? { kind: mode, cursor, draft, top, count, quantity }
+      ? { kind: mode, cursor, draft, top, count, used }
       : null;
   const steps = bomItems(row['steps'], 16, usageStep);
   return steps?.[0]?.identifier === top.identifier &&
     (relation === 'direct' || relation === 'indirect')
-    ? { kind: mode, cursor, draft, top, steps, relation, quantity }
+    ? { kind: mode, cursor, draft, top, steps, relation, used }
     : null;
 }
 

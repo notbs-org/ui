@@ -40,6 +40,8 @@ import { buildPieces, versionName } from './bom-pin';
 import type { Message } from './messages';
 import { offerExport } from './table-export';
 import { Preferences } from './preferences';
+import type { PartQuantity } from './part-quantity';
+import { Values } from './values';
 import { Feedback, Section, StatusLabel } from './ui';
 
 type Structure =
@@ -58,8 +60,8 @@ type Structure =
 interface Way {
   id: string;
   steps: BomStep[];
-  /** Pieces of this article in the last step. */
-  pieces?: number;
+  /** How much of this article the last step takes. */
+  used?: PartQuantity;
   draft?: boolean;
 }
 
@@ -130,11 +132,11 @@ const maxWays = 4;
                     }}</nabs-status-label>
                   }
                   <span hlmBreadcrumbPage>{{ sku() }}</span>
-                  @if (way.pieces) {
+                  @if (way.used; as used) {
                     <span>{{
                       t()('articleUsedInPieces').replace(
                         '{pieces}',
-                        '' + way.pieces
+                        format().quantity(used.value, used.unit)
                       )
                     }}</span>
                   }
@@ -319,6 +321,7 @@ export class ArticleBom {
   /** The revision named by the link, such as the one an assembly pins. */
   readonly revision = input<string | null>(null);
   protected readonly t = inject(Preferences).t;
+  protected readonly format = inject(Values).format;
   private readonly api = inject(ArticleApi);
   private readonly router = inject(Router);
   private readonly remembered = inject(PiecesMemory);
@@ -346,7 +349,7 @@ export class ArticleBom {
       {
         id: 'trail',
         steps: [...trail],
-        pieces: uses.find((way) => way.id === id)?.pieces,
+        used: uses.find((way) => way.id === id)?.used,
       },
       ...uses.filter((way) => way.id !== id),
     ];
@@ -517,7 +520,7 @@ export class ArticleBom {
                 revision,
                 name,
               })),
-              pieces: row.steps.at(-1)?.pieces,
+              used: row.steps.at(-1)?.used,
               draft,
             });
           }

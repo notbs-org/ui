@@ -2,6 +2,7 @@ import { bomItems, integer, type BomDetailRecord } from './bom-explorer-api';
 import { validRevision } from './bom-pin';
 import { readBoundedJson } from './bounded-json';
 import { ownerRead, ownerRequest } from './owner-client';
+import { isMeasure, isUnit } from './part-quantity';
 import { receiptId } from './purchase-receipt-api';
 import {
   matches,
@@ -32,8 +33,6 @@ export function eligibleStockRunBom(bom: BomDetailRecord) {
 
 const skuPattern = /^[A-Z0-9-]{1,32}(?![\s\S])/;
 export const shortfallPattern = /^(?:0|[1-9][0-9]{0,5})(?![\s\S])/;
-const piecesPattern = /^(?:0|[1-9]\d{0,9})$/;
-const deltaPattern = /^-?(?:[1-9][0-9]{0,5}|1000000)(?![\s\S])/;
 
 export interface StockRunPosition {
   warehouse_id: string;
@@ -43,7 +42,9 @@ export interface StockRunPosition {
 interface StockRunItem {
   sku: string;
   revision: string | null;
+  /** In the unit the part is counted in. */
   quantity: string;
+  unit: string;
 }
 
 export interface StockRunActuals extends StockRunPosition {
@@ -105,22 +106,28 @@ export function sameStockRunActuals(
         (candidate) =>
           item.sku === candidate.sku &&
           item.revision === candidate.revision &&
-          item.quantity === candidate.quantity,
+          item.quantity === candidate.quantity &&
+          item.unit === candidate.unit,
       ),
     )
   );
 }
 
-function decodeItem(
-  value: unknown,
-  quantityPattern: RegExp,
-): StockRunItem | null {
+function decodeItem(value: unknown, signed = false): StockRunItem | null {
   if (!object(value)) return null;
-  const { sku, revision, quantity } = value;
+  // Runs recorded before parts had units of their own name none.
+  const { sku, revision, quantity, unit = 'EA' } = value;
+  const size =
+    signed && typeof quantity === 'string'
+      ? quantity.replace(/^-/, '')
+      : quantity;
   return matches(sku, skuPattern) &&
     (revision === null || validRevision(revision)) &&
-    matches(quantity, quantityPattern)
-    ? { sku, revision, quantity }
+    typeof quantity === 'string' &&
+    isUnit(unit) &&
+    isMeasure(size, unit) &&
+    size !== '0'
+    ? { sku, revision, quantity, unit }
     : null;
 }
 
@@ -158,9 +165,7 @@ function decodeCompletion(
     good_output,
     unexplained_shortfall,
   } = value;
-  const inputs = bomItems(value['inputs'], 32, (item) =>
-    decodeItem(item, warehousePieces),
-  );
+  const inputs = bomItems(value['inputs'], 32, (item) => decodeItem(item));
   const built = value['article_version'];
   const version =
     object(built) && typeof built['label'] === 'string' ? built['label'] : null;
@@ -212,7 +217,7 @@ function decodeCompletion(
 }
 
 function decodeMovement(value: unknown): StockRunMovement | null {
-  const item = decodeItem(value, deltaPattern);
+  const item = decodeItem(value, true);
   return item && object(value) && receiptId(value['movement_id'])
     ? { ...item, movement_id: value['movement_id'] }
     : null;
@@ -300,16 +305,18 @@ export interface MissingInput {
   revision: string | null;
   needed: string;
   free: string;
+  unit: string;
 }
 
 function decodeMissing(value: unknown): MissingInput | null {
   if (!object(value)) return null;
-  const { sku, revision, needed, free } = value;
+  const { sku, revision, needed, free, unit = 'EA' } = value;
   return matches(sku, skuPattern) &&
     (revision === null || validRevision(revision)) &&
-    matches(needed, piecesPattern) &&
-    matches(free, piecesPattern)
-    ? { sku, revision, needed, free }
+    isUnit(unit) &&
+    isMeasure(needed, unit) &&
+    isMeasure(free, unit)
+    ? { sku, revision, needed, free, unit }
     : null;
 }
 

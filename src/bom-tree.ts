@@ -26,6 +26,7 @@ import type { GrossNode } from './bom-analysis-api';
 import type { NetStatus } from './material-needs-api';
 import type { Message } from './messages';
 import { Preferences } from './preferences';
+import { Values } from './values';
 import { StatusLabel } from './ui';
 import { UnitPipe } from './unit-pipe';
 
@@ -223,7 +224,7 @@ function assemblies(nodes: readonly GrossNode[], depth: number): string[] {
             </span>
           </span>
           <span class="num cell first">
-            {{ number(node.pieces_per_parent) }}
+            {{ number(node.per_parent) }}
             <span class="cell-label">{{ t()('bomPerParent') }}</span>
           </span>
           <span class="num cell">
@@ -457,7 +458,7 @@ export class BomTree {
   readonly inspectable = input(false);
   readonly selected = output<BomNodeSelection>();
   protected readonly t = inject(Preferences).t;
-  private readonly locale = inject(Preferences).locale;
+  private readonly format = inject(Values).format;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly tone = statusTone;
   protected readonly labels = statusLabel;
@@ -519,9 +520,6 @@ export class BomTree {
   protected readonly totalLabel = computed(() =>
     this.t()('bomTreeTotal').replace('{pieces}', this.number(this.pieces())),
   );
-  private readonly numberFormat = computed(
-    () => new Intl.NumberFormat(this.locale()),
-  );
   private readonly pending = signal<string | null>(null);
 
   constructor() {
@@ -545,11 +543,8 @@ export class BomTree {
       this.saved.set(memory, { open: this.open(), focus: path, left: path });
   }
 
-  protected number(value: number | string) {
-    // Exact integers from the owner; only grouping is localized.
-    return typeof value === 'number' || /^\d{1,15}$/.test(value)
-      ? this.numberFormat().format(Number(value))
-      : value;
+  protected number(value: string) {
+    return this.format().decimal(value);
   }
 
   protected indent(row: Row) {

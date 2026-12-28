@@ -80,6 +80,7 @@ type ComponentRow = {
   sku: string;
   revision: string | null;
   name: string;
+  unit: string;
   perUnit: number;
   needed: number | null;
   reserved: number | null;
@@ -769,6 +770,7 @@ export class AssemblyOrderDetail {
         sku: component.sku,
         revision: component.revision,
         name: component.name,
+        unit: component.unit,
         perUnit: component.perUnit,
         needed: held?.needed ?? null,
         reserved: held?.reserved ?? null,
@@ -789,7 +791,10 @@ export class AssemblyOrderDetail {
         key,
         label: t(label),
         numeric: true,
-        value: (row) => (row[key] === null ? '–' : String(row[key])),
+        value: (row) => {
+          const value = row[key];
+          return value === null ? '–' : this.partText(value, row.unit);
+        },
         sort: (row) => row[key],
       });
       return [
@@ -906,13 +911,25 @@ export class AssemblyOrderDetail {
     );
   }
 
+  /** "4", or "2.35 M" for a part that is not counted in pieces. */
+  private partText(value: number, unit: string) {
+    return this.format().quantity(
+      String(value),
+      unit === 'EA' ? undefined : unit,
+    );
+  }
+  /** "1 × SPR-2005", "2.35 M CABLE-10". */
+  private partList(value: number, part: { sku: string; unit: string }) {
+    return `${this.partText(value, part.unit)}${part.unit === 'EA' ? ' ×' : ''} ${part.sku}`;
+  }
+
   /** "Not in stock yet: 1 × SPR-2005." */
   protected readonly outstandingText = computed(() => {
     const stock = this.stockOf();
     if (!stock) return '';
     const list = stock.components
       .filter((component) => component.outstanding > 0)
-      .map((component) => `${component.outstanding} × ${component.sku}`);
+      .map((component) => this.partList(component.outstanding, component));
     return list.length
       ? this.t()('assemblyOutstandingHint').replace('{list}', list.join(', '))
       : '';
@@ -921,7 +938,7 @@ export class AssemblyOrderDetail {
   protected readonly lateText = computed(() => {
     const list = (this.stockOf()?.components ?? [])
       .filter((component) => component.late > 0)
-      .map((component) => `${component.late} × ${component.sku}`);
+      .map((component) => this.partList(component.late, component));
     return list.length
       ? this.t()('assemblyLate').replace('{list}', list.join(', '))
       : '';
@@ -1444,7 +1461,7 @@ export class AssemblyOrderDetail {
           this.t()('assemblyShort').replace(
             '{list}',
             result.missing
-              .map((item) => `${item.quantity} × ${item.sku}`)
+              .map((item) => this.partList(item.value, item))
               .join(', '),
           ),
         );

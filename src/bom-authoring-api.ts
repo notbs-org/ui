@@ -18,6 +18,7 @@ import {
   type StructureIssue,
 } from './bom-explorer-api';
 import { draftRevision, validRevision } from './bom-pin';
+import type { PartQuantity } from './part-quantity';
 
 export function readBomArticle(owner: BomOwner, sku: string) {
   const filter = { kind: 'sku', value: sku } as const;
@@ -50,7 +51,7 @@ export function createDraft(owner: BomOwner, sku: string, basedOn?: string) {
 }
 
 type VersionedChange =
-  | { kind: 'set'; sku: string; pieces: number; revision?: string }
+  | { kind: 'set'; sku: string; quantity: PartQuantity; revision?: string }
   | { kind: 'remove'; sku: string }
   | {
       kind: 'properties';
@@ -110,7 +111,7 @@ export function changeDraft(
           method: 'PUT',
           body: {
             ...version,
-            pieces: change.pieces,
+            quantity: change.quantity,
             revision: change.revision,
           },
         },

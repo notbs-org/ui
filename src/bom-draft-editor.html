@@ -282,15 +282,20 @@
           <label hlmLabel for="draft-line-quantity">{{
             t()('bomPieces')
           }}</label>
-          <input
-            hlmInput
-            #quantity
-            id="draft-line-quantity"
-            inputmode="numeric"
-            [formControl]="pieces"
-            maxlength="7"
-            required
-          />
+          <hlm-input-group>
+            <input
+              hlmInputGroupInput
+              #quantity
+              id="draft-line-quantity"
+              [attr.inputmode]="unit() === 'EA' ? 'numeric' : 'decimal'"
+              [formControl]="pieces"
+              maxlength="11"
+              required
+            />
+            <hlm-input-group-addon align="inline-end">
+              <span hlmInputGroupText>{{ unit() | nabsUnit }}</span>
+            </hlm-input-group-addon>
+          </hlm-input-group>
         </div>
         @if (versions()?.length) {
           <div class="field">

@@ -6,6 +6,7 @@ import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmRadioGroupImports } from '@spartan-ng/helm/radio-group';
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { HlmInput } from '@spartan-ng/helm/input';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { DateField } from './date-field';
@@ -34,7 +35,9 @@ import {
   validateDraft,
   type DraftReport,
 } from './bom-authoring-api';
-import { validBomPieces } from './bom-analysis-api';
+import { ArticleUnitRolesApi } from './article-unit-roles-api';
+import { quantityInput, typedQuantity } from './part-quantity';
+import { UnitPipe } from './unit-pipe';
 import {
   bomExplorerRoute,
   type BomDetailRecord,
@@ -63,6 +66,8 @@ type DraftChange = Parameters<typeof changeDraft>[2];
     HlmRadioGroupImports,
     HlmTextarea,
     HlmInput,
+    HlmInputGroupImports,
+    UnitPipe,
     HlmButton,
     HlmTooltip,
     DateField,
@@ -96,7 +101,11 @@ export class BomDraftEditor {
   readonly discarded = output<void>();
   readonly readCurrent = output<void>();
   protected readonly t = inject(Preferences).t;
+  private readonly locale = inject(Preferences).locale;
   private readonly format = inject(Values).format;
+  private readonly unitRoles = inject(ArticleUnitRolesApi);
+  /** What the chosen article is counted in. */
+  protected readonly unit = signal('EA');
   protected readonly busy = signal(false);
   protected readonly needsRead = signal(false);
   protected readonly notice = signal<Message | null>(null);
@@ -149,12 +158,12 @@ export class BomDraftEditor {
           `${line.name} · ${line.sku}${line.revision ? ` ${versionName(t, line.revision)}` : ''}`,
       },
       {
-        key: 'pieces',
+        key: 'quantity',
         label: t('bomPieces'),
         numeric: true,
         summary: 'figure',
-        value: (line) => this.format().quantity(String(line.pieces), 'EA'),
-        sort: (line) => line.pieces,
+        value: (line) => this.format().quantity(line.quantity, line.unit),
+        sort: (line) => Number(line.quantity),
       },
       { key: 'actions', label: t('salesActions'), hiddenLabel: true },
     ];
@@ -188,7 +197,8 @@ export class BomDraftEditor {
     if (
       component &&
       (!line ||
-        this.pieces.value.trim() !== String(line.pieces) ||
+        (this.typedAmount(line.unit) ?? this.pieces.value.trim()) !==
+          line.quantity ||
         this.revision.value !== (line.revision ?? ''))
     )
       pending.push('line');
@@ -283,33 +293,54 @@ export class BomDraftEditor {
     this.component.set(article);
     this.revision.reset();
     this.pieces.reset();
-    void this.readComponentVersions(article?.sku);
+    void this.readComponentVersions(article);
   }
 
   /** A subassembly is used in its newest released version unless the person
    * chooses another one. */
-  private async readComponentVersions(sku?: string, chosen?: string) {
+  private async readComponentVersions(article: Article | null) {
+    this.unit.set('EA');
+    const sku = article?.sku;
     this.versions.set(sku ? null : []);
     if (!sku) return;
     const owner = this.connect()(this.lifetime.signal);
-    const found = await this.bomArticles.read(owner, [sku]);
+    const [found, roles] = await Promise.all([
+      this.bomArticles.read(owner, [sku]),
+      this.unitRoles.read(article.id, this.lifetime.signal),
+    ]);
     if (!owner.current() || this.component()?.sku !== sku) return;
     // Unreadable: the owner still refuses a version that does not exist.
     const versions = found?.get(sku) ?? [];
     this.versions.set(versions);
-    if (!chosen && versions.length)
+    // An assembly is always counted in pieces, as is an article without units.
+    if (!versions.length && roles.kind === 'ready')
+      this.unit.set(roles.value.stock.unit);
+    if (versions.length)
       this.revision.setValue(
         (versions.find(({ status }) => status === 'released') ?? versions[0])
           .revision,
       );
   }
 
+  private async readLineVersions(sku: string) {
+    this.versions.set(null);
+    const owner = this.connect()(this.lifetime.signal);
+    const found = await this.bomArticles.read(owner, [sku]);
+    if (owner.current() && this.component()?.sku === sku)
+      this.versions.set(found?.get(sku) ?? []);
+  }
+
+  private typedAmount(unit: string) {
+    return typedQuantity(this.pieces.value, unit, this.locale());
+  }
+
   protected edit(line: BomLine, quantity: HTMLInputElement) {
     this.lineInvalid.set(false);
     this.component.set(line);
     this.revision.setValue(line.revision ?? '');
-    this.pieces.setValue(String(line.pieces));
-    void this.readComponentVersions(line.sku, line.revision);
+    this.unit.set(line.unit);
+    this.pieces.setValue(quantityInput(line.quantity, this.locale()));
+    void this.readLineVersions(line.sku);
     quantity.focus();
   }
 
@@ -319,14 +350,16 @@ export class BomDraftEditor {
     if (!component || !this.canPick() || !this.versions()) return;
     // An empty required field is marked and counted by the form.
     const empty = blank(this.pieces.value);
-    this.lineInvalid.set(!empty && !validBomPieces(this.pieces.value));
+    const unit = this.unit();
+    const quantity = this.typedAmount(unit);
+    this.lineInvalid.set(!empty && !quantity);
     // "Save changes" at the top also leads here, so go to the field.
     if (this.lineInvalid()) this.quantity().nativeElement.focus();
-    if (empty || this.lineInvalid()) return;
+    if (empty || !quantity) return;
     void this.change({
       kind: 'set',
       sku: component.sku,
-      pieces: Number(this.pieces.value),
+      quantity: { value: quantity, unit },
       revision: revision || undefined,
     });
   }

@@ -33,6 +33,7 @@ import { BomProcess } from './bom-process';
 import { pinName, validRevision, validSku, type RevisionPin } from './bom-pin';
 import { offerExport } from './table-export';
 import { Preferences } from './preferences';
+import { Values } from './values';
 import { recordLinkScope } from './record-links';
 import {
   ContextPanel,
@@ -167,6 +168,7 @@ export class BomAnalysis {
   });
   private readonly result = signal<AnalysisResult | null>(null);
   /** Uses in released assemblies first, uses in drafts on their own. */
+  protected readonly format = inject(Values).format;
   protected readonly usageGroups = computed(() => {
     const items = this.usage()?.items ?? [];
     return [false, true]

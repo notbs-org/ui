@@ -24,6 +24,7 @@ import { BusinessDocuments } from './business-documents';
 import { documentReadGrant } from './documents-api';
 import type { Message } from './messages';
 import { Preferences } from './preferences';
+import { exact } from './part-quantity';
 import { articleLink, RecordLink } from './record-link';
 import { recordScopeQuery } from './record-links';
 import { RecordList, type RecordColumn } from './record-list';
@@ -48,6 +49,7 @@ interface Used {
   sku: string;
   revision: string | null;
   name: string;
+  unit: string;
   used: number;
   expected: number | null;
 }
@@ -379,22 +381,26 @@ export class StockRunDetail {
         ?.movements.filter((row) => row.quantity.startsWith('-'))
         .map((row) => ({ ...row, quantity: row.quantity.slice(1) }));
     return (
-      inputs?.map(({ sku, revision, quantity }) => {
+      inputs?.map(({ sku, revision, quantity, unit }) => {
         const line = this.bom()?.lines.find((row) => row.sku === sku);
         return {
           sku,
           revision,
           name: line?.name ?? sku,
+          unit,
           used: Number(quantity),
           expected:
-            run && line ? line.pieces * Number(run.planned_output) : null,
+            run && line
+              ? exact(Number(line.quantity) * Number(run.planned_output))
+              : null,
         };
       }) ?? null
     );
   });
   protected readonly columns = computed((): RecordColumn<Used>[] => {
     const t = this.t();
-    const pieces = (value: number) => this.format().quantity(`${value}`, 'EA');
+    const amount = (value: number, unit?: string) =>
+      this.format().quantity(`${value}`, unit);
     return [
       {
         key: 'article',
@@ -414,7 +420,7 @@ export class StockRunDetail {
               label: t('stockRunExpected'),
               numeric: true,
               value: (row: Used) =>
-                row.expected === null ? '' : pieces(row.expected),
+                row.expected === null ? '' : amount(row.expected, row.unit),
             },
           ]
         : []),
@@ -424,11 +430,12 @@ export class StockRunDetail {
         numeric: true,
         summary: 'figure',
         value: (row) => {
-          const extra = row.expected === null ? 0 : row.used - row.expected;
+          const extra =
+            row.expected === null ? 0 : exact(row.used - row.expected);
           const note = extra
-            ? ` (${t(extra > 0 ? 'stockRunMore' : 'stockRunLess').replace('{count}', `${Math.abs(extra)}`)})`
+            ? ` (${t(extra > 0 ? 'stockRunMore' : 'stockRunLess').replace('{count}', amount(Math.abs(extra), row.unit === 'EA' ? undefined : row.unit))})`
             : '';
-          return pieces(row.used) + note;
+          return amount(row.used, row.unit) + note;
         },
       },
     ];
@@ -456,8 +463,8 @@ export class StockRunDetail {
   protected lacks(part: MissingInput) {
     const { quantity } = this.format();
     return this.t()('stockRunLacks')
-      .replace('{needed}', quantity(part.needed, 'EA'))
-      .replace('{free}', quantity(part.free, 'EA'));
+      .replace('{needed}', quantity(part.needed, part.unit))
+      .replace('{free}', quantity(part.free, part.unit));
   }
 
   protected reload() {

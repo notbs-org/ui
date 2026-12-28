@@ -2,6 +2,7 @@ import { pooled } from './article-insights-api';
 import { readBomArticle } from './bom-authoring-api';
 import { readWhereUsed, type GrossNode } from './bom-analysis-api';
 import type { BomOwner, BomReference } from './bom-explorer-api';
+import type { PartQuantity } from './part-quantity';
 import { drawingKind } from './document-types';
 import { documentGrants, listDocuments } from './documents-api';
 import {
@@ -110,7 +111,8 @@ export async function readPositionFacts(
 
 export interface UsedIn {
   parents: BomReference[];
-  pieces: Map<string, number>;
+  /** How much each parent takes. */
+  used: Map<string, PartQuantity>;
   complete: boolean;
 }
 
@@ -120,7 +122,7 @@ export async function readUsedIn(
   sku: string,
 ): Promise<UsedIn | null> {
   const parents = new Map<string, BomReference>();
-  const pieces = new Map<string, number>();
+  const used = new Map<string, PartQuantity>();
   let after: string | null = null;
   for (let page = 0; page < 5; page++) {
     const result = await readWhereUsed(owner, { sku }, 'direct', '', after);
@@ -128,11 +130,11 @@ export async function readUsedIn(
     for (const row of result.value.items)
       if (row.kind === 'direct' && !parents.has(row.parent.sku)) {
         parents.set(row.parent.sku, row.parent);
-        pieces.set(row.parent.sku, row.pieces);
+        used.set(row.parent.sku, row.used);
       }
     if (!result.value.next)
-      return { parents: [...parents.values()], pieces, complete: true };
+      return { parents: [...parents.values()], used, complete: true };
     after = result.value.next;
   }
-  return { parents: [...parents.values()], pieces, complete: false };
+  return { parents: [...parents.values()], used, complete: false };
 }

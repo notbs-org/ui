@@ -81,7 +81,7 @@ export const stockRunEn = {
   stockRunWarehouse: 'Warehouse',
   stockRunNoBin: 'Choose the location first.',
   stockRunInvalidActuals:
-    'Enter whole pieces from 1, and no more good pieces than started.',
+    'Enter whole pieces from 1, and no more good pieces than started. Metres, kilograms and the like take up to three decimals.',
   stockRunUncertain:
     'The answer was lost. Try again; the same report is never counted twice.',
   stockRunReplay: 'Try again',
@@ -196,7 +196,7 @@ export const stockRunDe: typeof stockRunEn = {
   stockRunWarehouse: 'Lager',
   stockRunNoBin: 'Wähle zuerst den Lagerplatz.',
   stockRunInvalidActuals:
-    'Gib ganze Stück ab 1 ein und höchstens so viele gute wie begonnen.',
+    'Gib ganze Stück ab 1 ein und höchstens so viele gute wie begonnen. Bei Meter, Kilogramm und Ähnlichem gehen bis zu drei Stellen nach dem Komma.',
   stockRunUncertain:
     'Die Antwort ging verloren. Versuche es noch einmal; dieselbe Meldung zählt nie doppelt.',
   stockRunReplay: 'Noch einmal versuchen',

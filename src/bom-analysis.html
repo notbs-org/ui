@@ -139,7 +139,7 @@
                 <nabs-article-version [label]="assembly.revision" /> ·
                 {{ assembly.name }}
               </dt>
-              <dd>{{ assembly.quantity }} {{ assembly.unit | nabsUnit }}</dd>
+              <dd>{{ format().quantity(assembly.quantity, assembly.unit) }}</dd>
             }
           </dl>
         </nabs-section>
@@ -172,9 +172,9 @@
                 <dt>{{ t()('bomPath') }}</dt>
                 <dd>{{ node.path }}</dd>
                 <dt>{{ t()('bomPerParent') }}</dt>
-                <dd>{{ node.pieces_per_parent }} {{ node.unit | nabsUnit }}</dd>
+                <dd>{{ format().quantity(node.per_parent, node.unit) }}</dd>
                 <dt>{{ t()('bomExtended') }}</dt>
-                <dd>{{ node.quantity }} {{ node.unit | nabsUnit }}</dd>
+                <dd>{{ format().quantity(node.quantity, node.unit) }}</dd>
                 @if (node.effective !== undefined) {
                   <dt>{{ t()('bomEffectiveOn') }}</dt>
                   <dd>
@@ -245,7 +245,7 @@
                       [queryParams]="access.scopeQuery()"
                       >{{ pinText(row.parent) }} · {{ row.parent.name }}</a
                     >
-                    · {{ row.pieces }} {{ 'EA' | nabsUnit }}
+                    · {{ format().quantity(row.used.value, row.used.unit) }}
                     {{ t()('bomPerParent') }}
                   </li>
                 }
@@ -260,7 +260,7 @@
                           : 'bomUsageIndirect'
                       )
                     }}
-                    · {{ row.quantity }} {{ 'EA' | nabsUnit }}
+                    · {{ format().quantity(row.used.value, row.used.unit) }}
                     {{ t()('bomPerRoot') }}
                     <ol>
                       @for (step of row.steps; track $index) {
@@ -270,7 +270,10 @@
                             [queryParams]="access.scopeQuery()"
                             >{{ pinText(step) }} · {{ step.name }}</a
                           >
-                          · {{ step.pieces }} {{ 'EA' | nabsUnit }}
+                          ·
+                          {{
+                            format().quantity(step.used.value, step.used.unit)
+                          }}
                           {{ t()('bomPerParent') }}
                         </li>
                       }
@@ -284,7 +287,7 @@
                       [queryParams]="access.scopeQuery()"
                       >{{ pinText(row.top) }} · {{ row.top.name }}</a
                     >
-                    · {{ row.quantity }} {{ 'EA' | nabsUnit }}
+                    · {{ format().quantity(row.used.value, row.used.unit) }}
                     {{ t()('bomPerRoot') }} · {{ t()('bomPathCount') }}:
                     {{ row.count }}
                   </li>

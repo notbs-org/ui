@@ -184,7 +184,7 @@ const en = {
   ...articleStructureEn,
   bomReadGrant: 'You may not see BOMs in this company.',
   bomComponentInvalid:
-    'Choose a single part, or enter the revision of an assembly. Enter 1–1,000,000 whole pieces.',
+    'Enter up to 1,000,000: whole pieces, or at most three decimals for metres, kilograms and the like.',
   bomDuplicate:
     'That article no. and revision are already in use. Nothing was changed.',
   bomRejected:
@@ -1147,7 +1147,7 @@ const de: typeof en = {
   ...articleStructureDe,
   bomReadGrant: 'Du darfst in dieser Firma keine Stücklisten sehen.',
   bomComponentInvalid:
-    'Wähle ein Einzelteil oder gib die Revision einer Baugruppe ein. Gib 1–1.000.000 ganze Stück ein.',
+    'Gib höchstens 1.000.000 ein: ganze Stück oder bei Meter, Kilogramm und Ähnlichem bis zu drei Stellen nach dem Komma.',
   bomDuplicate:
     'Artikelnummer und Revision sind schon belegt. Es wurde nichts geändert.',
   bomRejected:

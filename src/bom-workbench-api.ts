@@ -1,3 +1,4 @@
+import { isUnit } from './part-quantity';
 import {
   money,
   unitPrice,
@@ -43,7 +44,9 @@ export interface Finding {
   suggestion: string;
   evidence: {
     quantity?: string;
+    unit?: string;
     referenceQuantity?: string;
+    referenceUnit?: string;
     unitPrice?: UnitPrice;
     referenceUnitPrice?: UnitPrice;
     cost?: Money;
@@ -75,6 +78,8 @@ function finding(value: unknown): Finding | null {
   const { severity, code, sku, name, suggestion } = row;
   const quantity = evidence['quantity'];
   const referenceQuantity = evidence['reference_quantity'];
+  const unit = evidence['unit'];
+  const referenceUnit = evidence['reference_unit'];
   const percent = evidence['percent'];
   const replaces = optional(evidence['replaces'], (raw) => {
     const part = object(raw);
@@ -98,6 +103,8 @@ function finding(value: unknown): Finding | null {
     !text(suggestion, 1000) ||
     (quantity !== undefined && !text(quantity, 40)) ||
     (referenceQuantity !== undefined && !text(referenceQuantity, 40)) ||
+    (unit !== undefined && !isUnit(unit)) ||
+    (referenceUnit !== undefined && !isUnit(referenceUnit)) ||
     (percent !== undefined &&
       !(text(percent, 12) && /^[+-]?\d+$/.test(percent))) ||
     replaces === null ||
@@ -113,7 +120,9 @@ function finding(value: unknown): Finding | null {
     suggestion,
     evidence: {
       quantity,
+      unit,
       referenceQuantity,
+      referenceUnit,
       unitPrice: prices[0] ?? undefined,
       referenceUnitPrice: prices[1] ?? undefined,
       cost: costs[0] ?? undefined,

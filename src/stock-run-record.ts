@@ -27,7 +27,12 @@ import { ArticleVersionBadge, PartIcon } from './article-version';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import { readVersions } from './article-versions-api';
-import { bomExplorerRoute, readBomDetail } from './bom-explorer-api';
+import { exact, quantityInput, typedQuantity } from './part-quantity';
+import {
+  bomExplorerRoute,
+  readBomDetail,
+  type BomLine,
+} from './bom-explorer-api';
 import type { RevisionPin } from './bom-pin';
 import type { Message } from './messages';
 import { Preferences } from './preferences';
@@ -196,7 +201,7 @@ const pieces = (value = '') =>
                       {{
                         expected === null
                           ? '–'
-                          : format().quantity('' + expected, 'EA')
+                          : format().quantity('' + expected, line.unit)
                       }}
                     </div>
                     <div class="field">
@@ -208,8 +213,10 @@ const pieces = (value = '') =>
                         [id]="'run-used-' + i"
                         [formControlName]="i"
                         required
-                        inputmode="numeric"
-                        maxlength="7"
+                        [attr.inputmode]="
+                          line.unit === 'EA' ? 'numeric' : 'decimal'
+                        "
+                        maxlength="11"
                         autocomplete="off"
                         [attr.aria-describedby]="
                           deviation(i) ? 'run-deviation-' + i : null
@@ -293,6 +300,7 @@ export class StockRunRecord {
   private readonly lifetime = new AbortController();
   private readonly context = this.api.scopedContext();
   protected readonly t = inject(Preferences).t;
+  private readonly locale = inject(Preferences).locale;
   protected readonly format = inject(Values).format;
   protected readonly headers = computed(() => this.api.requestHeaders());
   protected readonly scope = computed(() => recordScopeQuery(this.api.grant()));
@@ -365,7 +373,9 @@ export class StockRunRecord {
   protected readonly expectations = computed(() => {
     const planned = this.values().planned ?? '';
     return (this.bom()?.lines ?? []).map((line) =>
-      warehousePieces.test(planned) ? line.pieces * Number(planned) : null,
+      warehousePieces.test(planned)
+        ? exact(Number(line.quantity) * Number(planned))
+        : null,
     );
   });
   protected readonly scrap = computed(() => {
@@ -382,7 +392,8 @@ export class StockRunRecord {
       const quantity = this.quantity();
       untracked(() => {
         this.used.clear({ emitEvent: false });
-        for (const _ of bom?.lines ?? []) this.used.push(pieces());
+        for (const line of bom?.lines ?? [])
+          this.used.push(this.usedField(line));
         this.form.markAsPristine();
         this.planned.setValue(quantity);
         this.propose();
@@ -397,6 +408,17 @@ export class StockRunRecord {
       .subscribe(() => this.propose());
   }
 
+  private usedField({ unit }: BomLine) {
+    return new FormControl('', {
+      nonNullable: true,
+      validators: [
+        Validators.required,
+        ({ value }) =>
+          typedQuantity(value, unit, this.locale()) ? null : { pattern: true },
+      ],
+    });
+  }
+
   /** What the bill of materials says, in every field nobody has typed in. */
   private propose() {
     const planned = this.planned.value;
@@ -405,19 +427,34 @@ export class StockRunRecord {
     this.bom()?.lines.forEach((line, index) => {
       const control = this.used.at(index);
       if (control.pristine)
-        control.setValue(String(line.pieces * Number(planned)));
+        control.setValue(
+          quantityInput(
+            String(exact(Number(line.quantity) * Number(planned))),
+            this.locale(),
+          ),
+        );
     });
   }
 
   protected deviation(index: number) {
     const expected = this.expectations()[index];
-    const used = this.values().used?.[index] ?? '';
-    if (expected === null || !warehousePieces.test(used)) return null;
-    const difference = Number(used) - expected;
+    const line = this.bom()?.lines[index];
+    const used = line
+      ? typedQuantity(
+          this.values().used?.[index] ?? '',
+          line.unit,
+          this.locale(),
+        )
+      : null;
+    if (!line || expected === null || used === null) return null;
+    const difference = exact(Number(used) - expected);
     return difference
       ? this.t()(difference > 0 ? 'stockRunMore' : 'stockRunLess').replace(
           '{count}',
-          String(Math.abs(difference)),
+          this.format().quantity(
+            String(Math.abs(difference)),
+            line.unit === 'EA' ? undefined : line.unit,
+          ),
         )
       : null;
   }
@@ -497,7 +534,8 @@ export class StockRunRecord {
       inputs: bom.lines.map((line, index) => ({
         sku: line.sku,
         revision: line.revision ?? null,
-        quantity: used[index],
+        quantity: typedQuantity(used[index], line.unit, this.locale()) ?? '',
+        unit: line.unit,
       })),
       ...(this.versions().length > 1 && version
         ? { article_version_id: version }
