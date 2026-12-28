@@ -410,6 +410,7 @@ test('fixture: a purchase order later than the customer date is no all-clear', a
     'Everything is ordered or in stock, but NM-1000 comes 6 days too late (Jan 12, 2027).',
   );
   await expect(main).not.toContainText('Nothing is missing for this order.');
+  await expect(main).not.toContainText('Not ordered yet');
   await expect(
     main
       .getByRole('table', { name: 'What is missing' })
@@ -819,6 +820,20 @@ test('fixture: a proposal in whole purchase units shows both quantities and what
   const proposal = main.getByRole('article', { name: 'Synthetic Drive Works' });
   await expect(proposal).toContainText('1 CASE (100 EA) × NM-1000');
   await expect(proposal).toContainText('2 EA needed');
+});
+
+test('fixture: drafted parts are not ordered yet', async ({
+  page,
+  baseURL,
+}) => {
+  const { state } = await serve(page, baseURL);
+  state.inStock = true;
+  state.drafted = true;
+  await visit(page, detail);
+  const main = page.getByRole('main');
+  await expect(main).toContainText('Not ordered yet, only drafted: 2');
+  await expect(main).not.toContainText('Everything is ordered or in stock');
+  await expect(main).not.toContainText('Nothing is missing for this order.');
 });
 
 test('fixture: an order that lies in stock shows no purchase steps', async ({

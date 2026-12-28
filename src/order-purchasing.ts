@@ -189,7 +189,11 @@ const readFailures = {
         @if (!anyMissing()) {
           @if (!toAssemble().length && !cancelled()) {
             <p>
-              @if (late(); as part) {
+              @if (onlyDrafted(); as parts) {
+                {{
+                  t()('orderPurchasingOnlyDrafted').replace('{parts}', parts)
+                }}
+              } @else if (late(); as part) {
                 {{ t()('orderPurchasingAllLate').replace('{late}', part) }}
               } @else {
                 {{ t()('orderPurchasingNothingMissing') }}
@@ -941,6 +945,16 @@ export class OrderPurchasing {
   /** Something a supplier can deliver is missing. */
   protected readonly anyMissing = computed(
     () => this.missing().length > this.toAssemble().length,
+  );
+  /** On a draft nothing is ordered yet: waiting would leave it lying. */
+  protected readonly onlyDrafted = computed(() =>
+    (this.availability()?.parts ?? [])
+      .filter((part) => part.drafted !== '0')
+      .map(
+        (part) =>
+          `${this.format().quantity(part.drafted ?? '0')} × ${part.sku}`,
+      )
+      .join(', '),
   );
   readonly canOrderParts = computed(() => this.anyMissing() && this.canDraft());
   /** Nothing is to buy, only own assemblies are missing. */
