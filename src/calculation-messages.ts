@@ -241,6 +241,7 @@ export const calculationEn = {
   versionDiscardHelp:
     'The draft and its calculation are deleted. Version {version} stays as it is.',
   versionIssue: 'Issue version {version}',
+  quotationAnswer: 'Customer’s answer to version {version}',
   versionIssueNote:
     'Version {next} replaces version {version} under the same number. Version {version} stays readable; the customer can then only accept version {next}.',
   versionReplaced: 'Replaced',
@@ -531,6 +532,7 @@ export const calculationDe: typeof calculationEn = {
   versionDiscardHelp:
     'Der Entwurf und seine Kalkulation werden gelöscht. Version {version} bleibt, wie sie ist.',
   versionIssue: 'Version {version} ausgeben',
+  quotationAnswer: 'Kundenantwort zu Version {version}',
   versionIssueNote:
     'Version {next} ersetzt Version {version} unter derselben Nummer. Version {version} bleibt lesbar, annehmen kann der Kunde dann nur noch Version {next}.',
   versionReplaced: 'Ersetzt',

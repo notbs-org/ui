@@ -55,6 +55,37 @@ const history = (over: object = {}) => ({
   truncated: false,
   ...over,
 });
+const pieces = (value: string) => ({ value, unit: 'EA' });
+const lastOrder = {
+  purchase_order_id: id(103),
+  purchase_order_number: 'PO-00000003',
+  sales_order_id: null,
+  revision: 2,
+  state: 'received',
+  supplier: plates,
+  currency: 'EUR',
+  total: { amount: '8.80', currency: 'EUR' },
+  expected_date: '2026-12-20',
+  due_date: '2026-12-20',
+  due_date_source: 'expected',
+  overdue: false,
+  lines: [
+    {
+      line_id: id(104),
+      sku: article.sku,
+      product_revision: null,
+      name: article.name,
+      quantity: pieces('2'),
+      received: pieces('2'),
+      unit_price: price('4.4'),
+      net: { amount: '8.80', currency: 'EUR' },
+      lead_time_days: 5,
+    },
+  ],
+  created_at: '2026-12-14T08:00:00Z',
+  issued_at: '2026-12-14T09:00:00Z',
+  cancellation: null,
+};
 const grants = [
   'master-data.article.read',
   'procurement.purchase-order.read',
@@ -80,6 +111,10 @@ async function openArticle(
           longest_days: 16,
           deliveries: [],
         },
+      });
+    if (url.pathname === '/v1/procurement/order-purchase-orders')
+      return route.fulfill({
+        json: { items: [lastOrder], next_cursor: null },
       });
     if (url.pathname === '/v1/procurement/price-history') {
       asked.push(url.search.slice(1));
@@ -154,6 +189,10 @@ test('fixture: the key figures show whether the purchase price is good', async (
   expect(asked.at(-1)).toContain(`supplier_id=${steel.id}`);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+
+  // The last price on the page opens the same figures.
+  await page.getByRole('button', { name: 'EUR 4.40' }).click();
+  await expect(panel.getByTestId('current-price')).toBeVisible();
 });
 
 test('fixture: a rarely bought article opens with the period that has a trend', async ({

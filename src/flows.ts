@@ -268,8 +268,10 @@ const receipt: Flow = {
       text: 'flowReceiptOrderText',
       target: ['#goods-receipt-lines'],
       // The form opens first, so that its button says what will be booked.
-      fill: async (_, place) =>
-        place.querySelector<HTMLElement>('[data-step=receive]')?.click(),
+      fill: async () =>
+        document
+          .querySelector<HTMLElement>('main [data-step=receive]')
+          ?.click(),
     },
     {
       title: 'flowReceiptBook',

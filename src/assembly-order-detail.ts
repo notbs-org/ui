@@ -1390,8 +1390,12 @@ export class AssemblyOrderDetail {
   });
   protected readonly canFinish = computed(() => {
     const permissions = this.api.grant()?.permissions ?? [];
+    const order = this.order();
+    const stock = this.stockOf();
     return (
-      (this.order()?.open ?? 0) > 0 &&
+      !!order?.open &&
+      // Without a single complete set there is nothing to report.
+      (!stock || buildable(stock, order.open) > 0) &&
       permissions.includes(assemblyGrants.complete) &&
       permissions.includes(assemblyGrants.stock)
     );

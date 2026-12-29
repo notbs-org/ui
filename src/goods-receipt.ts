@@ -13,6 +13,7 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LucideCalendarCheck } from '@lucide/angular';
+import { HlmProgressImports } from '@spartan-ng/helm/progress';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { stepBy } from './actor-name';
 import { ArticleApi, salesOrderRead } from './article-api';
@@ -40,7 +41,6 @@ import { RecordLayout } from './record-layout';
 import { recordScopeQuery } from './record-links';
 import { RecordCell, RecordList, type RecordColumn } from './record-list';
 import { readSalesOrder, salesOrdersRoute } from './sales-api';
-import { TaskNavigator, type WorkTask } from './task-navigator';
 import {
   Feedback,
   ListPanel,
@@ -99,7 +99,7 @@ function received(
     RecordList,
     RouterLink,
     StatusLabel,
-    TaskNavigator,
+    HlmProgressImports,
   ],
   host: { class: 'grid min-w-0 gap-(--section-gap)' },
   template: `
@@ -139,13 +139,6 @@ function received(
       @let order = saved.order;
       @let status = saved.receipts;
       <nabs-record-layout>
-        <nabs-task-navigator
-          aside
-          id="goods-receipt-tasks"
-          [label]="t()('recordTasks')"
-          [tasks]="tasks()"
-          [current]="currentTask()"
-        />
         <section
           id="goods-receipt-facts"
           class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]"
@@ -170,6 +163,34 @@ function received(
           @if (order.state === 'cancelled') {
             <p>{{ t()('goodsReceiptCancelled') }}</p>
           }
+          @if (progress(); as state) {
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div class="grid min-w-0 flex-1 basis-60 gap-2">
+                <p
+                  class="m-0 text-xl font-semibold text-foreground tabular-nums"
+                >
+                  {{ state.text }}
+                </p>
+                <hlm-progress
+                  class="h-2 max-w-md"
+                  [value]="state.percent"
+                  [attr.aria-label]="state.text"
+                  ><hlm-progress-indicator
+                /></hlm-progress>
+              </div>
+              @if (canBook()) {
+                <a
+                  hlmBtn
+                  data-step="receive"
+                  [routerLink]="[route, order.number ?? order.id, 'new']"
+                  [queryParams]="scopeQuery()"
+                  ><nabs-action-icon action="receive" />{{
+                    t()('goodsReceiptBook')
+                  }}</a
+                >
+              }
+            </div>
+          }
           <dl
             class="m-0 grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dt]:text-muted-foreground"
           >
@@ -184,6 +205,14 @@ function received(
                 >
               } @else {
                 <bdi>{{ order.number }}</bdi>
+              }
+              @if (order.issuedAt; as at) {
+                <span class="text-sm text-muted-foreground">
+                  · {{ format().instant(at) }}
+                  @if (by(order); as actor) {
+                    · {{ actor }}
+                  }
+                </span>
               }
             </dd>
             <dt>{{ t()('goodsReceiptSupplier') }}</dt>
@@ -299,20 +328,6 @@ function received(
               {{ format().quantity(line.open, line.unit) }}
             </ng-template>
           </nabs-record-list>
-          @if (order.state === 'issued' || order.state === 'partly_received') {
-            @if (canBook()) {
-              <a
-                hlmBtn
-                class="mt-3 justify-self-start"
-                data-step="receive"
-                [routerLink]="[route, order.number ?? order.id, 'new']"
-                [queryParams]="scopeQuery()"
-                ><nabs-action-icon action="receive" />{{
-                  t()('goodsReceiptBook')
-                }}</a
-              >
-            }
-          }
         </section>
 
         <section
@@ -623,67 +638,42 @@ export class GoodsReceipt {
   protected by(step: { by: string | null; byName: string | null }) {
     return stepBy(this.t(), this.api.actorId(), step.by, step.byName);
   }
-  // Expected (the issued order) → each receipt as booked → what remains.
-  // Inventory records no bin for these receipts, so there is no bin step.
-  protected readonly tasks = computed((): WorkTask[] => {
+  /** What has come in, in the articles' unit or, where they differ, in lines. */
+  protected readonly progress = computed(() => {
     const saved = this.loaded();
-    if (!saved) return [];
-    const t = this.t();
-    const { order, receipts } = saved;
-    const expected = order.dueDate;
-    const booked = receipts.receipts;
-    const tasks: WorkTask[] = [
-      {
-        id: 'expected',
-        phase: t('stagePurchaseOrder'),
-        label: t('goodsReceiptStepExpected'),
-        icon: LucideCalendarCheck,
-        fragment: 'goods-receipt-facts',
-        state: order.issuedAt ? 'done' : 'open',
-        done: order.issuedAt
-          ? {
-              at: order.issuedAt,
-              by: this.by(order),
-              outcome: t('goodsReceiptExpectedFor').replace(
-                '{date}',
-                this.format().date(expected),
-              ),
-            }
-          : null,
-      },
-      ...booked.map((receipt, index): WorkTask => ({
-        id: `receipt-${receipt.id}`,
-        phase: t('stageGoodsReceipt'),
-        label:
-          booked.length > 1
-            ? t('goodsReceiptStepReceivedOf')
-                .replace('{n}', String(index + 1))
-                .replace('{total}', String(booked.length))
-            : t('goodsReceiptStepReceived'),
-        icon: purchaseDefinitions.receipt.icon,
-        fragment: `goods-receipt-${receipt.id}`,
-        state: 'done',
-        done: { at: receipt.recordedAt, by: this.by(receipt) },
-      })),
-    ];
-    if (receipts.state === 'open' && order.state !== 'cancelled')
-      tasks.push({
-        id: 'remaining',
-        phase: t('stageGoodsReceipt'),
-        label: booked.length
-          ? t('goodsReceiptStepRemaining')
-          : t('goodsReceiptStepRecord'),
-        icon: purchaseDefinitions.receipt.icon,
-        fragment: 'goods-receipt-lines',
-        state: 'open',
-      });
-    return tasks;
-  });
-  protected readonly currentTask = computed(() => {
-    const receipt = this.selected();
-    if (receipt) return `receipt-${receipt.id}`;
-    const tasks = this.tasks();
-    return (tasks.find((task) => task.state === 'open') ?? tasks.at(-1))?.id;
+    const lines = this.lines();
+    if (
+      !saved ||
+      !lines.length ||
+      !['issued', 'partly_received', 'received'].includes(saved.order.state)
+    )
+      return null;
+    const { quantity } = this.format();
+    const [{ unit }] = lines;
+    const alike = lines.every((line) => line.unit === unit);
+    const sum = (key: 'ordered' | 'received' | 'open') =>
+      lines.reduce((total, line) => exact(total + Number(line[key])), 0);
+    const [total, done, open] = alike
+      ? [sum('ordered'), sum('received'), sum('open')]
+      : [
+          lines.length,
+          lines.filter((line) => line.open === '0').length,
+          lines.filter((line) => line.open !== '0').length,
+        ];
+    const shown = (value: number) =>
+      alike ? quantity(String(value)) : String(value);
+    return {
+      percent: total ? Math.min(100, Math.round((done / total) * 100)) : 0,
+      text: this.t()(
+        alike ? 'goodsReceiptProgress' : 'goodsReceiptProgressLines',
+      )
+        .replace('{done}', shown(done))
+        .replace(
+          '{total}',
+          alike ? quantity(String(total), unit) : String(total),
+        )
+        .replace('{open}', shown(open)),
+    };
   });
   protected readonly columns = computed(
     (): RecordColumn<OrderPurchaseOrder>[] => {

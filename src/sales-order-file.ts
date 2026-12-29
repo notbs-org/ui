@@ -140,6 +140,7 @@ const failure = (kind: string) =>
         [links]="links()"
         [facts]="facts()"
         [factsTitle]="t()('salesOrderFileFacts')"
+        [factsAbove]="true"
         [hints]="hints()"
         [next]="next()"
         [tabs]="tabs()"
@@ -641,14 +642,41 @@ export class SalesOrderFile {
   protected readonly hints = computed((): FileHint[] => {
     const item = this.item();
     const locale = this.locale();
+    const file = this.timeline();
+    // A late purchase order is what the person has to look at first.
+    const linked = typeof file === 'object' ? file.links : [];
+    const records = [
+      ...linked.filter(({ record }) => record.kind === 'purchase-order'),
+      ...linked.filter(({ record }) => record.kind !== 'purchase-order'),
+    ].map(({ record }) => record);
+    const route =
+      typeof file === 'object'
+        ? salesRecordRoute(this.scopeQuery(), file)
+        : () => null;
     return (item?.reasons ?? [])
       .filter((reason) => reason.severity !== 'ok')
       .map((reason) => {
         const next = recordVariant(locale, reason, 'next');
+        const text = recordTitle(locale, reason);
+        const cause = records.find(
+          ({ number }) => !!number && text.includes(number),
+        );
+        const link = cause && route(cause);
         return {
           severity: reason.severity as FileHint['severity'],
-          text: recordTitle(locale, reason),
+          text,
           ...(next ? { next } : {}),
+          ...(cause && link
+            ? {
+                cause: {
+                  label: mailRecordLabel(this.t(), {
+                    kind: cause.kind,
+                    number: cause.number ?? null,
+                  }),
+                  ...link,
+                },
+              }
+            : {}),
         };
       });
   });

@@ -1280,6 +1280,18 @@ test('Lines take own prices, a flat rate and formatted texts, and keep them when
   const first = main.getByRole('group', { name: 'Line 1' });
   await choose(first, 'cabinet', /^LE-B-001/);
   await expect(first).toContainText('No catalog price. Enter a price.');
+  // Leaving the field never brings the earlier article back unnoticed.
+  const field = first.getByRole('combobox', { name: 'Article and version' });
+  await field.fill('nothing like it');
+  await field.press('Escape');
+  await expect(field).toHaveValue(/^LE-B-001/);
+  await field.fill('nothing like it');
+  await field.press('Tab');
+  await expect(field).toHaveValue('');
+  // A number typed in full counts as chosen, also before the hits are there.
+  await field.fill('le-b-001');
+  await field.press('Tab');
+  await expect(field).toHaveValue(/^LE-B-001/);
   await main.getByRole('button', { name: 'Create quotation' }).click();
   expect(sent).toHaveLength(0);
   await first.getByLabel('Unit price in EUR').fill('8900');
@@ -1619,7 +1631,7 @@ test('The quotation shows its sales flow and owner-backed tasks without implying
     'Customer decision',
   );
   await expect(
-    tasks.getByRole('button', { name: 'Accept and create order' }),
+    main.getByRole('button', { name: 'Accept and create order' }),
   ).toBeInViewport();
   await expect(tasks.getByRole('listitem').nth(1)).toContainText('by');
   expect(

@@ -61,6 +61,11 @@ import {
         align-items: start;
       }
     }
+    /* A record without steps gives the work the whole width. */
+    .frame.frame:has(> .aside:empty),
+    .frame.roomy:has(> .aside:empty) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   `,
 })
 export class RecordLayout {

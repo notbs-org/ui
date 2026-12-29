@@ -46,9 +46,6 @@ import { RecordCell, RecordList, type RecordColumn } from './record-list';
 import { statuses, Values } from './values';
 import { recordScopeQuery } from './record-links';
 import { exact } from './part-quantity';
-import { purchaseProcess } from './process-stages';
-import { ProcessStrip } from './process-strip';
-import { purchaseDirectoryRoute } from './purchase-directory-api';
 import { Feedback, StatusLabel } from './ui';
 import { RecordMail } from './record-mail';
 import { assemblableArticles, assemblyGrants } from './assembly-order-api';
@@ -91,7 +88,6 @@ const readFailures = {
     HlmButtonImports,
     Feedback,
     RouterLink,
-    ProcessStrip,
     StatusLabel,
     RecordCell,
     RecordMail,
@@ -108,12 +104,13 @@ const readFailures = {
       </h2>
       <!-- Everything in stock: there is nothing to buy and no such flow. -->
       @if (missing().length || orders()?.length) {
-        <nabs-process-strip
-          [label]="t()('purchaseFlow')"
-          [stages]="stages()"
-          current="need"
-          [sticky]="false"
-        />
+        <p class="mt-0 mb-3 flex flex-wrap items-center gap-2">
+          @for (part of standing(); track part.text) {
+            <nabs-status-label [tone]="part.tone">{{
+              part.text
+            }}</nabs-status-label>
+          }
+        </p>
       }
       @if (availability(); as current) {
         @if (current.blocked) {
@@ -755,46 +752,35 @@ export class OrderPurchasing {
   protected readonly proposal = signal<Proposal | null>(null);
   protected readonly orders = signal<OrderPurchaseOrder[] | null>(null);
   // The purchase this order needs, as Procurement reports its orders.
-  protected readonly stages = computed(() => {
+  /** Where buying stands, in one line: what is missing, on its way, late. */
+  protected readonly standing = computed(() => {
     const live = (this.orders() ?? []).filter(
-      (order) => order.state !== 'cancelled' && order.state !== 'draft',
+      ({ state }) => state === 'issued' || state === 'partly_received',
     );
-    const drafts = this.orders()?.some((order) => order.state === 'draft');
-    const scope = this.scopeQuery();
-    const first = live[0];
-    return purchaseProcess(this.t(), {
-      need: { state: this.missing().length ? 'current' : 'done' },
-      'purchase-order': {
-        link:
-          first && scope && this.api.canReadPurchaseOrders()
-            ? {
-                route: [purchaseDirectoryRoute, first.number ?? first.id],
-                queryParams: scope,
-              }
-            : null,
-        state: drafts ? 'current' : live.length ? 'done' : undefined,
-      },
-      confirmation: {
-        state: !live.length
-          ? undefined
-          : live.every((order) => order.confirmation)
-            ? 'done'
-            : live.every(
-                  (order) => order.confirmation || order.state === 'received',
-                )
-              ? undefined
-              : 'current',
-      },
-      receipt: {
-        state: !live.length
-          ? undefined
-          : live.every((order) => order.state === 'received')
-            ? 'done'
-            : live.some((order) => order.state === 'partly_received')
-              ? 'current'
-              : undefined,
-      },
-    });
+    const count = (state: OrderPurchaseOrder['state']) =>
+      this.orders()?.filter((order) => order.state === state).length ?? 0;
+    return (
+      [
+        [
+          'orderPurchasingCountMissing',
+          'warning',
+          // Own assemblies are built, not bought.
+          this.missing().length - this.toAssemble().length,
+        ],
+        ['orderPurchasingCountDraft', 'neutral', count('draft')],
+        ['orderPurchasingCountOrdered', 'neutral', live.length],
+        [
+          'orderPurchasingCountLate',
+          'error',
+          live.filter(({ overdue }) => overdue).length,
+        ],
+        ['orderPurchasingCountReceived', 'success', count('received')],
+      ] as const
+    ).flatMap(([message, tone, found]) =>
+      found
+        ? [{ tone, text: this.t()(message).replace('{count}', `${found}`) }]
+        : [],
+    );
   });
   protected readonly ordersMessage = signal<Message | null>(null);
   protected readonly writeMessage = signal<Message | null>(null);

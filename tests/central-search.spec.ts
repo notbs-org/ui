@@ -428,3 +428,37 @@ test('fixture: a page of the menu is found by its name and by other words for it
     page.getByRole('heading', { name: 'Import', level: 1 }),
   ).toBeVisible();
 });
+
+test('fixture: more articles than fit lead to the full article search', async ({
+  page,
+  baseURL,
+}) => {
+  const items = Array.from({ length: 5 }, (_, n) => ({
+    id: `00000000-0000-4000-8000-00000000000${n + 1}`,
+    sku: `MOTOR-${n + 1}`,
+    name: `Motor ${n + 1}`,
+    revision: 1,
+    management: { lifecycle: 'active', preferred: false },
+  }));
+  await openFixtureWorkspace(
+    page,
+    baseURL,
+    ['master-data.article.read'],
+    (route, url) =>
+      url.pathname === '/v1/articles:catalog'
+        ? route.fulfill({
+            json: { items, next_after: null, truncated: false },
+          })
+        : undefined,
+  );
+  const goal = await openWorkspaceSearch(page);
+  await goal.fill('motor');
+  const articles = workspaceSearchDialog(page).getByRole('group', {
+    name: 'Articles',
+  });
+  await expect(articles.getByRole('option')).toHaveCount(5);
+  await articles
+    .getByRole('option', { name: 'Show all articles for “motor”' })
+    .click();
+  await expect(page.getByRole('main')).toContainText('MOTOR-5');
+});

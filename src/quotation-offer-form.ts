@@ -254,6 +254,7 @@ const freeLine = () => {
                     [itemToString]="productLabel"
                     [filter]="serverFiltered"
                     (searchChange)="findArticle(line, $event)"
+                    (keydown.escape)="keepArticle(line)"
                   >
                     <hlm-combobox-input
                       class="min-h-(--control) max-[761px]:min-h-[44px]"
@@ -772,6 +773,8 @@ export class QuotationOfferForm {
     LineForm,
     { timer?: number; request?: AbortController }
   >();
+  /** What stands in a line's article field without a chosen hit. */
+  private readonly typed = new Map<LineForm, { text: string; left: boolean }>();
   // Saved lines stay selectable even when the catalog no longer lists them.
   private readonly catalogue = computed(() => {
     const catalog = new Map<string, Product>();
@@ -1111,9 +1114,16 @@ export class QuotationOfferForm {
 
   /** Finds articles by number or name in Master Data while typing. */
   protected findArticle(line: LineForm, search: string) {
-    stop(this.articleSearches.get(line) ?? {});
-    this.articleStatus.set(null);
     const text = search.trim();
+    // Closing the list empties the search: the typed text decides then.
+    if (!text && this.typed.has(line)) {
+      this.leave(line);
+      return;
+    }
+    if (text) this.typed.set(line, { text, left: false });
+    stop(this.articleSearches.get(line) ?? {});
+    this.articleSearches.delete(line);
+    this.articleStatus.set(null);
     const show = (found: string[]) =>
       this.searches.update((map) => new Map(map).set(line, { text, found }));
     show([]);
@@ -1124,6 +1134,10 @@ export class QuotationOfferForm {
       !this.api.credentialStillCurrent()
     )
       return;
+    const answered = () => {
+      this.articleSearches.delete(line);
+      if (this.typed.get(line)?.left) this.settle(line);
+    };
     const request = new AbortController();
     if (!this.matches(line).length) this.articleStatus.set('busy');
     this.articleSearches.set(line, {
@@ -1141,6 +1155,7 @@ export class QuotationOfferForm {
               ? 'quotationArticleDenied'
               : 'quotationArticleUnavailable',
           );
+          answered();
           return;
         }
         this.articleStatus.set(null);
@@ -1149,8 +1164,41 @@ export class QuotationOfferForm {
         const articles = found.articles.filter(({ sku }) => !products.has(sku));
         this.list(articles);
         show(articles.map(({ sku }) => `${sku}@`));
+        answered();
       }, searchDelay),
     });
+  }
+
+  /** The person left the field without choosing a hit. */
+  private leave(line: LineForm) {
+    const typed = this.typed.get(line);
+    if (!typed) return;
+    // The search still runs: its answer decides.
+    if (this.articleSearches.has(line)) typed.left = true;
+    else this.settle(line);
+  }
+
+  /** A number or name typed in full is chosen. Anything else leaves the field
+   * open: the earlier article must not come back unnoticed. */
+  private settle(line: LineForm) {
+    const text = this.typed.get(line)?.text.toLowerCase();
+    this.typed.delete(line);
+    this.searches.update((map) => {
+      const next = new Map(map);
+      next.delete(line);
+      return next;
+    });
+    const same = this.options().filter(
+      ({ key, label }) =>
+        label.toLowerCase() === text ||
+        key.split('@')[0]?.toLowerCase() === text,
+    );
+    line.controls.product.setValue((same.length === 1 && same[0]?.key) || '');
+  }
+
+  /** Escape gives the typed text up: the chosen article stays. */
+  protected keepArticle(line: LineForm) {
+    this.typed.delete(line);
   }
 
   private list(articles: { sku: string; name: string }[]) {
@@ -1197,6 +1245,7 @@ export class QuotationOfferForm {
     product.valueChanges
       .pipe(takeUntilDestroyed(this.destroyed))
       .subscribe((value) => {
+        this.typed.delete(line);
         if (value === last) return;
         last = value;
         void this.learn(line);

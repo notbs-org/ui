@@ -1,4 +1,6 @@
+import { LucideChartLine } from '@lucide/angular';
 import { HlmBadge } from '@spartan-ng/helm/badge';
+import { HlmButton } from '@spartan-ng/helm/button';
 import {
   Component,
   computed,
@@ -9,6 +11,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ArticleApi } from './article-api';
+import { PageCrumbs } from './breadcrumb-bar';
 import {
   type OrderFigure,
   type Part,
@@ -45,7 +48,14 @@ type ManagementFacts = {
 // Key facts of one Article from their owners; each tile needs its own grant.
 @Component({
   selector: 'nabs-article-facts',
-  imports: [HlmBadge, UnitPipe, RouterLink, StatusLabel],
+  imports: [
+    HlmBadge,
+    HlmButton,
+    LucideChartLine,
+    UnitPipe,
+    RouterLink,
+    StatusLabel,
+  ],
   template: `
     <ul class="facts" role="list" [attr.aria-label]="t()('articleFacts')">
       @if (management(); as facts) {
@@ -196,14 +206,24 @@ type ManagementFacts = {
         <li>
           <span class="label">{{ t()('insightLastPrice') }}</span>
           <span class="value">
-            {{
-              format().unitPrice(
-                price.amount,
-                price.per,
-                price.unit,
-                price.currency
-              )
-            }}
+            <!-- How the price developed opens next to the article. -->
+            <button
+              hlmBtn
+              variant="link"
+              type="button"
+              class="h-auto justify-start p-0 text-start"
+              (click)="page.showFigures()"
+            >
+              {{
+                format().unitPrice(
+                  price.amount,
+                  price.per,
+                  price.unit,
+                  price.currency
+                )
+              }}
+              <svg lucideChartLine aria-hidden="true"></svg>
+            </button>
             @if (price.number) {
               <small class="muted">{{ price.number }}</small>
             }
@@ -259,6 +279,7 @@ type ManagementFacts = {
   `,
 })
 export class ArticleFacts {
+  protected readonly page = inject(PageCrumbs);
   readonly articleId = input.required<string>();
   readonly sku = input.required<string>();
   // A new Article revision (rename, lifecycle or policy change) reloads the facts.

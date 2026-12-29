@@ -53,6 +53,12 @@ export class PageCrumbs {
       this.documentTitle.routeTitle(),
   );
 
+  /** Counts the page's own requests to open its key figures. */
+  readonly figuresAsked = signal(0);
+  showFigures() {
+    this.figuresAsked.update((count) => count + 1);
+  }
+
   /** The path did not fit beside the tools, as on a phone. */
   readonly folded = signal(false);
 

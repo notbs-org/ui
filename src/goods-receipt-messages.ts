@@ -30,6 +30,8 @@ export const goodsReceiptEn = {
   goodsReceiptBookings: 'Receipts',
   goodsReceiptNoBookings: 'Nothing received yet.',
   goodsReceiptBook: 'Book goods receipt',
+  goodsReceiptProgress: '{done} of {total} received · {open} open',
+  goodsReceiptProgressLines: '{done} of {total} lines complete · {open} open',
   goodsReceiptBookHelp:
     'Everything there? One click books it all. Otherwise put away only what arrived; the rest stays open.',
   goodsReceiptBookAll: 'Everything arrived: book {pieces}',
@@ -74,12 +76,6 @@ export const goodsReceiptEn = {
   goodsReceiptFound: '{n} of {total} lines shown.',
   goodsReceiptBookedAt: 'Booked {date}',
   goodsReceiptOpenBooking: 'Show this receipt',
-  goodsReceiptStepExpected: 'Goods expected',
-  goodsReceiptExpectedFor: 'For {date}',
-  goodsReceiptStepReceived: 'Received and booked',
-  goodsReceiptStepRecord: 'Record the goods receipt',
-  goodsReceiptStepReceivedOf: 'Received and booked ({n} of {total})',
-  goodsReceiptStepRemaining: 'Remaining goods',
   goodsReceiptCancelled: 'This purchase order was cancelled.',
   goodsReceiptOpenFromOrder: 'Goods receipt',
 };
@@ -116,6 +112,9 @@ export const goodsReceiptDe: typeof goodsReceiptEn = {
   goodsReceiptBookings: 'Eingänge',
   goodsReceiptNoBookings: 'Noch nichts erhalten.',
   goodsReceiptBook: 'Wareneingang buchen',
+  goodsReceiptProgress: '{done} von {total} eingegangen · {open} offen',
+  goodsReceiptProgressLines:
+    '{done} von {total} Positionen vollständig · {open} offen',
   goodsReceiptBookHelp:
     'Alles da? Ein Klick bucht alles. Sonst lager nur ein, was angekommen ist; der Rest bleibt offen.',
   goodsReceiptBookAll: 'Alles da: {pieces} buchen',
@@ -161,12 +160,6 @@ export const goodsReceiptDe: typeof goodsReceiptEn = {
   goodsReceiptFound: '{n} von {total} Positionen angezeigt.',
   goodsReceiptBookedAt: 'Gebucht am {date}',
   goodsReceiptOpenBooking: 'Diesen Eingang zeigen',
-  goodsReceiptStepExpected: 'Ware erwartet',
-  goodsReceiptExpectedFor: 'Für {date}',
-  goodsReceiptStepReceived: 'Erhalten und gebucht',
-  goodsReceiptStepRecord: 'Wareneingang erfassen',
-  goodsReceiptStepReceivedOf: 'Erhalten und gebucht ({n} von {total})',
-  goodsReceiptStepRemaining: 'Restliche Ware',
   goodsReceiptCancelled: 'Diese Bestellung wurde storniert.',
   goodsReceiptOpenFromOrder: 'Wareneingang',
 };

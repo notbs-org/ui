@@ -230,16 +230,20 @@
           #figuresButton
           hlmBtn
           variant="outline"
-          size="icon"
+          [size]="narrow() ? 'icon' : 'default'"
+          [class]="narrow() ? '' : 'h-auto w-8 flex-col gap-2 px-0 py-3'"
           type="button"
           aria-controls="context-panel"
           [attr.aria-expanded]="figuresOpen()"
           [attr.aria-label]="t()('keyFigures')"
-          [hlmTooltip]="t()('keyFigures')"
-          position="left"
           (click)="togglePanel('figures')"
         >
           <svg lucideChartLine aria-hidden="true"></svg>
+          @if (!narrow()) {
+            <span class="[writing-mode:vertical-rl]">{{
+              t()('keyFigures')
+            }}</span>
+          }
         </button>
       }
       <nabs-table-export />

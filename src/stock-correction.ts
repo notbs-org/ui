@@ -7,6 +7,7 @@ import {
   computed,
   DestroyRef,
   effect,
+  linkedSignal,
   ElementRef,
   inject,
   signal,
@@ -23,6 +24,8 @@ import {
   LucideListChecks,
   LucidePackageCheck,
 } from '@lucide/angular';
+import { HlmBadge } from '@spartan-ng/helm/badge';
+import { HlmStepperImports } from '@spartan-ng/helm/stepper';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -54,7 +57,6 @@ import {
   type StockCorrection,
   stockReason,
 } from './stock-correction-api';
-import { TaskNavigator, type WorkTask } from './task-navigator';
 import { Feedback, PageHeading } from './ui';
 import { formatDate, formatInstant, Values } from './values';
 import { TypedStockUnit } from './stock-unit';
@@ -116,225 +118,257 @@ const text = () => new FormControl('', { nonNullable: true });
     ReactiveFormsModule,
     RecordLayout,
     RouterLink,
-    TaskNavigator,
+    HlmStepperImports,
+    HlmBadge,
   ],
   template: `
     <nabs-page-heading
       [title]="t()('stockCorrectionTitle')"
       [description]="t()('stockCorrectionIntro')"
     />
-    <nabs-record-layout>
-      <nabs-task-navigator
-        aside
-        id="correction-steps"
-        [label]="t()('stockCorrectionSteps')"
-        [tasks]="tasks()"
-        [current]="step()"
-      />
+    <nabs-record-layout class="max-w-3xl">
       @if (!canRead()) {
         <nabs-feedback tone="error" [message]="t()('stockCorrectionDenied')" />
       } @else {
-        <section hlmCard aria-labelledby="count-heading">
-          <div hlmCardHeader>
-            <h2 hlmCardTitle id="count-heading">
-              {{ t()('stockCountHeading') }}
-            </h2>
-          </div>
-          <div hlmCardContent class="@container [overflow-wrap:anywhere]">
-            <form
-              class="grid gap-3"
-              novalidate
-              [formGroup]="form"
-              (ngSubmit)="check()"
-            >
-              <div class="grid gap-3 @xl:grid-cols-3">
-                <p class="${fieldClass}">
-                  <label hlmLabel for="correction-sku">{{ t()('sku') }}</label>
-                  <nabs-article-number-field
-                    inputId="correction-sku"
-                    [control]="form.controls.sku"
-                  />
-                  @if (invalid('sku')) {
-                    <small id="correction-sku-error" class="text-destructive">{{
-                      t()(fieldError.sku)
-                    }}</small>
-                  }
-                </p>
-                <p class="${fieldClass}">
-                  <label hlmLabel for="correction-revision">{{
-                    t()('stockRevision')
-                  }}</label>
-                  <input
-                    hlmInput
-                    id="correction-revision"
-                    formControlName="revision"
-                    autocomplete="off"
-                    maxlength="32"
-                    [placeholder]="t()('stockNoRevision')"
-                    [attr.aria-invalid]="invalid('revision') || null"
-                    [aria-describedby]="hint('revision')"
-                  />
-                  @if (invalid('revision')) {
-                    <small
-                      id="correction-revision-error"
-                      class="text-destructive"
-                      >{{ t()(fieldError.revision) }}</small
-                    >
-                  }
-                </p>
-                <p class="${fieldClass}">
-                  <label hlmLabel for="correction-counted">{{
-                    t()(
-                      unit() === 'EA'
-                        ? 'stockCountedPieces'
-                        : 'stockCountedMeasure'
-                    )
-                  }}</label>
-                  <hlm-input-group>
-                    <input
-                      hlmInputGroupInput
-                      id="correction-counted"
-                      formControlName="counted"
-                      [attr.inputmode]="unit() === 'EA' ? 'numeric' : 'decimal'"
-                      autocomplete="off"
-                      maxlength="11"
-                      required
-                      [attr.aria-invalid]="invalid('counted') || null"
-                      [attr.aria-describedby]="hint('counted')"
-                    />
-                    @if (unit() !== 'EA') {
-                      <hlm-input-group-addon align="inline-end">
-                        <span hlmInputGroupText>{{ unit() | nabsUnit }}</span>
-                      </hlm-input-group-addon>
-                    }
-                  </hlm-input-group>
-                  @if (invalid('counted')) {
-                    <small
-                      id="correction-counted-error"
-                      class="text-destructive"
-                      >{{
+        @let state = preview();
+        <hlm-stepper
+          [label]="t()('stockCorrectionSteps')"
+          [step]="step()"
+          (selectedIndexChange)="step.set($event)"
+        >
+          <hlm-step
+            [label]="t()('stockStepCount')"
+            [completed]="state.kind === 'ok'"
+            [editable]="!booked()"
+          >
+            <section hlmCard aria-labelledby="count-heading">
+              <div hlmCardHeader>
+                <h2 hlmCardTitle id="count-heading">
+                  {{ t()('stockCountHeading') }}
+                </h2>
+              </div>
+              <div hlmCardContent class="@container [overflow-wrap:anywhere]">
+                <form
+                  class="grid gap-3"
+                  novalidate
+                  [formGroup]="form"
+                  (ngSubmit)="check()"
+                >
+                  <div class="grid gap-3 @xl:grid-cols-3">
+                    <p class="${fieldClass}">
+                      <label hlmLabel for="correction-sku">{{
+                        t()('sku')
+                      }}</label>
+                      <nabs-article-number-field
+                        inputId="correction-sku"
+                        [control]="form.controls.sku"
+                      />
+                      @if (invalid('sku')) {
+                        <small
+                          id="correction-sku-error"
+                          class="text-destructive"
+                          >{{ t()(fieldError.sku) }}</small
+                        >
+                      }
+                    </p>
+                    <p class="${fieldClass}">
+                      <label hlmLabel for="correction-revision">{{
+                        t()('stockRevision')
+                      }}</label>
+                      <input
+                        hlmInput
+                        id="correction-revision"
+                        formControlName="revision"
+                        autocomplete="off"
+                        maxlength="32"
+                        [placeholder]="t()('stockNoRevision')"
+                        [attr.aria-invalid]="invalid('revision') || null"
+                        [aria-describedby]="hint('revision')"
+                      />
+                      @if (invalid('revision')) {
+                        <small
+                          id="correction-revision-error"
+                          class="text-destructive"
+                          >{{ t()(fieldError.revision) }}</small
+                        >
+                      }
+                    </p>
+                    <p class="${fieldClass}">
+                      <label hlmLabel for="correction-counted">{{
                         t()(
                           unit() === 'EA'
-                            ? fieldError.counted
-                            : 'stockInvalidMeasured'
+                            ? 'stockCountedPieces'
+                            : 'stockCountedMeasure'
                         )
-                      }}</small
-                    >
+                      }}</label>
+                      <hlm-input-group>
+                        <input
+                          hlmInputGroupInput
+                          id="correction-counted"
+                          formControlName="counted"
+                          [attr.inputmode]="
+                            unit() === 'EA' ? 'numeric' : 'decimal'
+                          "
+                          autocomplete="off"
+                          maxlength="11"
+                          required
+                          [attr.aria-invalid]="invalid('counted') || null"
+                          [attr.aria-describedby]="hint('counted')"
+                        />
+                        @if (unit() !== 'EA') {
+                          <hlm-input-group-addon align="inline-end">
+                            <span hlmInputGroupText>{{
+                              unit() | nabsUnit
+                            }}</span>
+                          </hlm-input-group-addon>
+                        }
+                      </hlm-input-group>
+                      @if (invalid('counted')) {
+                        <small
+                          id="correction-counted-error"
+                          class="text-destructive"
+                          >{{
+                            t()(
+                              unit() === 'EA'
+                                ? fieldError.counted
+                                : 'stockInvalidMeasured'
+                            )
+                          }}</small
+                        >
+                      }
+                    </p>
+                  </div>
+                  @if (versions().length) {
+                    <p class="${fieldClass}">
+                      <label hlmLabel for="correction-version">{{
+                        t()('stockVersion')
+                      }}</label>
+                      <hlm-native-select
+                        selectId="correction-version"
+                        formControlName="version"
+                        required
+                        aria-describedby="correction-version-hint"
+                      >
+                        <option hlmNativeSelectOption value="">
+                          {{ t()('stockVersionChoose') }}
+                        </option>
+                        @for (version of versions(); track version.id) {
+                          <option hlmNativeSelectOption [value]="version.id">
+                            {{ version.label }}
+                          </option>
+                        }
+                      </hlm-native-select>
+                      <small
+                        id="correction-version-hint"
+                        class="text-muted-foreground"
+                        >{{ t()('stockVersionHint') }}</small
+                      >
+                    </p>
                   }
-                </p>
-              </div>
-              @if (versions().length) {
-                <p class="${fieldClass}">
-                  <label hlmLabel for="correction-version">{{
-                    t()('stockVersion')
-                  }}</label>
-                  <hlm-native-select
-                    selectId="correction-version"
-                    formControlName="version"
-                    required
-                    aria-describedby="correction-version-hint"
-                  >
-                    <option hlmNativeSelectOption value="">
-                      {{ t()('stockVersionChoose') }}
-                    </option>
-                    @for (version of versions(); track version.id) {
-                      <option hlmNativeSelectOption [value]="version.id">
-                        {{ version.label }}
-                      </option>
+                  <p class="${fieldClass}">
+                    <label hlmLabel for="correction-reason">{{
+                      t()('stockReason')
+                    }}</label>
+                    <input
+                      hlmInput
+                      id="correction-reason"
+                      formControlName="reason"
+                      autocomplete="off"
+                      maxlength="200"
+                      required
+                      [attr.aria-invalid]="invalid('reason') || null"
+                      [aria-describedby]="
+                        invalid('reason')
+                          ? 'correction-reason-error'
+                          : 'correction-reason-hint'
+                      "
+                    />
+                    @if (invalid('reason')) {
+                      <small
+                        id="correction-reason-error"
+                        class="text-destructive"
+                        >{{ t()(fieldError.reason) }}</small
+                      >
+                    } @else {
+                      <small
+                        id="correction-reason-hint"
+                        class="text-muted-foreground"
+                        >{{ t()('stockReasonHint') }}</small
+                      >
                     }
-                  </hlm-native-select>
-                  <small
-                    id="correction-version-hint"
-                    class="text-muted-foreground"
-                    >{{ t()('stockVersionHint') }}</small
-                  >
-                </p>
-              }
-              <p class="${fieldClass}">
-                <label hlmLabel for="correction-reason">{{
-                  t()('stockReason')
-                }}</label>
-                <input
-                  hlmInput
-                  id="correction-reason"
-                  formControlName="reason"
-                  autocomplete="off"
-                  maxlength="200"
-                  required
-                  [attr.aria-invalid]="invalid('reason') || null"
-                  [aria-describedby]="
-                    invalid('reason')
-                      ? 'correction-reason-error'
-                      : 'correction-reason-hint'
-                  "
-                />
-                @if (invalid('reason')) {
-                  <small
-                    id="correction-reason-error"
-                    class="text-destructive"
-                    >{{ t()(fieldError.reason) }}</small
-                  >
-                } @else {
-                  <small
-                    id="correction-reason-hint"
-                    class="text-muted-foreground"
-                    >{{ t()('stockReasonHint') }}</small
-                  >
-                }
-              </p>
-              <div class="flex flex-wrap items-center gap-3">
-                <button
-                  hlmBtn
-                  [variant]="preview().kind === 'ok' ? 'outline' : 'default'"
-                  type="submit"
-                  [disabled]="preview().kind === 'checking' || busy()"
-                >
-                  <nabs-action-icon action="review" />
-                  {{
-                    t()(
-                      preview().kind === 'checking'
-                        ? 'stockChecking'
-                        : 'stockCheck'
-                    )
-                  }}
-                </button>
-                @if (canBook()) {
-                  <a
-                    hlmBtn
-                    variant="link"
-                    class="px-0 no-underline"
-                    [routerLink]="stockImportRoute"
-                    [queryParams]="scopeQuery()"
-                    ><nabs-action-icon action="upload" />{{
-                      t()('stockImportLink')
-                    }}</a
-                  >
-                }
+                  </p>
+                  <div class="flex flex-wrap items-center gap-3">
+                    <button
+                      hlmBtn
+                      type="submit"
+                      [disabled]="preview().kind === 'checking' || busy()"
+                    >
+                      <nabs-action-icon action="review" />
+                      {{
+                        t()(
+                          preview().kind === 'checking'
+                            ? 'stockChecking'
+                            : 'stockCheck'
+                        )
+                      }}
+                    </button>
+                    @if (canBook()) {
+                      <a
+                        hlmBtn
+                        variant="link"
+                        class="px-0 no-underline"
+                        [routerLink]="stockImportRoute"
+                        [queryParams]="scopeQuery()"
+                        ><nabs-action-icon action="upload" />{{
+                          t()('stockImportLink')
+                        }}</a
+                      >
+                    }
+                  </div>
+                </form>
               </div>
-            </form>
-          </div>
-        </section>
-        @let state = preview();
-        @switch (state.kind) {
-          @case ('denied') {
-            <nabs-feedback
-              tone="error"
-              [message]="t()('stockCorrectionDenied')"
-            />
-          }
-          @case ('refused') {
-            <nabs-feedback tone="error" [message]="t()('stockRefused')" />
-          }
-          @case ('unknown') {
-            <nabs-feedback
-              tone="error"
-              [message]="t()('stockErrorUnknownArticle')"
-            />
-          }
-          @case ('unavailable') {
-            <nabs-feedback tone="error" [message]="t()('stockPreviewFailed')" />
-          }
-          @case ('ok') {
+            </section>
+            @switch (state.kind) {
+              @case ('denied') {
+                <nabs-feedback
+                  tone="error"
+                  [message]="t()('stockCorrectionDenied')"
+                />
+              }
+              @case ('refused') {
+                <nabs-feedback tone="error" [message]="t()('stockRefused')" />
+              }
+              @case ('unknown') {
+                <nabs-feedback
+                  tone="error"
+                  [message]="t()('stockErrorUnknownArticle')"
+                />
+              }
+              @case ('unavailable') {
+                <nabs-feedback
+                  tone="error"
+                  [message]="t()('stockPreviewFailed')"
+                />
+              }
+            }
+          </hlm-step>
+          <hlm-step
+            [label]="t()('stockStepCheck')"
+            [completed]="!!booked()"
+            [editable]="!booked()"
+          >
+            @if (!booked()) {
+              <ng-container *ngTemplateOutlet="outcomeCard" />
+            }
+          </hlm-step>
+          <hlm-step [label]="t()('stockStepResult')" [completed]="false">
+            @if (booked()) {
+              <ng-container *ngTemplateOutlet="outcomeCard" />
+            }
+          </hlm-step>
+        </hlm-stepper>
+        <ng-template #outcomeCard>
+          @if (state.kind === 'ok') {
             @let outcome = booked() ?? state.value;
             <section hlmCard aria-labelledby="preview-heading">
               <div hlmCardHeader>
@@ -345,7 +379,11 @@ const text = () => new FormControl('', { nonNullable: true });
                   tabindex="-1"
                   #previewHeading
                 >
-                  {{ t()('stockPreviewHeading') }}:
+                  {{
+                    t()(
+                      booked() ? 'stockResultHeading' : 'stockPreviewHeading'
+                    )
+                  }}:
                   <bdi>{{ outcome.sku }}</bdi>
                   <nabs-article-version
                     [label]="outcome.version ?? outcome.revision"
@@ -353,6 +391,13 @@ const text = () => new FormControl('', { nonNullable: true });
                 </h2>
               </div>
               <div hlmCardContent class="@container [overflow-wrap:anywhere]">
+                @if (!booked()) {
+                  <p class="mt-0 mb-3">
+                    <span hlmBadge variant="outline">{{
+                      t()('stockNotBooked')
+                    }}</span>
+                  </p>
+                }
                 <dl class="m-0 grid grid-cols-2 gap-3 @xl:grid-cols-4">
                   <div class="grid gap-0.5">
                     <dt class="text-sm text-muted-foreground">
@@ -414,9 +459,24 @@ const text = () => new FormControl('', { nonNullable: true });
                     "
                   />
                 }
-                <div class="mt-4 grid gap-3">
+                <div class="mt-4 flex flex-wrap items-center gap-3">
+                  @if (!booked()) {
+                    <div>
+                      <button
+                        hlmBtn
+                        variant="outline"
+                        type="button"
+                        [disabled]="busy()"
+                        (click)="step.set(0)"
+                      >
+                        <nabs-action-icon action="edit" />
+                        {{ t()('stockChangeCount') }}
+                      </button>
+                    </div>
+                  }
                   @if (booked(); as done) {
                     <nabs-feedback
+                      class="basis-full"
                       tone="success"
                       [message]="bookedNote(done)"
                     />
@@ -432,18 +492,36 @@ const text = () => new FormControl('', { nonNullable: true });
                       </button>
                     </div>
                   } @else if (outcome.difference === '0') {
-                    <p class="m-0 text-sm">{{ t()('stockNoChange') }}</p>
+                    <p class="order-first m-0 basis-full text-sm">
+                      {{ t()('stockNoChange') }}
+                    </p>
                   } @else if (!canBook()) {
-                    <p class="m-0 text-sm">{{ t()('stockBookDenied') }}</p>
+                    <p class="order-first m-0 basis-full text-sm">
+                      {{ t()('stockBookDenied') }}
+                    </p>
                   } @else {
                     @if (state.others.length) {
-                      <nabs-feedback [message]="othersNote(state.others)" />
+                      <nabs-feedback
+                        class="order-first basis-full"
+                        [message]="othersNote(state.others)"
+                      />
                     }
                     @if (bookError(); as error) {
-                      <nabs-feedback tone="error" [message]="t()(error)" />
+                      <nabs-feedback
+                        class="order-first basis-full"
+                        tone="error"
+                        [message]="t()(error)"
+                      />
                     }
-                    @if (bookError() !== 'stockChangedSince') {
-                      <div>
+                    @if (bookError() === 'stockChangedSince') {
+                      <div class="ms-auto">
+                        <button hlmBtn type="button" (click)="check()">
+                          <nabs-action-icon action="retry" />
+                          {{ t()('stockCheckAgain') }}
+                        </button>
+                      </div>
+                    } @else {
+                      <div class="ms-auto">
                         <button
                           hlmBtn
                           type="button"
@@ -460,7 +538,7 @@ const text = () => new FormControl('', { nonNullable: true });
               </div>
             </section>
           }
-        }
+        </ng-template>
         @let past = history();
         @if (past.kind === 'failed') {
           <nabs-feedback tone="error" [message]="t()('stockHistoryFailed')" />
@@ -622,38 +700,11 @@ export class StockCorrectionPage {
     recordScopeQuery(this.api.grant()),
   );
 
-  protected readonly step = computed(() =>
-    this.preview().kind === 'ok' ? 'book' : 'count',
+  /** Counting, checking the difference, the booked result. The person may go
+   * back to the count until it is booked. */
+  protected readonly step = linkedSignal<number>(() =>
+    this.booked() ? 2 : this.preview().kind === 'ok' ? 1 : 0,
   );
-  protected readonly tasks = computed((): WorkTask[] => {
-    const t = this.t();
-    const checked = this.preview().kind === 'ok';
-    const booked = this.booked();
-    return [
-      {
-        id: 'count',
-        phase: t('stockPhaseCount'),
-        label: t('stockStepCount'),
-        icon: LucideClipboardPen,
-        state: checked ? 'done' : 'open',
-      },
-      {
-        id: 'check',
-        phase: t('stockPhaseCount'),
-        label: t('stockStepCheck'),
-        icon: LucideListChecks,
-        state: checked ? 'done' : 'open',
-      },
-      {
-        id: 'book',
-        phase: t('stockPhaseBook'),
-        label: t('stockStepBook'),
-        icon: LucidePackageCheck,
-        state: booked ? 'done' : 'open',
-        ...(booked ? { done: { at: booked.recordedAt } } : {}),
-      },
-    ];
-  });
 
   constructor() {
     const query = this.route.snapshot.queryParamMap;
@@ -810,6 +861,7 @@ export class StockCorrectionPage {
       this.booked.set(result.value);
       this.label([...result.value.allocations, ...result.value.withdrawals]);
       this.loadHistory(value.sku);
+      setTimeout(() => this.previewHeading()?.nativeElement.focus());
       return;
     }
     this.bookError.set(

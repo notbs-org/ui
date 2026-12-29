@@ -257,6 +257,25 @@ export class BomDirectory {
       ? { ...result.value, items: newestFirst(result.value.items) }
       : null;
   });
+  /** One row per article: its newest released version, else its draft. All
+   * versions show once one article is chosen. */
+  protected readonly rows = computed(() => {
+    const items = this.page()?.items;
+    if (!items || this.exactSku()) return items ?? null;
+    return items.filter(
+      (row) =>
+        row ===
+        (items.find((o) => o.sku === row.sku && o.status === 'released') ??
+          items.find((o) => o.sku === row.sku)),
+    );
+  });
+  protected others(row: BomPage['items'][number]) {
+    return this.exactSku()
+      ? []
+      : (this.page()?.items ?? []).filter(
+          (item) => item.sku === row.sku && item !== row,
+        );
+  }
   /** A newer released version of the article is listed above it. */
   protected older({ sku, revision, status }: BomPage['items'][number]) {
     const newest = this.page()?.items.find(
@@ -276,6 +295,8 @@ export class BomDirectory {
         : 'bomNoRevisions';
   });
   private readonly refresh = signal(0);
+  /** A typed search with one article as its answer opens that article. */
+  private opensHit = false;
 
   constructor() {
     effect(() => {
@@ -302,6 +323,7 @@ export class BomDirectory {
       filters: this.searchFilters,
       search: (text) => {
         this.query.setValue(text.slice(0, 64));
+        this.opensHit = !!text;
         this.apply();
       },
       clear: () => this.clearFilters(),
@@ -318,7 +340,15 @@ export class BomDirectory {
       if (!owner.current()) return;
       void readBomDirectory(owner, filters, cursor, this.pageSize()).then(
         (result) => {
-          if (owner.current()) this.result.set(result);
+          if (!owner.current()) return;
+          this.result.set(result);
+          const rows = this.opensHit ? this.rows() : null;
+          this.opensHit = false;
+          if (rows?.length === 1 && filters.q && !this.page()?.next_after)
+            void this.router.navigate(
+              [this.base, rows[0].sku, rows[0].revision],
+              { queryParams: this.access.scopeQuery() },
+            );
         },
       );
     });

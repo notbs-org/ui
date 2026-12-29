@@ -272,6 +272,10 @@ test('Version 2 is issued under the same number and version 1 stays readable', a
   );
   const main = page.getByRole('main');
   await expect(main.getByText(/You are writing version 2/)).toBeVisible();
+  const answer = main.getByRole('button', {
+    name: 'Customer’s answer to version 1',
+  });
+  await answer.click();
   await main.getByRole('button', { name: 'Record acceptance' }).click();
   await expect(
     main.getByRole('button', {
@@ -286,7 +290,8 @@ test('Version 2 is issued under the same number and version 1 stays readable', a
   await expect(
     main.getByRole('button', { name: 'Open PDF of the issued version 1' }),
   ).toBeVisible();
-  await main.getByRole('button', { name: 'Issue quotation' }).click();
+  // The command says which version it issues.
+  await main.getByRole('button', { name: 'Issue version 2' }).click();
   await expect(main).toContainText('Version 2 replaces version 1');
   await main.locator('#quotation-valid-through').fill('2099-01-31');
   await main.getByRole('button', { name: 'Issue version 2' }).click();

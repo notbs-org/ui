@@ -59,6 +59,8 @@ export interface FileHint {
   readonly severity: Exclude<StageSeverity, 'ok'>;
   readonly text: string;
   readonly next?: string;
+  /** The record that causes it, with where it opens. */
+  readonly cause?: Omit<FileNextStep, 'text'>;
 }
 
 /** The owner's next step, with the record it is about where that opens. */
@@ -150,8 +152,125 @@ const initials = (name: string) =>
         [current]="current()"
       />
     }
+    @if (hints().length) {
+      @let blocked = hints()[0].severity === 'blocked';
+      <section
+        class="hint mb-(--section-gap) flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
+        [class.blocked]="blocked"
+        [attr.aria-labelledby]="ids + 'hint'"
+      >
+        <div class="min-w-0 flex-1 basis-80">
+          <h2
+            class="mt-0 mb-1 flex items-center gap-2 text-base font-semibold"
+            [id]="ids + 'hint'"
+          >
+            @if (blocked) {
+              <svg
+                lucideOctagonExclamationPoint
+                class="size-5 text-destructive"
+                aria-hidden="true"
+              ></svg>
+            } @else {
+              <svg
+                lucideTriangleExclamationPoint
+                class="size-5 text-warning"
+                aria-hidden="true"
+              ></svg>
+            }
+            {{ t()(blocked ? 'recordHintBlocked' : 'recordHintAtRisk') }}
+          </h2>
+          @for (hint of hints(); track $index) {
+            <p class="m-0 font-medium">{{ hint.text }}</p>
+          }
+          <ng-container *ngTemplateOutlet="steps" />
+        </div>
+        <ng-container *ngTemplateOutlet="nextLink; context: { main: true }" />
+      </section>
+    } @else if (next()) {
+      <section
+        class="mb-(--section-gap) flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4 text-card-foreground"
+        [attr.aria-labelledby]="ids + 'next'"
+      >
+        <div class="min-w-0 flex-1 basis-80">
+          <h2
+            class="mt-0 mb-1 flex items-center gap-2 text-base font-semibold"
+            [id]="ids + 'next'"
+          >
+            <svg
+              lucideCircleArrowRight
+              class="size-5 text-primary"
+              aria-hidden="true"
+            ></svg>
+            {{ t()('recordNextStep') }}
+          </h2>
+          <ng-container *ngTemplateOutlet="steps" />
+        </div>
+        <ng-container *ngTemplateOutlet="nextLink; context: { main: false }" />
+      </section>
+    }
+    <ng-template #steps>
+      @if (next(); as step) {
+        <p class="m-0">{{ step.text }}</p>
+      } @else {
+        @for (step of nextSteps(); track $index) {
+          <p class="m-0">{{ step }}</p>
+        }
+      }
+    </ng-template>
+    <ng-template #nextLink let-main="main">
+      @if (goal(); as step) {
+        @if (step.route) {
+          <a
+            hlmBtn
+            [variant]="main ? 'default' : 'outline'"
+            class="max-w-full"
+            [routerLink]="step.route"
+            [queryParams]="step.queryParams"
+            >{{ step.label }}
+            <svg lucideArrowUpRight class="size-4" aria-hidden="true"></svg
+          ></a>
+        }
+      }
+    </ng-template>
+    @if (facts().length && factsAbove()) {
+      <section
+        class="mb-(--section-gap) rounded-lg border bg-card px-4 py-3 text-card-foreground"
+        [attr.aria-label]="factsTitle() || t()('recordFacts')"
+      >
+        <dl
+          class="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-x-6 gap-y-3"
+        >
+          @for (fact of facts(); track fact.label) {
+            <div class="grid min-w-0 content-start gap-0.5">
+              <dt
+                class="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0"
+              >
+                @if (fact.icon) {
+                  <span class="inline-flex" aria-hidden="true"
+                    ><ng-container *ngComponentOutlet="fact.icon"
+                  /></span>
+                }
+                {{ fact.label }}
+              </dt>
+              <dd class="m-0 font-semibold tabular-nums">
+                <nabs-record-link
+                  kind="partner"
+                  [symbol]="!fact.icon"
+                  [ref]="fact.partnerId"
+                  >{{ fact.value }}</nabs-record-link
+                >
+              </dd>
+            </div>
+          }
+        </dl>
+      </section>
+    }
     <ng-content select="[notice]" />
-    <div class="file" [class.unlinked]="!links().length">
+    <div
+      class="file"
+      [class.unlinked]="!links().length"
+      [class.wide]="factsAbove()"
+    >
       @if (links().length) {
         <aside class="links" [attr.aria-labelledby]="ids + 'links'">
           <section class="rounded-lg border bg-card p-4 text-card-foreground">
@@ -310,8 +429,8 @@ const initials = (name: string) =>
           </div>
         </div>
       </section>
-      <aside class="facts grid content-start gap-(--section-gap)">
-        @if (facts().length) {
+      <aside class="facts grid content-start gap-(--section-gap) empty:hidden">
+        @if (facts().length && !factsAbove()) {
           <section
             class="rounded-lg border bg-card p-4 text-card-foreground"
             [attr.aria-labelledby]="ids + 'facts'"
@@ -358,82 +477,6 @@ const initials = (name: string) =>
             </dl>
           </section>
         }
-        @if (hints().length) {
-          @let blocked = hints()[0].severity === 'blocked';
-          <section
-            class="hint rounded-lg border p-4"
-            [class.blocked]="blocked"
-            [attr.aria-labelledby]="ids + 'hint'"
-          >
-            <h2
-              class="mt-0 mb-2 flex items-center gap-2 text-base font-semibold"
-              [id]="ids + 'hint'"
-            >
-              @if (blocked) {
-                <svg
-                  lucideOctagonExclamationPoint
-                  class="size-5 text-destructive"
-                  aria-hidden="true"
-                ></svg>
-              } @else {
-                <svg
-                  lucideTriangleExclamationPoint
-                  class="size-5 text-warning"
-                  aria-hidden="true"
-                ></svg>
-              }
-              {{ t()(blocked ? 'recordHintBlocked' : 'recordHintAtRisk') }}
-            </h2>
-            @for (hint of hints(); track $index) {
-              <p class="mt-0 mb-2">{{ hint.text }}</p>
-            }
-            @if (nextSteps().length) {
-              <h3 class="mt-3 mb-1 text-sm font-semibold">
-                {{ t()('recordNextStep') }}
-              </h3>
-              <ng-container *ngTemplateOutlet="steps" />
-            }
-          </section>
-        } @else if (next(); as step) {
-          <section
-            class="rounded-lg border bg-card p-4 text-card-foreground"
-            [attr.aria-labelledby]="ids + 'next'"
-          >
-            <h2
-              class="mt-0 mb-2 flex items-center gap-2 text-base font-semibold"
-              [id]="ids + 'next'"
-            >
-              <svg
-                lucideCircleArrowRight
-                class="size-5 text-primary"
-                aria-hidden="true"
-              ></svg>
-              {{ t()('recordNextStep') }}
-            </h2>
-            <ng-container *ngTemplateOutlet="steps" />
-          </section>
-        }
-        <ng-template #steps>
-          @if (next(); as step) {
-            <p class="m-0">{{ step.text }}</p>
-            @if (step.route) {
-              <a
-                hlmBtn
-                variant="outline"
-                size="sm"
-                class="mt-2 max-w-full"
-                [routerLink]="step.route"
-                [queryParams]="step.queryParams"
-                >{{ step.label }}
-                <svg lucideArrowUpRight class="size-4" aria-hidden="true"></svg
-              ></a>
-            }
-          } @else {
-            @for (step of nextSteps(); track $index) {
-              <p class="m-0">{{ step }}</p>
-            }
-          }
-        </ng-template>
         <ng-content select="[facts]" />
       </aside>
     </div>
@@ -494,6 +537,23 @@ const initials = (name: string) =>
         grid-column: auto;
       }
     }
+    /* The key data stand above: the links stay narrow beside the chronicle. */
+    @container (min-width: 52rem) {
+      .file.wide {
+        grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+      }
+      .file.wide.unlinked {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .wide .links {
+        grid-column: 1;
+      }
+      .wide .work {
+        order: 0;
+        grid-row: span 2;
+      }
+    }
     .hint {
       border-color: color-mix(in srgb, var(--warning) 35%, transparent);
       background: color-mix(in srgb, var(--warning) 9%, var(--surface));
@@ -506,6 +566,8 @@ const initials = (name: string) =>
 })
 export class RecordFile {
   private readonly api = inject(ArticleApi);
+  /** The key data in one row above the chronicle instead of beside it. */
+  readonly factsAbove = input(false);
   readonly title = input.required<string>();
   readonly subtitle = input<string>();
   readonly crumbs = input<readonly Crumb[]>([]);
@@ -544,6 +606,13 @@ export class RecordFile {
       item.attachments.map((file) => ({ ...file, entry: item.title })),
     ),
   );
+  /** Where the button leads: the next step's record, else the first cause. */
+  protected readonly goal = computed(() => {
+    const next = this.next();
+    return next?.route
+      ? next
+      : this.hints().find((hint) => hint.cause?.route)?.cause;
+  });
   protected readonly nextSteps = computed(() => {
     const next = this.next();
     return next

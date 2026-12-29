@@ -1,5 +1,8 @@
 import { ArticleVersionBadge } from './article-version';
 import { PriceBreakNote } from './price-break-note';
+import { RouterLink } from '@angular/router';
+import { goodsReceiptGrants, goodsReceiptRoute } from './goods-receipt-route';
+import { recordScopeQuery } from './record-links';
 import { ActionIcon } from './action-icon';
 import {
   Component,
@@ -16,6 +19,7 @@ import { stepBy } from './actor-name';
 import { ArticleApi } from './article-api';
 import type { Message } from './messages';
 import {
+  bringsGoods,
   issueOrderPurchaseOrder,
   orderPurchasePdfPath,
   orderPurchasingGrants as grants,
@@ -48,6 +52,7 @@ import { statuses, Values } from './values';
     RecordCell,
     RecordList,
     RecordMail,
+    RouterLink,
     StatusLabel,
   ],
   template: `
@@ -217,16 +222,38 @@ import { statuses, Values } from './values';
                 {{ t()('orderPurchasingIssue') }}
               </button>
             }
+            @if (arriving && canReceive(order)) {
+              <a
+                hlmBtn
+                class="no-underline"
+                [variant]="
+                  mainStep(order) === 'receive' ? 'default' : 'outline'
+                "
+                [routerLink]="[goodsReceiptRoute, order.number, 'new']"
+                [queryParams]="scopeQuery()"
+              >
+                <nabs-action-icon action="receive" />
+                {{ t()('goodsReceiptBook') }}
+              </a>
+            }
             @if (arriving && canConfirm()) {
               <button
                 hlmBtn
-                variant="outline"
+                [variant]="
+                  mainStep(order) === 'confirm' ? 'default' : 'outline'
+                "
                 type="button"
                 [attr.aria-expanded]="isOpen(order, 'confirm')"
                 (click)="toggle(order, 'confirm')"
               >
                 <nabs-action-icon action="confirm" />
-                {{ t()('orderPurchasingConfirm') }}
+                {{
+                  t()(
+                    order.overdue
+                      ? 'orderPurchasingSettleDate'
+                      : 'orderPurchasingConfirm'
+                  )
+                }}
               </button>
             }
             @if (canIssue()) {
@@ -297,6 +324,24 @@ export class StockPurchaseOrders {
   protected readonly message = signal<Message | null>(null);
   protected readonly canIssue = computed(() => this.may(grants.issue));
   protected readonly canConfirm = computed(() => this.may(grants.confirm));
+  protected readonly goodsReceiptRoute = goodsReceiptRoute;
+  protected readonly scopeQuery = computed(() =>
+    recordScopeQuery(this.api.grant()),
+  );
+  protected canReceive(order: OrderPurchaseOrder) {
+    return (
+      !!order.number &&
+      bringsGoods(order) &&
+      goodsReceiptGrants.every((grant) => this.may(grant)) &&
+      this.may(grants.receive)
+    );
+  }
+  /** The one highlighted step: a date that has passed is settled first. */
+  protected mainStep(order: OrderPurchaseOrder) {
+    if (this.canConfirm() && (order.overdue || !this.canReceive(order)))
+      return order.overdue || !order.confirmation ? 'confirm' : null;
+    return this.canReceive(order) ? 'receive' : null;
+  }
   /** The step whose form is open. */
   protected readonly open = signal<{
     id: string;

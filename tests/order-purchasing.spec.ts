@@ -447,8 +447,7 @@ test('fixture: what is missing, proposal, drafts with retry, issue and a stale c
   const missing = main.getByRole('table', { name: 'What is missing' });
   await expect(missing.getByRole('row')).toHaveCount(3);
   const first = missing.getByRole('row', { name: /NM-1000/ });
-  const flow = main.getByRole('navigation', { name: 'Purchase order steps' });
-  await expect(flow).toContainText(/Need\s*· in progress/);
+  await expect(main).toContainText('Missing parts: 2');
   await expect(first).toContainText('not tracked');
   await expect(first.getByRole('cell').nth(1)).toHaveText('2');
   await expect(main).toContainText(
@@ -512,8 +511,8 @@ test('fixture: what is missing, proposal, drafts with retry, issue and a stale c
   });
   await expect(list).toContainText('Synthetic Drive Works · Draft');
   // NM-2000 has no supplier yet, so part of the need stays open.
-  await expect(flow).toContainText(/Need\s*· in progress/);
-  await expect(flow).toContainText(/Purchase order\s*· in progress/);
+  await expect(main).toContainText('Missing parts: 1');
+  await expect(main).toContainText('Draft orders: 1');
   await list.getByRole('button', { name: 'Issue' }).click();
   state.answers.push((route) => {
     state.orders = [issued];
@@ -682,9 +681,7 @@ test('fixture: a supplier confirmation and a partial goods receipt serve the wai
     name: 'Purchase orders for this order',
   });
   await expect(list).toContainText('NM-1000: received 0 of 2 EA');
-  await expect(
-    main.getByRole('navigation', { name: 'Purchase order steps' }),
-  ).toContainText(/Need\s*· recorded as done/);
+  await expect(main).toContainText('Orders on their way: 1');
 
   await list.getByRole('button', { name: 'Supplier confirmation' }).click();
   await list.getByLabel('Confirmed delivery date').fill('2027-01-12');
@@ -820,11 +817,7 @@ test('fixture: a received purchase order no longer waits for a confirmation', as
   // Alex Example issued the order; who received it is not known here.
   await expect(list).not.toContainText('Alex Example');
   await expect(list).not.toContainText('not confirmed yet');
-  const steps = page.getByRole('listitem').filter({ hasText: 'Goods receipt' });
-  await expect(steps.filter({ hasText: 'recorded as done' })).toHaveCount(1);
-  await expect(
-    page.getByRole('listitem').filter({ hasText: 'Confirmation' }).last(),
-  ).not.toContainText('in progress');
+  await expect(page.getByRole('main')).toContainText('Received: 1');
 });
 
 test('fixture: a proposal in whole purchase units shows both quantities and what is needed', async ({
@@ -1637,7 +1630,7 @@ test('fixture: a purchase order for stock is confirmed and cancelled on its page
     `/purchase-orders/${draft.purchase_order_id}?tenant=${scope.tenant_id}&organization=${scope.organization_id}`,
   );
   const main = page.getByRole('main');
-  await main.getByRole('button', { name: 'Supplier confirmation' }).click();
+  await main.getByRole('button', { name: 'Settle the date' }).click();
   await main.getByLabel('Supplier reference').fill('AB-7781');
   await main
     .getByRole('button', { name: 'Save supplier confirmation' })
@@ -1811,12 +1804,9 @@ test('fixture: the goods receipt shows expected, each booking by name and ordere
     main.getByRole('heading', { name: 'Goods receipt PO-00000042' }),
   ).toBeVisible();
   await expect(main.locator('#goods-receipt-status')).toContainText('Overdue');
-  const steps = main.getByRole('navigation', { name: 'Tasks' });
-  await expect(steps).toContainText('Goods expected');
-  await expect(steps).toContainText('by Alex Example');
-  await expect(steps).toContainText('Received and booked');
-  await expect(steps).toContainText('by Sam Receiver');
-  await expect(steps).toContainText('Remaining goods');
+  await expect(main).toContainText('1 of 2 EA received · 1 open');
+  await expect(main).toContainText('Alex Example');
+  await expect(main).toContainText('Sam Receiver');
   const row = main.getByRole('row', { name: /Linear module/ });
   const bookings = main.locator('#goods-receipt-bookings');
   await expect(row).toContainText('NM-1000 A');

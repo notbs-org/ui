@@ -106,24 +106,16 @@
         [caption]="t()('bomDirectory')"
         [hideCaption]="true"
         [columns]="columns()"
-        [rows]="page()?.items ?? null"
+        [rows]="rows()"
         [key]="rowKey"
       >
         <ng-template nabsColumnHeading="effectivity"
           ><nabs-term term="effectivity"
         /></ng-template>
-        <ng-template
-          [nabsCellOf]="page()?.items ?? null"
-          nabsCell="tags"
-          let-row
-        >
+        <ng-template [nabsCellOf]="rows()" nabsCell="tags" let-row>
           <nabs-tag-chips [tags]="row.tags ?? []" />
         </ng-template>
-        <ng-template
-          [nabsCellOf]="page()?.items ?? null"
-          nabsCell="status"
-          let-row
-        >
+        <ng-template [nabsCellOf]="rows()" nabsCell="status" let-row>
           <nabs-status-label
             [tone]="row.status === 'released' ? 'success' : 'neutral'"
             >{{
@@ -137,12 +129,27 @@
               t()('bomOlderVersion')
             }}</span>
           }
+          @if (others(row); as versions) {
+            @if (versions.length) {
+              <span
+                class="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground"
+                >{{ t()('bomOtherVersions') }}:
+                @for (other of versions; track other.revision + other.status) {
+                  <a
+                    [routerLink]="[base, other.sku, other.revision]"
+                    [queryParams]="access.scopeQuery()"
+                    >{{
+                      other.status === 'draft'
+                        ? t()('bomDraftStatus')
+                        : other.revision
+                    }}
+                  </a>
+                }
+              </span>
+            }
+          }
         </ng-template>
-        <ng-template
-          [nabsCellOf]="page()?.items ?? null"
-          nabsCell="effectivity"
-          let-row
-        >
+        <ng-template [nabsCellOf]="rows()" nabsCell="effectivity" let-row>
           @if (row.valid_from; as from) {
             <div>{{ t()('bomValidFrom') }}: {{ format().date(from) }}</div>
           }

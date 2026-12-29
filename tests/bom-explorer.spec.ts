@@ -51,6 +51,22 @@ test('shared BOM filters preserve the global search and reset owner pagination',
             line_count: 1,
             usage: 'top_level',
           },
+          // A second article: the search shows the list, not one hit.
+          ...(drafts
+            ? []
+            : [
+                {
+                  sku: 'SUBFRAME',
+                  revision: 'A',
+                  identifier: 'SUBFRAME/A',
+                  name: 'Subframe',
+                  status: 'released',
+                  source: 'authored',
+                  version: 1,
+                  line_count: 1,
+                  usage: 'top_level',
+                },
+              ]),
         ],
         next_after:
           drafts && revision === 'A'
@@ -63,7 +79,9 @@ test('shared BOM filters preserve the global search and reset owner pagination',
   await connectBomPlanner(page, 'synthetic-bom-fixture');
   await enterWorkspaceGoal(page, 'Find BOMs frame');
   const directory = page.getByRole('region', { name: 'BOM directory' });
-  await expect(directory.getByRole('link', { name: 'FRAME A' })).toBeVisible();
+  await expect(
+    directory.getByRole('link', { name: 'FRAME A', exact: true }),
+  ).toBeVisible();
   // The directory lends its filters to the central search.
   const filters = await openPageFilters(page);
   await filters.getByLabel('Status').selectOption('draft');
@@ -93,7 +111,9 @@ test('shared BOM filters preserve the global search and reset owner pagination',
   await directory
     .getByRole('button', { name: /Remove filter: Status/ })
     .press('Enter');
-  await expect(directory.getByRole('link', { name: 'FRAME A' })).toBeVisible();
+  await expect(
+    directory.getByRole('link', { name: 'FRAME A', exact: true }),
+  ).toBeVisible();
   expect(reads.at(-1)).toEqual({ ...filtered, status: 'all' });
   const clear = directory.getByRole('button', { name: 'Clear filters' });
   await expect(clear).toBeFocused();
@@ -111,6 +131,58 @@ test('shared BOM filters preserve the global search and reset owner pagination',
   await expect(page).toHaveURL(/[?&]q=gear(?:&|$)/);
   await expect.poll(() => reads.at(-1)).toEqual({ ...defaults, q: 'gear' });
   await expect(await openWorkspaceSearch(page)).toHaveValue('gear');
+});
+
+test('the list names each article once, and Enter opens the only one found', async ({
+  page,
+}) => {
+  await page.route('**/v1/session', (route) =>
+    route.fulfill({
+      json: {
+        grants: [
+          {
+            tenant_id: tenant,
+            organization_id: organization,
+            permissions: ['manufacturing.plan.read'],
+          },
+        ],
+      },
+    }),
+  );
+  const row = (sku: string, revision: string, status = 'released') => ({
+    sku,
+    revision,
+    identifier: `${sku}/${revision}`,
+    name: sku.toLowerCase(),
+    status,
+    source: 'authored',
+    version: 1,
+    line_count: 1,
+    usage: 'top_level',
+  });
+  await page.route('**/v1/manufacturing/boms?*', (route) => {
+    const q = new URL(route.request().url()).searchParams.get('q');
+    return route.fulfill({
+      json: {
+        items: [
+          row('FRAME', 'draft', 'draft'),
+          row('FRAME', 'v2.0'),
+          row('FRAME', 'v1.0'),
+          ...(q === 'frame' ? [] : [row('MOTOR', 'v1.0')]),
+        ],
+        next_after: null,
+      },
+    });
+  });
+  await connectBomPlanner(page, 'synthetic-bom-fixture');
+  await enterWorkspaceGoal(page, 'Find BOMs o');
+  const directory = page.getByRole('region', { name: 'BOM directory' });
+  const frame = directory.getByRole('row', { name: /FRAME/ });
+  await expect(frame).toHaveCount(1);
+  await expect(frame.getByRole('link', { name: 'FRAME v2.0' })).toBeVisible();
+  await expect(frame).toContainText(/More versions:\s*v1\.0\s*Draft/);
+  await searchPage(page, 'frame');
+  await expect(page).toHaveURL(/\/manufacturing\/boms\/FRAME\/v2\.0/);
 });
 
 test('BOM navigation respects scope and shows incomplete usage separately from an empty result', async ({

@@ -16,8 +16,9 @@ import type { Message } from './messages';
 import { Preferences } from './preferences';
 import { ProcessMarker } from './process-marker';
 import { Values } from './values';
-import { ActionIcon, type ActionName } from './action-icon';
+import type { ActionName } from './action-icon';
 import { RecordLayout } from './record-layout';
+import { StepActions } from './step-actions';
 
 // Owner-backed state of one step for this record, as on the process bar.
 // `open` means the owner reports it as not done yet; `at_risk` that something
@@ -93,8 +94,8 @@ const stateText: Record<TaskState, Message> = {
 @Component({
   selector: 'nabs-task-navigator',
   imports: [
-    ActionIcon,
     ProcessMarker,
+    StepActions,
     HlmButtonImports,
     NgTemplateOutlet,
     RouterLink,
@@ -252,20 +253,11 @@ const stateText: Record<TaskState, Message> = {
     </ng-template>
     <ng-template #work let-task>
       @if (task.actions?.length) {
-        <div class="mt-2 flex flex-wrap gap-2">
-          @for (action of task.actions; track action.id) {
-            <button
-              hlmBtn
-              type="button"
-              [variant]="action.primary ? 'default' : 'outline'"
-              [disabled]="action.disabled"
-              [attr.data-step]="action.id"
-              (click)="act.emit(action.id)"
-            >
-              <nabs-action-icon [action]="action.symbol" />{{ action.label }}
-            </button>
-          }
-        </div>
+        <nabs-step-actions
+          class="mt-2 block"
+          [actions]="task.actions"
+          (act)="act.emit($event)"
+        />
       }
       <div
         class="mt-2 min-w-0 text-sm empty:hidden [&_[data-slot=button]]:text-start"
@@ -326,10 +318,11 @@ export class TaskNavigator {
   );
   // "Step 2 of 4: Issue", or the list's name where no step is current.
   protected readonly summary = computed(() => {
-    const tasks = this.tasks();
+    // What nobody has to do is not a step to count.
+    const tasks = this.tasks().filter(({ state }) => state !== 'optional');
     const at = tasks.findIndex((task) => task.id === this.current());
     return at < 0
-      ? this.label()
+      ? (this.currentTask()?.label ?? this.label())
       : this.t()('processStepOf')
           .replace('{step}', `${at + 1}`)
           .replace('{count}', `${tasks.length}`)

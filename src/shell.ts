@@ -17,6 +17,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -127,7 +128,8 @@ export class Shell {
     'font-family': 'var(--font-ui)',
   };
   protected readonly sidebar = inject(HlmSidebarService);
-  protected readonly page = inject(PageCrumbs).current;
+  private readonly crumbs = inject(PageCrumbs);
+  protected readonly page = this.crumbs.current;
   readonly loopback = this.registration.localSetup;
   readonly simulatedWorkspace = simulatedWorkspace;
   readonly t = this.prefs.t;
@@ -287,6 +289,19 @@ export class Shell {
   private panelReturnTop?: number;
 
   constructor() {
+    // A page may open its own figures, e.g. from the last price.
+    let asked = this.crumbs.figuresAsked();
+    effect(() => {
+      const count = this.crumbs.figuresAsked();
+      if (count === asked) return;
+      asked = count;
+      untracked(() => {
+        if (!this.pageFigures() || this.figuresOpen()) return;
+        if (this.narrow()) this.phoneTools.set(true);
+        else this.prefs.tools.set('open');
+        this.togglePanel('figures');
+      });
+    });
     // Help and settings open as a sheet on request, not on every page load.
     this.prefs.panel.set('closed');
     const currentModule = inject(CurrentModule);

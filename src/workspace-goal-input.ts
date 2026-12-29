@@ -164,8 +164,11 @@ interface SearchItem {
     | 'action'
     | 'ask'
     | 'task'
-    | 'keyword';
+    | 'keyword'
+    | 'all';
   title: string;
+  /** The list that shows every hit of the group. */
+  list?: 'articles' | 'partners';
   detail?: string;
   article?: CatalogArticle;
   partner?: PartnerReference;
@@ -177,6 +180,8 @@ interface SearchGroup {
   key: string;
   title: string;
   more: boolean;
+  /** Its last entry leads to all hits. */
+  whole: boolean;
   items: SearchItem[];
 }
 interface PreviewLink {
@@ -513,7 +518,7 @@ function requestedArticleTerm(text: string) {
                           [id]="'group-' + group.key"
                         >
                           {{ group.title }}
-                          @if (group.more) {
+                          @if (group.more && !group.whole) {
                             · {{ t()('searchMore') }}
                           }
                         </span>
@@ -564,6 +569,9 @@ function requestedArticleTerm(text: string) {
                               }
                               @case ('ask') {
                                 <svg lucideSparkles></svg>
+                              }
+                              @case ('all') {
+                                <svg lucideSearch></svg>
                               }
                               @case ('page') {
                                 <svg lucideFilter></svg>
@@ -1242,6 +1250,9 @@ export class WorkspaceGoalInput {
     /** A lookup failed: no hits then does not mean there are none. */
     failed?: boolean;
   } | null>(null);
+  private readonly carried = signal<{ label: Message; text: string } | null>(
+    null,
+  );
   private liveTimer?: ReturnType<typeof setTimeout>;
   private liveRequest?: AbortController;
   protected readonly history = signal<
@@ -1299,9 +1310,18 @@ export class WorkspaceGoalInput {
           key,
           title,
           more,
+          whole: items.some(({ kind }) => kind === 'all'),
           items: items.map((item) => ({ ...item, index: index++ })),
         });
     };
+    const all = (
+      list: 'articles' | 'partners',
+      title: Message,
+      more: boolean,
+    ): Omit<SearchItem, 'index'>[] =>
+      more
+        ? [{ kind: 'all', list, title: t(title).replace('{text}', text) }]
+        : [];
     if (this.pageScoped() && text && this.isPageQuery(text))
       add('page', t('searchOnThisPage'), [
         {
@@ -1329,27 +1349,33 @@ export class WorkspaceGoalInput {
       add(
         'articles',
         t('products'),
-        live.articles.map((article) => ({
-          kind: 'article',
-          title: article.sku,
-          detail: article.name,
-          article,
-          route: ['/products', article.id],
-          query: scope,
-        })),
+        [
+          ...live.articles.map((article) => ({
+            kind: 'article' as const,
+            title: article.sku,
+            detail: article.name,
+            article,
+            route: ['/products', article.id],
+            query: scope,
+          })),
+          ...all('articles', 'searchAllArticles', live.articlesMore),
+        ],
         live.articlesMore,
       );
       add(
         'partners',
         t('partners'),
-        live.partners.map((partner) => ({
-          kind: 'partner',
-          title: partner.name,
-          detail: partner.code,
-          partner,
-          route: [partnersRoute, partner.id, 'file'],
-          query: scope,
-        })),
+        [
+          ...live.partners.map((partner) => ({
+            kind: 'partner' as const,
+            title: partner.name,
+            detail: partner.code,
+            partner,
+            route: [partnersRoute, partner.id, 'file'],
+            query: scope,
+          })),
+          ...all('partners', 'searchAllPartners', live.partnersMore),
+        ],
         live.partnersMore,
       );
       // Canonical names and synonyms find their article classes.
@@ -1759,6 +1785,15 @@ export class WorkspaceGoalInput {
           });
       });
     });
+    // The list opened for all hits takes over the words once it is there.
+    effect(() => {
+      const [page, carried] = [this.pageSearch(), this.carried()];
+      if (!page || page.label !== carried?.label) return;
+      untracked(() => this.carried.set(null));
+      setTimeout(() => {
+        if (this.pageSearch() === page) page.search(carried.text);
+      });
+    });
     effect(() => {
       const term = bookmark();
       if (term !== null) this.input.setValue(term);
@@ -2013,6 +2048,10 @@ export class WorkspaceGoalInput {
       this.focusInput();
       return;
     }
+    if (item.list) {
+      await this.showAll(item.list);
+      return;
+    }
     if (item.kind === 'page') {
       this.applyPage();
       return;
@@ -2024,6 +2063,25 @@ export class WorkspaceGoalInput {
     this.input.setValue(item.title);
     this.active.set(-1);
     await this.submit();
+  }
+
+  /** Every hit in the list of its kind, with the typed words as its search. */
+  private async showAll(list: 'articles' | 'partners') {
+    const text = this.input.value.trim();
+    if (list === 'articles' && !tagQuery(text)) {
+      await this.openSearch(text);
+      return;
+    }
+    const label = list === 'articles' ? 'products' : 'partners';
+    this.searchCenter.remember(text);
+    this.closeCenter();
+    this.carried.set({ label, text });
+    await this.router.navigate(
+      [list === 'articles' ? '/products' : partnersRoute],
+      {
+        queryParams: recordScopeQuery(this.api.grant()) ?? {},
+      },
+    );
   }
 
   protected applyPage() {

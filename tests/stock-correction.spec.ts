@@ -176,9 +176,17 @@ test('A count is checked against the expected stock and booked on request', asyn
   await expect(
     facts.getByRole('button', { name: 'Book correction' }),
   ).toHaveCount(0);
-  await main.getByRole('button', { name: 'Check', exact: true }).click();
+  await facts.getByRole('button', { name: 'Check again' }).click();
   await facts.getByRole('button', { name: 'Book correction' }).click();
-  await expect(facts.getByText(/Booked \w/)).toBeVisible();
+  const booked = main.getByRole('region', { name: /^Booked correction/ });
+  await expect(booked.getByText(/^\s*Booked \w{3} \d/)).toBeVisible();
+  await expect(main.getByRole('tab', { name: /Result/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  expect(
+    (await new AxeBuilder({ page }).include('main').analyze()).violations,
+  ).toEqual([]);
 
   expect(bookings).toHaveLength(2);
   expect(bookings[1]).toEqual({
@@ -317,7 +325,7 @@ test('Stock in several versions is counted one version at a time', async ({
     name: /What would be booked.*v2\.0/,
   });
   await facts.getByRole('button', { name: 'Book correction' }).click();
-  await expect(facts.getByText(/Booked \w/)).toBeVisible();
+  await expect(main.getByText(/^\s*Booked \w{3} \d/)).toBeVisible();
   expect(bookings).toEqual([
     expect.objectContaining({ version_id: importId, counted: each('7') }),
   ]);
@@ -325,6 +333,7 @@ test('Stock in several versions is counted one version at a time', async ({
     main.getByRole('region', { name: /Earlier corrections/ }),
   ).toContainText('v2.0');
   // Another article starts without the versions of this one.
+  await main.getByRole('button', { name: 'Correct another article' }).click();
   await main.getByLabel('Article no.').fill('NM-2000');
   await expect(version).toHaveCount(0);
 });
@@ -648,7 +657,7 @@ test('Cable is counted in metres, with decimals', async ({ page }) => {
     '92.95 M',
   ]);
   await facts.getByRole('button', { name: 'Book correction' }).click();
-  await expect(facts.getByText(/Booked \w/)).toBeVisible();
+  await expect(main.getByText(/^\s*Booked \w{3} \d/)).toBeVisible();
   expect(bookings).toMatchObject([
     { sku: 'CABLE', counted: metres('92.95'), expected: metres('100') },
   ]);

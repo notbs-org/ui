@@ -311,6 +311,9 @@ export class PurchaseDirectory {
         order.number &&
         order.state !== 'draft' &&
         order.state !== 'cancelled' &&
+        // Before the first receipt the order itself offers to book it.
+        (order.state !== 'issued' ||
+          !held.includes(orderPurchasingGrants.receive)) &&
         bringsGoods(order) &&
         goodsReceiptGrants.every((grant) => held.includes(grant))
           ? { route: [goodsReceiptRoute, order.number], queryParams: scope }

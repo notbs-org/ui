@@ -71,6 +71,7 @@ import {
 import { offerExport } from './table-export';
 import { openPdfBlob } from './owner-pdf';
 import { RecordMail } from './record-mail';
+import { StepActions } from './step-actions';
 import { Feedback, PageHeading, parentCrumbs, StatusLabel } from './ui';
 import { NgTemplateOutlet } from '@angular/common';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -90,6 +91,8 @@ import { WorkspaceRecords } from './workspace-records';
 
 type Tab = 'offer' | 'calculation' | 'versions';
 type Pending = 'issue' | 'accept' | 'decline' | 'convert' | null;
+
+const answerSteps = ['convert', 'accept', 'decline'] as const;
 
 @Component({
   imports: [
@@ -116,6 +119,7 @@ type Pending = 'issue' | 'accept' | 'decline' | 'convert' | null;
     HlmTabsImports,
     NgTemplateOutlet,
     PageHeading,
+    StepActions,
     ProcessStrip,
     QuotationCalculation,
     QuotationCustomer,
@@ -210,197 +214,108 @@ type Pending = 'issue' | 'accept' | 'decline' | 'convert' | null;
             [label]="t()('recordTasks')"
             [tasks]="tasks()"
             [current]="nextTask()"
-            (act)="onStep($event)"
-          >
-            @switch (pending()) {
-              @case ('issue') {
-                @if (!saved.offer.customer) {
-                  <p class="mt-0 mb-3">
-                    {{ t()('quotationCustomerMissing') }}
-                  </p>
-                  <div class="flex flex-wrap gap-2">
-                    <button hlmBtn type="button" (click)="chooseCustomer()">
-                      <nabs-action-icon action="choose" />
-                      {{ t()('chooseCustomer') }}
-                    </button>
-                    <button
-                      hlmBtn
-                      variant="ghost"
-                      type="button"
-                      (click)="pending.set(null)"
-                    >
-                      <nabs-action-icon action="cancel" />
-                      {{ t()('cancel') }}
-                    </button>
-                  </div>
-                } @else {
-                  <form
-                    class="grid max-w-xl gap-2"
-                    [formGroup]="issueForm"
-                    (ngSubmit)="issue(saved)"
-                  >
-                    <label hlmLabel for="quotation-valid-through">{{
-                      t()('quotationValidThrough')
-                    }}</label>
-                    <nabs-date-field
-                      inputId="quotation-valid-through"
-                      formControlName="validThrough"
-                      [min]="today()"
-                      aria-describedby="quotation-valid-through-help"
-                    />
-                    <small
-                      id="quotation-valid-through-help"
-                      class="text-muted-foreground"
-                      >{{ t()('quotationValidThroughHelp') }}</small
-                    >
-                    <p class="my-1">{{ issueNote(saved) }}</p>
-                    <div class="flex flex-wrap gap-2">
-                      <button hlmBtn type="submit" [disabled]="busy()">
-                        <nabs-action-icon action="confirm" />
-                        {{
-                          saved.draft
-                            ? t()('versionIssue').replace(
-                                '{version}',
-                                '' + saved.draft.version
-                              )
-                            : t()('quotationIssueConfirm')
-                        }}
-                      </button>
-                      <button
-                        hlmBtn
-                        variant="ghost"
-                        type="button"
-                        (click)="pending.set(null)"
-                        [disabled]="busy()"
-                      >
-                        <nabs-action-icon action="cancel" />
-                        {{ t()('cancel') }}
-                      </button>
-                    </div>
-                  </form>
-                }
-              }
-              @case ('accept') {
-                <p class="mt-0 mb-3">{{ t()('quotationAcceptNote') }}</p>
-                <div class="flex flex-wrap gap-2">
-                  <button
-                    hlmBtn
-                    type="button"
-                    (click)="decide(saved, 'accept')"
-                    [disabled]="busy()"
-                  >
-                    <nabs-action-icon action="confirm" />
-                    {{ acceptLabel(saved, 'quotationAcceptConfirm') }}
-                  </button>
-                  <button
-                    hlmBtn
-                    variant="ghost"
-                    type="button"
-                    (click)="pending.set(null)"
-                    [disabled]="busy()"
-                  >
-                    <nabs-action-icon action="cancel" />
-                    {{ t()('cancel') }}
-                  </button>
-                </div>
-              }
-              @case ('decline') {
-                <p class="mt-0 mb-3">{{ t()('quotationDeclineNote') }}</p>
-                <div class="flex flex-wrap gap-2">
-                  <button
-                    hlmBtn
-                    type="button"
-                    (click)="decide(saved, 'decline')"
-                    [disabled]="busy()"
-                  >
-                    <nabs-action-icon action="stop" />
-                    {{ t()('quotationDeclineConfirm') }}
-                  </button>
-                  <button
-                    hlmBtn
-                    variant="ghost"
-                    type="button"
-                    (click)="pending.set(null)"
-                    [disabled]="busy()"
-                  >
-                    <nabs-action-icon action="cancel" />
-                    {{ t()('cancel') }}
-                  </button>
-                </div>
-              }
-              @case ('convert') {
-                <div id="quotation-convert">
-                  <p class="mt-0 mb-3">
-                    {{
-                      t()(
-                        saved.status === 'issued'
-                          ? 'quotationAcceptConvertNote'
-                          : 'quotationConvertNote'
-                      )
-                    }}
-                  </p>
-                  <label hlmLabel class="mb-3 grid justify-items-start gap-2">
-                    {{ t()('quotationConvertDeliveryDate') }}
-                    <nabs-date-field
-                      [formControl]="deliveryDate"
-                      [min]="today()"
-                    />
-                  </label>
-                  <div class="flex flex-wrap gap-2">
-                    <button
-                      hlmBtn
-                      data-step="confirm"
-                      type="button"
-                      (click)="convert(saved)"
-                      [disabled]="busy()"
-                    >
-                      <nabs-action-icon action="confirm" />
-                      {{ acceptLabel(saved, 'quotationConvertConfirm') }}
-                    </button>
-                    <button
-                      hlmBtn
-                      variant="ghost"
-                      type="button"
-                      (click)="pending.set(null)"
-                      [disabled]="busy()"
-                    >
-                      <nabs-action-icon action="cancel" />
-                      {{ t()('cancel') }}
-                    </button>
-                  </div>
-                </div>
-              }
-            }
-          </nabs-task-navigator>
+          />
           <nabs-delivery-abroad [customerId]="saved.offer.customer?.id" />
           <section
             class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]"
             id="quotation-offer"
             aria-labelledby="quotation-status"
           >
-            <h2
-              id="quotation-status"
-              class="mt-0 mb-3 text-base font-semibold flex items-center gap-2"
-            >
-              {{ t()('salesOrderStatus') }}:
-              <nabs-status-label
-                [tone]="quotations[saved.status].tone"
-                [icon]="quotations[saved.status].icon"
-                >{{ t()(quotations[saved.status].label) }}</nabs-status-label
-              >
-              @if (saved.version > 1 || saved.draft) {
-                <span hlmBadge variant="outline">{{
-                  versionLabel(saved.version)
-                }}</span>
+            <div class="mb-3 flex flex-wrap items-start justify-between gap-3">
+              <div class="grid gap-1">
+                <h2
+                  id="quotation-status"
+                  class="m-0 flex items-center gap-2 text-base font-semibold"
+                >
+                  @if (saved.draft; as next) {
+                    <span hlmBadge variant="outline"
+                      >{{ versionLabel(next.version) }} ·
+                      {{ t()('quotationStatusDraft') }}</span
+                    >
+                  } @else {
+                    {{ t()('salesOrderStatus') }}:
+                    <nabs-status-label
+                      [tone]="quotations[saved.status].tone"
+                      [icon]="quotations[saved.status].icon"
+                      >{{
+                        t()(quotations[saved.status].label)
+                      }}</nabs-status-label
+                    >
+                    @if (saved.version > 1) {
+                      <span hlmBadge variant="outline">{{
+                        versionLabel(saved.version)
+                      }}</span>
+                    }
+                  }
+                </h2>
+                <p class="m-0">
+                  <span class="block text-sm text-muted-foreground">{{
+                    format().priceLabel(
+                      'quotationTotal',
+                      offer.pricesIncludeVat
+                    )
+                  }}</span>
+                  <span
+                    class="text-2xl font-semibold text-foreground tabular-nums"
+                    >{{ format().money(offer.total, offer.currency) }}</span
+                  >
+                </p>
+              </div>
+              @if (ownActions().length) {
+                <nabs-step-actions
+                  [actions]="ownActions()"
+                  (act)="onStep($event)"
+                />
               }
-            </h2>
+            </div>
+            @if (pending() && !answers()) {
+              <div class="mb-3">
+                <ng-container [ngTemplateOutlet]="stepForm" />
+              </div>
+            }
             @if (saved.draft; as next) {
-              <p
-                role="status"
-                class="mt-0 mb-3 rounded-md border-s-3 border-warning bg-warning/10 px-3 py-2 text-sm"
+              <div
+                class="mb-3 rounded-md border-s-3 border-warning bg-warning/10 px-3 py-2 text-sm"
               >
-                {{ draftNote(saved.version, next.version) }}
-              </p>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <p role="status" class="m-0 min-w-0 flex-1 basis-60">
+                    {{ draftNote(saved.version, next.version) }}
+                  </p>
+                  @if (answerActions().length && !pending()) {
+                    <button
+                      hlmBtn
+                      variant="outline"
+                      type="button"
+                      aria-controls="quotation-answer"
+                      [attr.aria-expanded]="answering()"
+                      (click)="answering.set(!answering())"
+                    >
+                      <nabs-action-icon action="confirm" />
+                      {{ answerLabel(saved.version) }}
+                    </button>
+                  }
+                </div>
+                <div id="quotation-answer" class="mt-3 empty:hidden">
+                  @if (pending() && answers()) {
+                    <ng-container [ngTemplateOutlet]="stepForm" />
+                  } @else if (answering() && !pending()) {
+                    <div class="flex flex-wrap gap-2">
+                      @for (action of answerActions(); track action.id) {
+                        <button
+                          hlmBtn
+                          variant="outline"
+                          type="button"
+                          [attr.data-step]="action.id"
+                          (click)="onStep(action.id)"
+                        >
+                          <nabs-action-icon [action]="action.symbol" />
+                          {{ action.label }}
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
             }
             <dl
               class="m-0 grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dt]:text-muted-foreground"
@@ -417,20 +332,6 @@ type Pending = 'issue' | 'accept' | 'decline' | 'convert' | null;
                 <dt>{{ t()('quotationSubjectShort') }}</dt>
                 <dd>{{ subject }}</dd>
               }
-              <dt>
-                {{
-                  format().priceLabel('quotationTotal', offer.pricesIncludeVat)
-                }}
-              </dt>
-              <dd>
-                {{ format().money(offer.total, offer.currency) }}
-                @if (saved.draft; as next) {
-                  <span class="text-muted-foreground"
-                    >({{ versionLabel(next.version) }},
-                    {{ t()('quotationStatusDraft') }})</span
-                  >
-                }
-              </dd>
               <dt>{{ t()('quotationValidUntil') }}</dt>
               <dd>
                 @if (saved.issuance) {
@@ -723,6 +624,164 @@ type Pending = 'issue' | 'accept' | 'decline' | 'convert' | null;
           }
         </nabs-record-layout>
       </ng-template>
+      <ng-template #stepForm>
+        @switch (pending()) {
+          @case ('issue') {
+            @if (!saved.offer.customer) {
+              <p class="mt-0 mb-3">
+                {{ t()('quotationCustomerMissing') }}
+              </p>
+              <div class="flex flex-wrap gap-2">
+                <button hlmBtn type="button" (click)="chooseCustomer()">
+                  <nabs-action-icon action="choose" />
+                  {{ t()('chooseCustomer') }}
+                </button>
+                <button
+                  hlmBtn
+                  variant="ghost"
+                  type="button"
+                  (click)="pending.set(null)"
+                >
+                  <nabs-action-icon action="cancel" />
+                  {{ t()('cancel') }}
+                </button>
+              </div>
+            } @else {
+              <form
+                class="grid max-w-xl gap-2"
+                [formGroup]="issueForm"
+                (ngSubmit)="issue(saved)"
+              >
+                <label hlmLabel for="quotation-valid-through">{{
+                  t()('quotationValidThrough')
+                }}</label>
+                <nabs-date-field
+                  inputId="quotation-valid-through"
+                  formControlName="validThrough"
+                  [min]="today()"
+                  aria-describedby="quotation-valid-through-help"
+                />
+                <small
+                  id="quotation-valid-through-help"
+                  class="text-muted-foreground"
+                  >{{ t()('quotationValidThroughHelp') }}</small
+                >
+                <p class="my-1">{{ issueNote(saved) }}</p>
+                <div class="flex flex-wrap gap-2">
+                  <button hlmBtn type="submit" [disabled]="busy()">
+                    <nabs-action-icon action="confirm" />
+                    {{
+                      saved.draft
+                        ? t()('versionIssue').replace(
+                            '{version}',
+                            '' + saved.draft.version
+                          )
+                        : t()('quotationIssueConfirm')
+                    }}
+                  </button>
+                  <button
+                    hlmBtn
+                    variant="ghost"
+                    type="button"
+                    (click)="pending.set(null)"
+                    [disabled]="busy()"
+                  >
+                    <nabs-action-icon action="cancel" />
+                    {{ t()('cancel') }}
+                  </button>
+                </div>
+              </form>
+            }
+          }
+          @case ('accept') {
+            <p class="mt-0 mb-3">{{ t()('quotationAcceptNote') }}</p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                hlmBtn
+                type="button"
+                (click)="decide(saved, 'accept')"
+                [disabled]="busy()"
+              >
+                <nabs-action-icon action="confirm" />
+                {{ acceptLabel(saved, 'quotationAcceptConfirm') }}
+              </button>
+              <button
+                hlmBtn
+                variant="ghost"
+                type="button"
+                (click)="pending.set(null)"
+                [disabled]="busy()"
+              >
+                <nabs-action-icon action="cancel" />
+                {{ t()('cancel') }}
+              </button>
+            </div>
+          }
+          @case ('decline') {
+            <p class="mt-0 mb-3">{{ t()('quotationDeclineNote') }}</p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                hlmBtn
+                type="button"
+                (click)="decide(saved, 'decline')"
+                [disabled]="busy()"
+              >
+                <nabs-action-icon action="stop" />
+                {{ t()('quotationDeclineConfirm') }}
+              </button>
+              <button
+                hlmBtn
+                variant="ghost"
+                type="button"
+                (click)="pending.set(null)"
+                [disabled]="busy()"
+              >
+                <nabs-action-icon action="cancel" />
+                {{ t()('cancel') }}
+              </button>
+            </div>
+          }
+          @case ('convert') {
+            <div id="quotation-convert">
+              <p class="mt-0 mb-3">
+                {{
+                  t()(
+                    saved.status === 'issued'
+                      ? 'quotationAcceptConvertNote'
+                      : 'quotationConvertNote'
+                  )
+                }}
+              </p>
+              <label hlmLabel class="mb-3 grid justify-items-start gap-2">
+                {{ t()('quotationConvertDeliveryDate') }}
+                <nabs-date-field [formControl]="deliveryDate" [min]="today()" />
+              </label>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  hlmBtn
+                  data-step="confirm"
+                  type="button"
+                  (click)="convert(saved)"
+                  [disabled]="busy()"
+                >
+                  <nabs-action-icon action="confirm" />
+                  {{ acceptLabel(saved, 'quotationConvertConfirm') }}
+                </button>
+                <button
+                  hlmBtn
+                  variant="ghost"
+                  type="button"
+                  (click)="pending.set(null)"
+                  [disabled]="busy()"
+                >
+                  <nabs-action-icon action="cancel" />
+                  {{ t()('cancel') }}
+                </button>
+              </div>
+            </div>
+          }
+        }
+      </ng-template>
     }
   `,
 })
@@ -857,6 +916,7 @@ export class SalesQuotationDetail {
   });
   protected readonly editing = signal(false);
   protected readonly pending = signal<Pending>(null);
+  protected readonly answering = signal(false);
   protected readonly busy = signal(false);
   protected readonly actionMessage = signal<Message | null>(null);
   protected readonly formMessage = signal<Message | null>(null);
@@ -975,9 +1035,6 @@ export class SalesQuotationDetail {
     if (!saved) return [];
     const issued = !!saved.issuance;
     const open = quotationOpen(saved, this.now());
-    const actions = this.pending() ? [] : this.actions();
-    const offer = (...ids: (typeof actions)[number][]) =>
-      ids.flatMap((id) => (actions.includes(id) ? [this.stepActions[id]] : []));
     const decision = saved.decision;
     // The process bar's names; a finished phase folds into one line.
     const phases = { quotation: t('stageQuotation'), order: t('stageOrder') };
@@ -998,7 +1055,6 @@ export class SalesQuotationDetail {
         icon: LucideSend,
         state: issued && !saved.draft ? 'done' : 'open',
         // The customer can still take the issued version meanwhile.
-        actions: offer('issue', 'edit', 'convert', 'accept', 'decline'),
         done: saved.issuance && {
           at: saved.issuance.issuedAt,
           by: this.actor(saved.issuance.issuedBy, saved.issuance.issuedByName),
@@ -1016,9 +1072,6 @@ export class SalesQuotationDetail {
             : saved.status === 'expired'
               ? 'blocked'
               : undefined,
-        actions: open
-          ? offer('convert', 'accept', 'decline', 'version')
-          : offer('version'),
         done: decision && {
           at: decision.decidedAt,
           outcome: t(this.quotations[decision.outcome].label),
@@ -1043,7 +1096,6 @@ export class SalesQuotationDetail {
             : saved.status === 'declined' || saved.status === 'expired'
               ? 'unavailable'
               : undefined,
-        actions: saved.status === 'accepted' ? offer('convert') : [],
         done: saved.conversion && {
           at: saved.conversion.convertedAt,
           by: this.actor(
@@ -1087,25 +1139,63 @@ export class SalesQuotationDetail {
         return typeof primary === 'function' ? primary() : primary;
       },
     });
-    // While the next version is written, issuing it is the main step.
-    const first = () => !this.quotation()?.draft;
+    // With two versions about, the button says which one goes out.
+    const label = () => {
+      const draft = this.quotation()?.draft;
+      return draft
+        ? t()('versionIssue').replace('{version}', `${draft.version}`)
+        : t()('quotationIssue');
+    };
     return {
       edit: make('edit', 'quotationEdit', false),
-      issue: make('issue', 'quotationIssue'),
-      accept: make('accept', 'quotationAccept', first),
+      issue: {
+        id: 'issue',
+        symbol: symbols.issue,
+        primary: true,
+        get label() {
+          return label();
+        },
+      } satisfies StepAction,
+      accept: make('accept', 'quotationAccept'),
       decline: make('decline', 'quotationDecline', false),
       version: make('version', 'versionStart', false),
-      convert: make(
-        'convert',
-        () =>
-          this.quotation()?.status === 'issued'
-            ? 'quotationAcceptConvert'
-            : 'quotationConvert',
-        first,
+      convert: make('convert', () =>
+        this.quotation()?.status === 'issued'
+          ? 'quotationAcceptConvert'
+          : 'quotationConvert',
       ),
     };
   })();
+  /** Commands for what the page shows, the main one first. */
+  protected readonly ownActions = computed(() => {
+    const answers = this.quotation()?.draft ? answerSteps : [];
+    return this.offered(
+      (['issue', 'convert', 'accept', 'decline', 'edit', 'version'] as const)
+        // An answer to the issued version stands next to that version.
+        .filter((id) => !answers.some((answer) => answer === id)),
+    );
+  });
+  protected readonly answerActions = computed(() =>
+    this.quotation()?.draft ? this.offered(answerSteps) : [],
+  );
+  /** The open step answers the issued version while the next is written. */
+  protected readonly answers = computed(
+    () =>
+      !!this.quotation()?.draft &&
+      answerSteps.some((step) => step === this.pending()),
+  );
+  private offered(ids: readonly ReturnType<typeof this.actions>[number][]) {
+    const actions = this.pending() ? [] : this.actions();
+    return ids.flatMap((id) =>
+      actions.includes(id) ? [this.stepActions[id]] : [],
+    );
+  }
+  protected answerLabel(version: number) {
+    return this.t()('quotationAnswer').replace('{version}', `${version}`);
+  }
   protected onStep(id: string) {
+    // Giving up a form returns to the answers it came from.
+    this.answering.set(this.answerActions().some((a) => a.id === id));
     if (id === 'edit') this.startEdit();
     else if (id === 'version') this.nextVersion();
     else this.pending.set(id as Pending);

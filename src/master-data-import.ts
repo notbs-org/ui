@@ -57,7 +57,7 @@ import { RecordTabs } from './page-tabs';
 import { RecordLayout } from './record-layout';
 import { salesOrdersRoute } from './sales-api';
 import { readOrderLabels } from './sales-order-labels';
-import { TaskNavigator, type WorkTask } from './task-navigator';
+import { HlmStepperImports } from '@spartan-ng/helm/stepper';
 import { Feedback, PageHeading } from './ui';
 import { formatInstant, Values } from './values';
 import { unitRolesWrite } from './article-new-units';
@@ -136,7 +136,6 @@ const sources = {
     apply: 'importStepApply',
     applyLabel: 'importApply',
     applyOneLabel: 'importApplyOne',
-    applyIcon: LucideDatabase,
     appliedOn: 'importAppliedOn',
     dropHint: 'importDropHint',
     tooLarge: 'importTooLarge',
@@ -149,10 +148,9 @@ const sources = {
     title: 'importTitle',
     intro: 'stockImportIntro',
     hint: 'stockImportHint',
-    apply: 'stockStepBook',
+    apply: 'stockBook',
     applyLabel: 'stockImportApply',
     applyOneLabel: 'stockImportApplyOne',
-    applyIcon: LucidePackageCheck,
     appliedOn: 'stockBookedOn',
     dropHint: 'stockImportDropHint',
     tooLarge: 'stockImportTooLarge',
@@ -173,7 +171,6 @@ const sources = {
     apply: Message;
     applyLabel: Message;
     applyOneLabel: Message;
-    applyIcon: unknown;
     appliedOn: Message;
     dropHint: Message;
     tooLarge: Message;
@@ -223,7 +220,7 @@ const shownRows = 200;
     RecordLayout,
     RecordTabs,
     RouterLink,
-    TaskNavigator,
+    HlmStepperImports,
   ],
   template: `
     <nabs-page-heading
@@ -239,103 +236,133 @@ const shownRows = 200;
     }
     @let state = loaded();
     <nabs-record-layout>
-      <nabs-task-navigator
-        aside
-        id="import-steps"
-        [label]="t()('importSteps')"
-        [tasks]="tasks()"
-        [current]="step()"
-      />
-      @switch (state.kind) {
-        @case ('loading') {
-          <nabs-feedback [message]="t()('importReading')" />
-        }
-        @case ('denied') {
-          <nabs-feedback
-            tone="error"
-            [message]="
-              t()(source === 'stock' ? 'stockImportDenied' : 'importDenied')
-            "
-          />
-        }
-        @case ('missing') {
-          <nabs-feedback tone="error" [message]="t()('importMissing')" />
-          <div>
-            <button hlmBtn variant="outline" type="button" (click)="restart()">
-              <nabs-action-icon action="create" />
-              {{ t()('importAnother') }}
-            </button>
-          </div>
-        }
-        @case ('unavailable') {
-          <nabs-feedback tone="error" [message]="t()('importUnavailable')" />
-          <div>
-            <button hlmBtn variant="outline" type="button" (click)="reload()">
-              <nabs-action-icon action="retry" />
-              {{ t()('importRetry') }}
-            </button>
-          </div>
-        }
-        @case ('upload') {
-          <section hlmCard aria-labelledby="import-upload">
-            <div hlmCardHeader>
-              <h2 hlmCardTitle id="import-upload">
-                {{ t()('importUploadHeading') }}
-              </h2>
-            </div>
-            <div hlmCardContent class="@container [overflow-wrap:anywhere]">
-              <nabs-document-drop-zone
-                fieldId="import-file"
-                [hint]="config.dropHint"
-                action="importChooseFile"
-                [accept]="accept"
-                [multiple]="false"
-                [disabled]="busy()"
-                (files)="upload($event[0])"
-              />
+      <hlm-stepper [label]="t()('importSteps')" [step]="step()">
+        <hlm-step
+          [label]="t()('importStepUpload')"
+          [completed]="state.kind === 'ok'"
+          [editable]="state.kind !== 'ok'"
+        >
+          @switch (state.kind) {
+            @case ('loading') {
+              <nabs-feedback [message]="t()('importReading')" />
+            }
+            @case ('denied') {
               <nabs-feedback
-                [tone]="uploadError() ? 'error' : 'neutral'"
-                [message]="uploadNote()"
+                tone="error"
+                [message]="
+                  t()(source === 'stock' ? 'stockImportDenied' : 'importDenied')
+                "
               />
-            </div>
-          </section>
-          <section hlmCard aria-labelledby="import-templates">
-            <div hlmCardHeader>
-              <h2 hlmCardTitle id="import-templates">
-                {{ t()('importTemplates') }}
-              </h2>
-            </div>
-            <div hlmCardContent class="@container [overflow-wrap:anywhere]">
-              <ul class="m-0 grid list-none gap-3 p-0 @2xl:grid-cols-2">
-                @for (kind of config.kinds; track kind) {
-                  <li class="grid min-w-0 content-start gap-1">
-                    <a
-                      hlmBtn
-                      variant="outline"
-                      class="justify-self-start no-underline"
-                      [href]="template(kind)"
-                      [attr.download]="kind + '.csv'"
-                      ><nabs-action-icon action="download" />
-                      {{ t()(templateText[kind]) }}
-                    </a>
-                    <code class="text-xs text-muted-foreground">{{
-                      columns(kind)
-                    }}</code>
-                  </li>
-                }
-              </ul>
-              <p class="mt-3 mb-0 text-sm text-muted-foreground">
-                {{ t()(config.hint) }}
-              </p>
-              @if (canImportStock()) {
-                <p class="mt-3 mb-0 text-sm">
-                  {{ t()('importStockHint') }}
-                </p>
-              }
-            </div>
-          </section>
-        }
-        @case ('ok') {
+            }
+            @case ('missing') {
+              <nabs-feedback tone="error" [message]="t()('importMissing')" />
+              <div>
+                <button
+                  hlmBtn
+                  variant="outline"
+                  type="button"
+                  (click)="restart()"
+                >
+                  <nabs-action-icon action="create" />
+                  {{ t()('importAnother') }}
+                </button>
+              </div>
+            }
+            @case ('unavailable') {
+              <nabs-feedback
+                tone="error"
+                [message]="t()('importUnavailable')"
+              />
+              <div>
+                <button
+                  hlmBtn
+                  variant="outline"
+                  type="button"
+                  (click)="reload()"
+                >
+                  <nabs-action-icon action="retry" />
+                  {{ t()('importRetry') }}
+                </button>
+              </div>
+            }
+            @case ('upload') {
+              <section hlmCard aria-labelledby="import-upload">
+                <div hlmCardHeader>
+                  <h2 hlmCardTitle id="import-upload">
+                    {{ t()('importUploadHeading') }}
+                  </h2>
+                </div>
+                <div hlmCardContent class="@container [overflow-wrap:anywhere]">
+                  <nabs-document-drop-zone
+                    fieldId="import-file"
+                    [hint]="config.dropHint"
+                    action="importChooseFile"
+                    [accept]="accept"
+                    [multiple]="false"
+                    [disabled]="busy()"
+                    (files)="upload($event[0])"
+                  />
+                  <nabs-feedback
+                    [tone]="uploadError() ? 'error' : 'neutral'"
+                    [message]="uploadNote()"
+                  />
+                </div>
+              </section>
+              <section hlmCard aria-labelledby="import-templates">
+                <div hlmCardHeader>
+                  <h2 hlmCardTitle id="import-templates">
+                    {{ t()('importTemplates') }}
+                  </h2>
+                </div>
+                <div hlmCardContent class="@container [overflow-wrap:anywhere]">
+                  <ul class="m-0 grid list-none gap-3 p-0 @2xl:grid-cols-2">
+                    @for (kind of config.kinds; track kind) {
+                      <li class="grid min-w-0 content-start gap-1">
+                        <a
+                          hlmBtn
+                          variant="outline"
+                          class="justify-self-start no-underline"
+                          [href]="template(kind)"
+                          [attr.download]="kind + '.csv'"
+                          ><nabs-action-icon action="download" />
+                          {{ t()(templateText[kind]) }}
+                        </a>
+                        <code class="text-xs text-muted-foreground">{{
+                          columns(kind)
+                        }}</code>
+                      </li>
+                    }
+                  </ul>
+                  <p class="mt-3 mb-0 text-sm text-muted-foreground">
+                    {{ t()(config.hint) }}
+                  </p>
+                  @if (canImportStock()) {
+                    <p class="mt-3 mb-0 text-sm">
+                      {{ t()('importStockHint') }}
+                    </p>
+                  }
+                </div>
+              </section>
+            }
+          }
+        </hlm-step>
+        <hlm-step
+          [label]="t()('importStepCheck')"
+          [completed]="!!result()"
+          [editable]="!result()"
+        >
+          @if (!result()) {
+            <ng-container *ngTemplateOutlet="report" />
+          }
+        </hlm-step>
+        <hlm-step [label]="t()('importStepResult')" [completed]="false">
+          @if (result()) {
+            <ng-container *ngTemplateOutlet="report" />
+          }
+        </hlm-step>
+      </hlm-stepper>
+      <ng-template #report>
+        @if (state.kind === 'ok') {
           @let item = state.value;
           <section hlmCard aria-labelledby="import-report">
             <div hlmCardHeader>
@@ -636,7 +663,7 @@ const shownRows = 200;
             </div>
           }
         }
-      }
+      </ng-template>
     </nabs-record-layout>
     <ng-template #details let-row>
       @if (row.errors.length) {
@@ -744,40 +771,11 @@ export class MasterDataImportPage {
     return state.kind === 'ok' ? state.value : null;
   });
 
-  protected readonly step = computed(() => {
-    const item = this.current();
-    // After the check, importing is what is left to do.
-    return item ? 'apply' : 'upload';
-  });
-  protected readonly tasks = computed((): WorkTask[] => {
-    const t = this.t();
-    const item = this.current();
-    return [
-      {
-        id: 'upload',
-        phase: t('importPhaseCheck'),
-        label: t('importStepUpload'),
-        icon: LucideUpload,
-        state: item ? 'done' : 'open',
-      },
-      {
-        id: 'check',
-        phase: t('importPhaseCheck'),
-        label: t('importStepCheck'),
-        icon: LucideListChecks,
-        state: item ? 'done' : 'open',
-        ...(item ? { done: { at: item.created_at } } : {}),
-      },
-      {
-        id: 'apply',
-        phase: t(this.config.apply),
-        label: t(this.config.apply),
-        icon: this.config.applyIcon,
-        state: item?.result ? 'done' : 'open',
-        ...(item?.result ? { done: { at: item.result.applied_at } } : {}),
-      },
-    ];
-  });
+  protected readonly result = computed(() => this.current()?.result ?? null);
+  /** The file, what it changes, what was written. */
+  protected readonly step = computed(() =>
+    this.result() ? 2 : this.current() ? 1 : 0,
+  );
 
   protected readonly filters = computed(() => {
     const item = this.current();
