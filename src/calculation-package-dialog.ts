@@ -12,11 +12,16 @@ import { canonicalText, textProblem } from './document-text';
 import { Lookup, type LookupHit, type LookupSearch } from './lookup';
 import { Preferences } from './preferences';
 import { suggestArticles } from './sales-quotation-api';
+import { typedDecimal } from './typed-number';
 import { Feedback } from './ui';
 
 /** What the customer reads of a package: its title, its text and, when it is
- * sold as one, its article. */
-export type PackageFacts = Pick<PackageInput, 'id' | 'title' | 'text' | 'sku'>;
+ * sold as one, its article and how many. */
+export type PackageFacts = Pick<
+  PackageInput,
+  'id' | 'title' | 'text' | 'sku' | 'pieces'
+>;
+type Found = { sku: string; name?: string };
 
 @Component({
   selector: 'nabs-calculation-package-dialog',
@@ -49,6 +54,38 @@ export type PackageFacts = Pick<PackageInput, 'id' | 'title' | 'text' | 'sku'>;
           class="grid gap-4"
           (submit)="$event.preventDefault(); submit()"
         >
+          <div class="flex flex-wrap items-start gap-3">
+            <div class="grid min-w-56 flex-1 gap-1.5">
+              <label hlmLabel for="calculation-package-article">{{
+                t()('calcPackageArticle')
+              }}</label>
+              <nabs-lookup
+                inputId="calculation-package-article"
+                [placeholder]="t()('calcArticleSearch')"
+                [search]="articles"
+                [empty]="t()('calcArticleNone')"
+                [value]="article()"
+                (valueChange)="pick($event)"
+              />
+            </div>
+            @if (article()) {
+              <div class="grid w-24 gap-1.5">
+                <label hlmLabel for="calculation-package-pieces">{{
+                  t()('calcPackagePieces')
+                }}</label>
+                <input
+                  hlmInput
+                  id="calculation-package-pieces"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  [formControl]="pieces"
+                />
+              </div>
+            }
+            <small class="w-full text-muted-foreground">{{
+              t()('calcPackageArticleHelp')
+            }}</small>
+          </div>
           <div class="grid gap-1.5">
             <label hlmLabel for="calculation-package-title">{{
               t()('calcPackageTitle')
@@ -68,21 +105,6 @@ export type PackageFacts = Pick<PackageInput, 'id' | 'title' | 'text' | 'sku'>;
             [removable]="false"
             [sku]="article()?.key ?? null"
           />
-          <div class="grid gap-1.5">
-            <label hlmLabel for="calculation-package-article">{{
-              t()('calcPackageArticle')
-            }}</label>
-            <nabs-lookup
-              inputId="calculation-package-article"
-              [placeholder]="t()('calcArticleSearch')"
-              [search]="articles"
-              [empty]="t()('calcArticleNone')"
-              [(value)]="article"
-            />
-            <small class="text-muted-foreground">{{
-              t()('calcPackageArticleHelp')
-            }}</small>
-          </div>
           <nabs-feedback
             [tone]="notice() ? 'error' : 'neutral'"
             [message]="notice() ?? (busy() ? t()('calcSaving') : '')"
@@ -131,11 +153,14 @@ export class CalculationPackageDialog {
   readonly removed = output<string>();
 
   private readonly api = inject(ArticleApi);
-  protected readonly t = inject(Preferences).t;
+  private readonly preferences = inject(Preferences);
+  protected readonly t = this.preferences.t;
+  private readonly german = () => this.preferences.german();
   private readonly dialog = viewChild<HlmDialog>('dialog');
   protected readonly title = new FormControl('', { nonNullable: true });
   protected readonly text = new FormControl('', { nonNullable: true });
-  protected readonly article = signal<LookupHit<{ sku: string }> | null>(null);
+  protected readonly pieces = new FormControl('1', { nonNullable: true });
+  protected readonly article = signal<LookupHit<Found> | null>(null);
   protected readonly known = signal(false);
   protected readonly busy = signal(false);
   protected readonly notice = signal<string | null>(null);
@@ -146,6 +171,7 @@ export class CalculationPackageDialog {
     this.known.set(!!facts);
     this.title.reset(facts?.title ?? '');
     this.text.reset(facts?.text ?? '');
+    this.pieces.reset(String(facts?.pieces ?? 1));
     const sku = facts?.sku;
     this.article.set(sku ? { key: sku, label: sku, value: { sku } } : null);
     this.state(false);
@@ -162,10 +188,7 @@ export class CalculationPackageDialog {
     this.dialog()?.close();
   }
 
-  protected readonly articles: LookupSearch<{ sku: string }> = async (
-    text,
-    signal,
-  ) => {
+  protected readonly articles: LookupSearch<Found> = async (text, signal) => {
     const found = await suggestArticles(
       text,
       this.api.requestHeaders(),
@@ -183,9 +206,18 @@ export class CalculationPackageDialog {
       key: sku,
       label: sku,
       detail: name,
-      value: { sku },
+      value: { sku, name },
     }));
   };
+
+  /** The article names the line, unless somebody already wrote a title. */
+  protected pick(hit: LookupHit<Found> | null) {
+    const before = this.article()?.value.name;
+    const title = this.title.value.trim();
+    this.article.set(hit);
+    if (!title || title === before)
+      this.title.setValue(hit?.value.name?.slice(0, 120) ?? '');
+  }
 
   protected submit() {
     if (this.busy()) return;
@@ -200,11 +232,19 @@ export class CalculationPackageDialog {
     }
     const text = canonicalText(this.text.value);
     const sku = this.article()?.key;
+    const pieces = sku
+      ? typedDecimal(this.pieces.value, this.german(), 0)
+      : '1';
+    if (!pieces || Number(pieces) < 1 || Number(pieces) > 10_000) {
+      this.notice.set(this.t()('calcPackagePiecesInvalid'));
+      return;
+    }
     this.saved.emit({
       id: this.id,
       title,
       ...(text ? { text } : {}),
       ...(sku ? { sku } : {}),
+      ...(Number(pieces) > 1 ? { pieces: Number(pieces) } : {}),
     });
   }
 }

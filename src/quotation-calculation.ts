@@ -58,6 +58,8 @@ import { CalculationCostDialog } from './calculation-cost-dialog';
 import { CalculationCopyDialog } from './calculation-copy-dialog';
 import { calculationsRoute } from './calculation-list-api';
 import { typedEur } from './calculation-form';
+import { RecordLink } from './record-link';
+import { firstCost } from './calculation-source';
 import {
   CalculationPackageDialog,
   type PackageFacts,
@@ -102,6 +104,7 @@ type State =
     CalculationCopyDialog,
     CalculationCostDialog,
     CalculationPackageDialog,
+    RecordLink,
     Feedback,
     HlmAlertImports,
     HlmBadgeImports,
@@ -258,6 +261,9 @@ type State =
                   </div>
                 </hlm-alert>
               }
+              @if (saved.template) {
+                <nabs-feedback [message]="t()('calculationTemplateNote')" />
+              }
               @if (saved.frozen) {
                 <nabs-feedback
                   [message]="
@@ -341,8 +347,21 @@ type State =
                                   <nabs-action-icon
                                     [action]="open ? 'collapse' : 'expand'"
                                   />
+                                  @if (item.pieces > 1) {
+                                    {{ item.pieces }} ×
+                                  }
                                   {{ item.title }}
                                 </button>
+                                @if (item.sku) {
+                                  <span
+                                    class="block ps-8 text-xs text-muted-foreground"
+                                  >
+                                    <nabs-record-link
+                                      kind="article"
+                                      [ref]="item.sku"
+                                    />
+                                  </span>
+                                }
                               </th>
                               <td hlmTd class="wide-only text-end tabular-nums">
                                 {{ figure(item.figures.material) }}
@@ -362,6 +381,12 @@ type State =
                                 class="text-end font-semibold tabular-nums"
                               >
                                 {{ figure(item.figures.price) }}
+                                @if (item.pieces > 1) {
+                                  <span
+                                    class="block text-xs font-normal text-muted-foreground"
+                                    >{{ each(item) }}</span
+                                  >
+                                }
                               </td>
                             </tr>
                             @if (open) {
@@ -688,7 +713,27 @@ type State =
             </aside>
 
             <div class="action-bar" id="calculation-offer">
-              @if (editable() && mayOffer() && !saved.offer?.pricesIncludeVat) {
+              @if (saved.template) {
+                @if (mayCopy()) {
+                  <button
+                    hlmBtn
+                    type="button"
+                    aria-haspopup="dialog"
+                    [disabled]="saving()"
+                    (click)="
+                      copyDialog()?.open({
+                        ...copySource(saved),
+                        template: true,
+                      })
+                    "
+                  >
+                    <nabs-action-icon action="calculate" />
+                    {{ t()('calculationStart') }}
+                  </button>
+                }
+              } @else if (
+                editable() && mayOffer() && !saved.offer?.pricesIncludeVat
+              ) {
                 <button
                   hlmBtn
                   type="button"
@@ -715,7 +760,7 @@ type State =
                 <nabs-action-icon action="file" />
                 {{ t()('calcPdf') }}
               </button>
-              @if (showsWorkload()) {
+              @if (showsWorkload() && !saved.template) {
                 <a
                   hlmBtn
                   variant="outline"
@@ -726,7 +771,7 @@ type State =
                   {{ t()('workloadShow') }}
                 </a>
               }
-              @if (mayCopy()) {
+              @if (mayCopy() && !saved.template) {
                 <button
                   hlmBtn
                   type="button"
@@ -736,6 +781,16 @@ type State =
                 >
                   <nabs-action-icon action="copy" />
                   {{ t()('calcCopy') }}
+                </button>
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  aria-haspopup="dialog"
+                  (click)="copyDialog()?.open(copySource(saved), true)"
+                >
+                  <nabs-action-icon action="save" />
+                  {{ t()('calculationSaveTemplate') }}
                 </button>
               }
               <nabs-feedback
@@ -1238,23 +1293,55 @@ export class QuotationCalculation {
   }
 
   protected editPackage(item: CalculationPackage) {
-    const { id, title, text, sku } = item;
+    const { id, title, text, sku, pieces } = item;
     this.packageDialog()?.open({
       id,
       title,
       ...(text ? { text } : {}),
-      ...(sku ? { sku } : {}),
+      ...(sku ? { sku, pieces } : {}),
     });
+  }
+
+  /** The price of one piece; the package is rounded so that it is exact. */
+  protected each({ figures, pieces }: CalculationPackage) {
+    return this.t()('calcEach').replace(
+      '{price}',
+      this.figure(String(Number(figures.price) / pieces)),
+    );
   }
 
   protected async savePackage(facts: PackageFacts) {
     const dialog = this.packageDialog();
     dialog?.state(true);
+    const { sku, pieces = 1 } = facts;
+    const before = this.current?.packages.find(({ id }) => id === facts.id);
+    // What the article costs comes with it, once.
+    const cost =
+      sku && sku !== before?.sku
+        ? await firstCost(this.api, sku, pieces, this.lifetime.signal)
+        : null;
+    if (this.lifetime.signal.aborted) return;
     const failure = await this.change((next) => {
       const known = next.packages.findIndex((item) => item.id === facts.id);
-      if (known < 0) next.packages.push({ ...facts, costs: [] });
-      else
-        next.packages[known] = { ...facts, costs: next.packages[known].costs };
+      const costs = (next.packages[known]?.costs ?? []).map((line) =>
+        // The article's own line counts as many pieces as are sold.
+        line.kind === 'material' &&
+        !!line.sku &&
+        line.sku === before?.sku &&
+        line.quantity?.unit === 'EA' &&
+        Number(line.quantity.value) === before?.pieces
+          ? { ...line, quantity: { value: String(pieces), unit: 'EA' } }
+          : line,
+      );
+      const item = {
+        ...facts,
+        costs:
+          cost && !costs.some((line) => line.sku === cost.sku)
+            ? [...costs, cost]
+            : costs,
+      };
+      if (known < 0) next.packages.push(item);
+      else next.packages[known] = item;
     });
     if (failure) dialog?.state(false, failure);
     else {

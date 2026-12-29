@@ -174,10 +174,12 @@ export function calculate({ settings, packages = [], shared = [] }) {
   const step = cents(settings.rounding_step);
   const priced = rows.map((item, index) => {
     const before = subtotals[index] + reserves[index];
+    const pieces = item.pieces ?? 1;
+    const by = pieces > 1 ? Math.max(step, 1) * pieces : step;
     const price =
-      !step || !before
+      !by || !before
         ? before
-        : Math.max(step, Math.floor(before / step + 0.5) * step);
+        : Math.max(by, Math.floor(before / by + 0.5) * by);
     const cost =
       own[index].cost === null || !costs
         ? null
@@ -332,10 +334,10 @@ export function exampleCalculation() {
 export const calculatedLines = (state) =>
   state.packages.map((item) => ({
     id: item.id,
-    product: { sku: undefined, name: item.title },
-    unit: 'LS',
-    pieces: '1',
-    price: String(Number(item.figures.price.amount)),
+    product: { sku: item.sku, name: item.title },
+    unit: item.sku ? 'EA' : 'LS',
+    pieces: String(item.pieces ?? 1),
+    price: String(Number(item.figures.price.amount) / (item.pieces ?? 1)),
     manual: true,
     ownTitle: true,
     text: item.text,
@@ -346,12 +348,13 @@ export function createCalculations(actor) {
   const kept = new Map();
   const key = (id, version) => `${id}:${version}`;
   const get = (id, version) => kept.get(key(id, version));
-  const save = (id, version, state) => {
+  const save = (id, version, state, template) => {
     const old = get(id, version);
     const saved = {
       revision: (old?.revision ?? 0) + 1,
       updated_at: new Date().toISOString(),
       updated_by: actor,
+      ...((template ?? old?.template) ? { template: true } : {}),
       state,
     };
     kept.set(key(id, version), saved);

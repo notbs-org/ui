@@ -212,10 +212,10 @@ test('A calculation changes, takes a suggestion, and writes version 2', async ({
   ).toBeVisible();
 
   await main.getByLabel('Reserve', { exact: true }).fill('250');
-  await main.getByRole('button', { name: 'Save' }).click();
+  await main.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(main).toContainText('Enter a percentage');
   await main.getByLabel('Reserve', { exact: true }).fill('6');
-  await main.getByRole('button', { name: 'Save' }).click();
+  await main.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(main.getByText('Reserve 6%')).toBeVisible();
 
   await main.getByRole('button', { name: 'Write the offer' }).click();
@@ -637,4 +637,64 @@ test('A calculation created late does not leave the next page', async ({
   await expect.poll(() => answered).toBe(true);
   await page.waitForTimeout(300);
   await expect(page).toHaveURL(`/sales/quotations?${scope}`);
+});
+
+test('A template starts a calculation that sells pieces of an article', async ({
+  page,
+}) => {
+  await open(page, calculator, `/sales/calculations/${project}?${scope}`);
+  const cell = { sku: 'MCH-1001', name: 'Welding cell' };
+  await page.route('**/v1/articles:search', (route) =>
+    route.fulfill({
+      json: {
+        matches: [{ ...cell, id: '00000020-0000-4000-8000-000000000001' }],
+        truncated: false,
+      },
+    }),
+  );
+  const main = page.getByRole('main');
+  const dialog = page.getByRole('dialog');
+  await main.getByRole('button', { name: 'Save as template' }).click();
+  await dialog.getByLabel('Name of the template').fill('Special machine');
+  await dialog.getByRole('button', { name: 'Save as template' }).click();
+
+  // The template can be changed, but only a calculation becomes an offer.
+  await expect(main).toContainText('This is a template.');
+  await expect(
+    main.getByRole('button', { name: 'Write the offer' }),
+  ).toHaveCount(0);
+
+  await visit(page, `/sales/calculations?${scope}`);
+  await expect(main.getByText('Maschinenbeladung')).toBeVisible();
+  await expect(main.getByText('Special machine')).toHaveCount(0);
+  await main.getByRole('button', { name: 'Templates' }).click();
+  await expect(main.getByText('Maschinenbeladung')).toHaveCount(0);
+  if (process.env['SHOT'])
+    await page.screenshot({ path: process.env['SHOT'] + '-templates.png' });
+  await main
+    .getByRole('button', { name: 'Start a calculation from “Special machine”' })
+    .click();
+  await dialog.getByLabel('Subject (optional)').fill('Cell for Fixture');
+  await dialog.getByRole('button', { name: 'Start calculation' }).click();
+  await expect(main.getByLabel('Subject', { exact: true })).toHaveValue(
+    'Cell for Fixture',
+  );
+
+  // The article names the line and brings its material.
+  await main.getByRole('button', { name: 'Add package' }).click();
+  await dialog.getByRole('combobox', { name: 'Article' }).fill('MCH');
+  await page.getByRole('option', { name: /MCH-1001/ }).click();
+  await expect(dialog.getByLabel('Title on the offer')).toHaveValue(cell.name);
+  await dialog.getByLabel('Pieces').fill('3');
+  if (process.env['SHOT'])
+    await page.screenshot({ path: process.env['SHOT'] + '-package.png' });
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  const row = main.getByRole('row').filter({ hasText: /3 ×\s+Welding cell/ });
+  await expect(row).toContainText('each');
+  await expect(main.getByRole('list', { name: cell.name })).toContainText('3');
+  if (process.env['SHOT']) {
+    await row.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: process.env['SHOT'] + '-page.png' });
+  }
 });

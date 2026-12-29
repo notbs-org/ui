@@ -48,6 +48,7 @@ export interface PackageInput {
   title: string;
   text?: string;
   sku?: string;
+  pieces?: number;
   costs: CostInput[];
 }
 
@@ -96,6 +97,8 @@ export interface CalculationPackage {
   title: string;
   text: string | null;
   sku: string | null;
+  /** How many of the article; costs and price are those of all of them. */
+  pieces: number;
   costs: Cost[];
   figures: Figures;
 }
@@ -110,6 +113,8 @@ export interface Calculation {
   revision: number;
   updatedAt: string;
   frozen: boolean;
+  /** New calculations start from it; no offer is written from it. */
+  template: boolean;
   /** The offer of the same version, and whether it says the same. A net
    * calculation cannot be written into an offer whose prices include VAT. */
   offer: {
@@ -315,6 +320,7 @@ export const decodeCalculation = decoded((value): Calculation => {
     revision,
     updatedAt: updated_at,
     frozen: value['frozen_at'] !== undefined,
+    template: value['template'] === true,
     offer: object(offer)
       ? {
           total: amount(offer['total']),
@@ -330,6 +336,7 @@ export const decodeCalculation = decoded((value): Calculation => {
         title: text(row['title']),
         text: optional(row['text'], text),
         sku: optional(row['sku'], text),
+        pieces: count(row['pieces']) ? row['pieces'] : 1,
         costs: list(row['costs'], cost),
         figures: figures(row['figures']),
       };
@@ -416,11 +423,12 @@ const decodeSuggestions = decoded((value): CalculationSuggestion[] =>
 export function calculationInput(saved: Calculation): CalculationInput {
   return {
     settings: saved.settings,
-    packages: saved.packages.map(({ id, title, text, sku, costs }) => ({
+    packages: saved.packages.map(({ id, title, text, sku, pieces, costs }) => ({
       id,
       title,
       ...(text ? { text } : {}),
       ...(sku ? { sku } : {}),
+      ...(sku && pieces > 1 ? { pieces } : {}),
       costs: costs.map((line) => line.input),
     })),
     shared: saved.shared.map((line) => line.input),

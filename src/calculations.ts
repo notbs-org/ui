@@ -16,6 +16,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import { calculationGrants } from './calculation-api';
@@ -64,6 +65,7 @@ const openCustomer = 'open';
     HlmDialogImports,
     HlmLabelImports,
     HlmNativeSelectImports,
+    HlmToggleGroupImports,
     ListPanel,
     PageHeading,
     PageStepper,
@@ -75,7 +77,9 @@ const openCustomer = 'open';
   template: `
     <nabs-page-heading
       [title]="t()('calculations')"
-      [description]="t()('calculationsIntro')"
+      [description]="
+        t()(templates() ? 'calculationTemplatesIntro' : 'calculationsIntro')
+      "
     />
     @if (!canRead()) {
       <nabs-feedback
@@ -92,8 +96,26 @@ const openCustomer = 'open';
         [title]="t()('calculations')"
       >
         <div class="flex flex-wrap items-center gap-2">
+          <hlm-toggle-group
+            type="single"
+            variant="outline"
+            size="sm"
+            [nullable]="false"
+            [value]="templates() ? 'templates' : 'calculations'"
+            [attr.aria-label]="t()('calculations')"
+            (valueChange)="look($event)"
+          >
+            <button hlmToggleGroupItem value="calculations">
+              <nabs-action-icon action="calculate" />
+              {{ t()('calculations') }}
+            </button>
+            <button hlmToggleGroupItem value="templates">
+              <nabs-action-icon action="copy" />
+              {{ t()('calculationTemplates') }}
+            </button>
+          </hlm-toggle-group>
           <nabs-filter-bar
-            [facets]="facets()"
+            [facets]="templates() ? [] : facets()"
             [chipsOnly]="true"
             [active]="activeFilters()"
             (chosen)="choose($event.key, $event.value)"
@@ -125,8 +147,12 @@ const openCustomer = 'open';
               [disabled]="starting()"
               (click)="start()"
             >
-              <nabs-action-icon action="calculate" />
-              {{ t()('calculationNew') }}
+              <nabs-action-icon
+                [action]="templates() ? 'create' : 'calculate'"
+              />
+              {{
+                t()(templates() ? 'calculationTemplateNew' : 'calculationNew')
+              }}
             </button>
           }
         </div>
@@ -203,18 +229,35 @@ const openCustomer = 'open';
               <ng-template [nabsCellOf]="items" nabsCell="actions" let-item>
                 @if (canWrite()) {
                   <div class="flex justify-end gap-1">
-                    <button
-                      hlmBtn
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      class="min-h-(--control)"
-                      [attr.aria-label]="named('calculationCopyNamed', item)"
-                      [hlmTooltip]="named('calculationCopyNamed', item)"
-                      (click)="copyDialog()?.open(item)"
-                    >
-                      <nabs-action-icon action="copy" />
-                    </button>
+                    @if (templates()) {
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="min-h-(--control)"
+                        [attr.aria-label]="named('calculationStartNamed', item)"
+                        (click)="
+                          copyDialog()?.open({ ...item, template: true })
+                        "
+                      >
+                        <nabs-action-icon action="calculate" />
+                        {{ t()('calculationStart') }}
+                      </button>
+                    } @else {
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        class="min-h-(--control)"
+                        [attr.aria-label]="named('calculationCopyNamed', item)"
+                        [hlmTooltip]="named('calculationCopyNamed', item)"
+                        (click)="copyDialog()?.open(item)"
+                      >
+                        <nabs-action-icon action="copy" />
+                      </button>
+                    }
                     @if (item.discardable) {
                       <button
                         hlmBtn
@@ -238,7 +281,13 @@ const openCustomer = 'open';
           } @else {
             <nabs-feedback
               [message]="
-                t()(filtered() ? 'calculationsNoMatch' : 'calculationsEmpty')
+                t()(
+                  filtered()
+                    ? 'calculationsNoMatch'
+                    : templates()
+                      ? 'calculationTemplatesEmpty'
+                      : 'calculationsEmpty'
+                )
               "
             />
           }
@@ -333,6 +382,7 @@ export class Calculations {
   private readonly query = signal('');
   private readonly status = signal<CalculationStatus | ''>('');
   private readonly withoutCustomer = signal(false);
+  protected readonly templates = signal(false);
   protected readonly sort = signal<CalculationSort>('updated');
   protected readonly size = signal<PageSize>(25);
   private readonly reloads = signal(0);
@@ -342,6 +392,7 @@ export class Calculations {
       this.query(),
       this.status(),
       this.withoutCustomer(),
+      this.templates(),
       this.sort(),
       this.size(),
       this.api.scopedContext(),
@@ -405,6 +456,7 @@ export class Calculations {
       text: this.query(),
       status: this.status(),
       without_customer: this.withoutCustomer() ? 'true' : null,
+      templates: this.templates() ? 'true' : null,
     },
   }));
   protected readonly columns = computed(
@@ -424,15 +476,19 @@ export class Calculations {
             queryParams,
           }),
         },
-        {
-          key: 'customer',
-          summary: 'title',
-          label: t('customer'),
-          value: ({ customer }) =>
-            customer
-              ? `${customer.code} · ${customer.name}`
-              : t('calculationNoCustomer'),
-        },
+        ...(this.templates()
+          ? []
+          : [
+              {
+                key: 'customer',
+                summary: 'title' as const,
+                label: t('customer'),
+                value: ({ customer }: ListedCalculation) =>
+                  customer
+                    ? `${customer.code} · ${customer.name}`
+                    : t('calculationNoCustomer'),
+              },
+            ]),
         {
           key: 'price',
           summary: 'figure',
@@ -441,7 +497,15 @@ export class Calculations {
           value: (item) => this.format().money(item.price),
         },
         { key: 'margin', label: t('calcMargin'), numeric: true },
-        { key: 'status', summary: 'status', label: t('salesOrderStatus') },
+        ...(this.templates()
+          ? []
+          : [
+              {
+                key: 'status',
+                summary: 'status' as const,
+                label: t('salesOrderStatus'),
+              },
+            ]),
         { key: 'changed', label: t('calculationChanged') },
         { key: 'actions', label: t('calculationActions'), hiddenLabel: true },
       ];
@@ -476,6 +540,7 @@ export class Calculations {
         text: this.query(),
         status: this.status(),
         withoutCustomer: this.withoutCustomer(),
+        templates: this.templates(),
         sort: this.sort(),
       };
       if (!this.canRead() || !this.api.credentialStillCurrent()) return;
@@ -520,6 +585,13 @@ export class Calculations {
     if (key === 'status' && status) this.status.set(status);
   }
 
+  protected look(value: unknown) {
+    this.status.set('');
+    this.withoutCustomer.set(false);
+    this.loaded.set({ kind: 'loading' });
+    this.templates.set(value === 'templates');
+  }
+
   protected changeSort(value: string | null | undefined) {
     const sort = calculationSorts.find((item) => item === value);
     if (sort) this.sort.set(sort);
@@ -549,13 +621,17 @@ export class Calculations {
     this.starting.set(true);
     this.notice.set(null);
     const context = this.api.scopedContext();
+    const template = this.templates();
     const result = await startCalculation(
       {
         quotation_id: crypto.randomUUID(),
-        subject: this.t()('quotationDefaultSubject').replace(
-          '{date}',
-          this.format().date(new Date().toLocaleDateString('sv')),
-        ),
+        ...(template ? { template } : {}),
+        subject: template
+          ? this.t()('calculationTemplateSubject')
+          : this.t()('quotationDefaultSubject').replace(
+              '{date}',
+              this.format().date(new Date().toLocaleDateString('sv')),
+            ),
       },
       this.api.requestHeaders(),
       new AbortController().signal,

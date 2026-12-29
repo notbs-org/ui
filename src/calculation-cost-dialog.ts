@@ -18,7 +18,7 @@ import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
-import { bomReadGrant, readBomDirectory } from './bom-explorer-api';
+import { costVersions } from './calculation-source';
 import type { Cost, CostInput, CostKind } from './calculation-api';
 import { costFromForm, type TypedCost } from './calculation-form';
 import { Lookup, type LookupHit, type LookupSearch } from './lookup';
@@ -451,31 +451,13 @@ export class CalculationCostDialog {
   private async readBoms(sku: string, choose = false) {
     this.request?.abort();
     const request = (this.request = new AbortController());
-    if (!this.api.grant()?.permissions.includes(bomReadGrant)) return;
-    const found = await readBomDirectory(
-      {
-        headers: this.api.requestHeaders(),
-        signal: request.signal,
-        current: () => !request.signal.aborted,
-      },
-      { sku, status: 'all', asOf: '', sort: 'sku' },
-      null,
-      50,
-    );
-    if (request.signal.aborted || !('value' in found)) return;
-    const boms = found.value.items
-      .filter((item) => item.sku === sku)
-      .map((item) => ({
-        revision: item.revision,
-        draft: item.status === 'draft',
-      }));
+    const boms = await costVersions(this.api, sku, request.signal);
+    if (!boms || request.signal.aborted) return;
     this.boms.set(boms);
     // An assembled article is rarely bought: its bill of materials is what
     // it costs. The person can still take the purchase price.
     if (choose && boms.length)
-      this.form.controls.bom.setValue(
-        (boms.find((bom) => !bom.draft) ?? boms[0]).revision,
-      );
+      this.form.controls.bom.setValue(boms[0].revision);
   }
 
   private async readUnit(sku: string) {

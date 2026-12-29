@@ -63,6 +63,8 @@ export interface CalculationQuery {
   text?: string;
   status?: CalculationStatus | '';
   withoutCustomer?: boolean;
+  /** The templates instead of the calculations. */
+  templates?: boolean;
   sort?: CalculationSort;
 }
 
@@ -131,6 +133,7 @@ export function listCalculations(
   if (query.text) params.set('text', query.text);
   if (query.status) params.set('status', query.status);
   if (query.withoutCustomer) params.set('without_customer', 'true');
+  if (query.templates) params.set('templates', 'true');
   if (query.sort) params.set('sort', query.sort);
   return ownerRead(`${listPath}?${params}`, { headers, signal }, (body) => {
     if (!object(body) || !Array.isArray(body['items']) || !count(body['total']))
@@ -150,6 +153,7 @@ export const startCalculation = (
     customer_id?: string;
     subject?: string;
     delivery_date?: string;
+    template?: boolean;
   },
   headers: Headers,
   signal: AbortSignal,
@@ -165,7 +169,12 @@ export const startCalculation = (
  * be open. */
 export const copyCalculation = (
   saved: Pick<Calculation, 'quotationId' | 'version'>,
-  target: { quotation: string; customer?: string; subject?: string },
+  target: {
+    quotation: string;
+    customer?: string;
+    subject?: string;
+    template?: boolean;
+  },
   headers: Headers,
   signal: AbortSignal,
 ) =>
@@ -176,6 +185,7 @@ export const copyCalculation = (
       ...(target.customer ? { customer_id: target.customer } : {}),
       ...(target.subject ? { subject: target.subject } : {}),
       version: saved.version,
+      ...(target.template ? { template: true } : {}),
     },
     { headers, signal, timeout: 20000 },
     decodeQuotation,

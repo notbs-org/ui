@@ -620,7 +620,12 @@ export function createQuotationScenario(
         },
       };
       records.set(target.id, target);
-      calculations.save(target.id, 1, calculations.renew(saved.state));
+      calculations.save(
+        target.id,
+        1,
+        calculations.renew(saved.state),
+        body.template === true,
+      );
       return result(201, target);
     }
     if (wanted !== working(row) || saved.revision !== body?.expected_revision)
@@ -630,6 +635,7 @@ export function createQuotationScenario(
       return ok(calculations.view(row.id, wanted, offerOf(row, wanted)));
     }
     if (step === 'offer') {
+      if (saved.template) return fail(409, 'template');
       if (row.revision !== body.expected_quotation_revision)
         return fail(409, 'stale_revision');
       const { subject } = offerOf(row, wanted);
@@ -760,7 +766,7 @@ export function createQuotationScenario(
       return result(204);
     }
     if (method === 'POST') {
-      const { quotation_id, calculation, ...head } = body ?? {};
+      const { quotation_id, calculation, template, ...head } = body ?? {};
       if (!uuid.test(quotation_id ?? '')) return fail(400, 'invalid_id');
       if (records.has(quotation_id)) return ok(records.get(quotation_id));
       const offer = offerFrom({ ...head, lines: [] }, customers, partners);
@@ -778,7 +784,7 @@ export function createQuotationScenario(
         offer,
       };
       records.set(row.id, row);
-      calculations.save(row.id, 1, calculate(calculation));
+      calculations.save(row.id, 1, calculate(calculation), template === true);
       return result(201, row);
     }
     const text = (query.get('text') ?? '').toLocaleLowerCase();
@@ -786,6 +792,7 @@ export function createQuotationScenario(
       const version = working(row) ?? row.version;
       const saved = calculations.get(row.id, version);
       if (!saved) return [];
+      if (!!saved.template !== (query.get('templates') === 'true')) return [];
       const { customer: who, subject } = offerOf(row, version);
       const { price, margin, margin_percent } = saved.state.figures;
       const names = [subject, who?.name, who?.code, row.quotation_number];

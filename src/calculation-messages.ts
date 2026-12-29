@@ -13,6 +13,26 @@ export const calculationEn = {
   calculationsEmpty: 'There are no calculations in this company yet.',
   calculationsNoMatch: 'No calculation matches the search or the filters.',
   calculationNew: 'New calculation',
+  calculationTemplate: 'Template',
+  calculationTemplates: 'Templates',
+  calculationTemplatesIntro:
+    'A template holds packages, costs and surcharges you need again and again, such as for a special machine or a welding cell.',
+  calculationTemplatesEmpty:
+    'No templates yet. Start an empty one, or save a finished calculation as a template.',
+  calculationTemplateNew: 'New template',
+  calculationTemplateSubject: 'New template',
+  calculationFromTemplate: 'From a template',
+  calculationStart: 'Start calculation',
+  calculationStartNamed: 'Start a calculation from “{name}”',
+  calculationStartHelp:
+    'Copies the packages and costs at the prices of today. The template stays as it is.',
+  calculationSaveTemplate: 'Save as template',
+  calculationSaveTemplateHelp:
+    'Keeps a copy of the packages, costs and surcharges, without the customer. This calculation stays as it is.',
+  calculationTemplateName: 'Name of the template',
+  calculationTemplateNameMissing: 'Give the template a name.',
+  calculationTemplateNote:
+    'This is a template. New calculations start from it; it never becomes an offer itself.',
   calculationNoCustomer: 'No customer yet',
   calculationWithoutCustomer: 'Without a customer',
   calculationChanged: 'Last changed',
@@ -52,9 +72,12 @@ export const calculationEn = {
   calcEditPackage: 'Edit package',
   calcPackageTitle: 'Title on the offer',
   calcPackageText: 'Text for the customer',
-  calcPackageArticle: 'Sell as an article (optional)',
+  calcPackageArticle: 'Article (optional)',
   calcPackageArticleHelp:
-    'Without an article the package is a flat rate. The article keeps its own price.',
+    'Its costs are taken over; the price counts for this offer only. Leave it empty to name the line yourself.',
+  calcPackagePieces: 'Pieces',
+  calcPackagePiecesInvalid: 'Enter whole pieces from 1 to 10,000.',
+  calcEach: '{price} each',
   calcMaterial: 'Material',
   calcLabour: 'Labour',
   calcOther: 'Other',
@@ -279,6 +302,26 @@ export const calculationDe: typeof calculationEn = {
   calculationsEmpty: 'In dieser Firma gibt es noch keine Kalkulationen.',
   calculationsNoMatch: 'Keine Kalkulation passt zu Suche oder Filtern.',
   calculationNew: 'Neue Kalkulation',
+  calculationTemplate: 'Vorlage',
+  calculationTemplates: 'Vorlagen',
+  calculationTemplatesIntro:
+    'Eine Vorlage enthält Pakete, Kosten und Zuschläge, die du immer wieder brauchst, zum Beispiel für eine Sondermaschine oder eine Schweißzelle.',
+  calculationTemplatesEmpty:
+    'Noch keine Vorlagen. Beginne eine leere oder speichere eine fertige Kalkulation als Vorlage.',
+  calculationTemplateNew: 'Neue Vorlage',
+  calculationTemplateSubject: 'Neue Vorlage',
+  calculationFromTemplate: 'Aus Vorlage',
+  calculationStart: 'Kalkulation beginnen',
+  calculationStartNamed: 'Kalkulation aus „{name}“ beginnen',
+  calculationStartHelp:
+    'Übernimmt die Pakete und Kosten zu den Preisen von heute. Die Vorlage bleibt, wie sie ist.',
+  calculationSaveTemplate: 'Als Vorlage speichern',
+  calculationSaveTemplateHelp:
+    'Behält eine Kopie der Pakete, Kosten und Zuschläge, ohne den Kunden. Diese Kalkulation bleibt, wie sie ist.',
+  calculationTemplateName: 'Name der Vorlage',
+  calculationTemplateNameMissing: 'Gib der Vorlage einen Namen.',
+  calculationTemplateNote:
+    'Das ist eine Vorlage. Neue Kalkulationen beginnen damit; ein Angebot wird aus ihr selbst nie.',
   calculationNoCustomer: 'Noch kein Kunde',
   calculationWithoutCustomer: 'Ohne Kunde',
   calculationChanged: 'Zuletzt geändert',
@@ -318,9 +361,12 @@ export const calculationDe: typeof calculationEn = {
   calcEditPackage: 'Paket bearbeiten',
   calcPackageTitle: 'Bezeichnung im Angebot',
   calcPackageText: 'Text für den Kunden',
-  calcPackageArticle: 'Als Artikel verkaufen (optional)',
+  calcPackageArticle: 'Artikel (optional)',
   calcPackageArticleHelp:
-    'Ohne Artikel ist das Paket eine Pauschale. Der Artikel behält seinen eigenen Preis.',
+    'Seine Kosten werden übernommen; der Preis gilt nur für dieses Angebot. Lass das Feld leer, um die Position selbst zu benennen.',
+  calcPackagePieces: 'Stück',
+  calcPackagePiecesInvalid: 'Gib ganze Stück von 1 bis 10.000 ein.',
+  calcEach: '{price} je Stück',
   calcMaterial: 'Material',
   calcLabour: 'Arbeit',
   calcOther: 'Sonstiges',

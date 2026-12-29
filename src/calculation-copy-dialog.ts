@@ -16,6 +16,7 @@ import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import { copyCalculation } from './calculation-list-api';
 import type { PartnerReference } from './partner-api';
+import type { Message } from './messages';
 import { Preferences } from './preferences';
 import { refusalText } from './refusal';
 import { SalesCustomerSearch } from './sales-customer-search';
@@ -28,7 +29,24 @@ export interface CopySource {
   quotationId: string;
   version: number;
   subject: string | null;
+  /** The source is a template: a calculation starts from it. */
+  template?: boolean;
 }
+
+/** What the copy becomes, and what the dialog says about it. */
+const words = {
+  copy: { title: 'calcCopy', help: 'calcCopyHelp', confirm: 'calcCopyConfirm' },
+  start: {
+    title: 'calculationStart',
+    help: 'calculationStartHelp',
+    confirm: 'calculationStart',
+  },
+  template: {
+    title: 'calculationSaveTemplate',
+    help: 'calculationSaveTemplateHelp',
+    confirm: 'calculationSaveTemplate',
+  },
+} satisfies Record<string, Record<'title' | 'help' | 'confirm', Message>>;
 
 /** Copies a calculation into a new one; its customer may wait. */
 @Component({
@@ -51,27 +69,29 @@ export interface CopySource {
         [closeLabel]="t()('shellClose')"
       >
         <hlm-dialog-header>
-          <h2 hlmDialogTitle>{{ t()('calcCopy') }}</h2>
-          <p hlmDialogDescription>{{ t()('calcCopyHelp') }}</p>
+          <h2 hlmDialogTitle>{{ t()(words().title) }}</h2>
+          <p hlmDialogDescription>{{ t()(words().help) }}</p>
         </hlm-dialog-header>
-        <nabs-sales-customer-search
-          fieldId="calculation-copy-customer"
-          [label]="t()('calcCopyCustomer')"
-          [initial]="customer()"
-          [creatable]="true"
-          (selected)="customer.set($event)"
-          (cleared)="customer.set(null)"
-        />
+        @if (!asTemplate()) {
+          <nabs-sales-customer-search
+            fieldId="calculation-copy-customer"
+            [label]="t()('calcCopyCustomer')"
+            [initial]="customer()"
+            [creatable]="true"
+            (selected)="customer.set($event)"
+            (cleared)="customer.set(null)"
+          />
+        }
         <div class="grid gap-2">
           <label hlmLabel for="calculation-copy-subject">{{
-            t()('quotationSubject')
+            t()(asTemplate() ? 'calculationTemplateName' : 'quotationSubject')
           }}</label>
           <input
             hlmInput
             id="calculation-copy-subject"
             [formControl]="subject"
             maxlength="80"
-            [placeholder]="customer() ? '' : fallback()"
+            [placeholder]="customer() || asTemplate() ? '' : fallback()"
             autocomplete="off"
           />
         </div>
@@ -82,8 +102,8 @@ export interface CopySource {
             {{ t()('cancel') }}
           </button>
           <button hlmBtn type="button" [disabled]="busy()" (click)="copy()">
-            <nabs-action-icon action="copy" />
-            {{ t()('calcCopyConfirm') }}
+            <nabs-action-icon [action]="asTemplate() ? 'save' : 'copy'" />
+            {{ t()(words().confirm) }}
           </button>
         </hlm-dialog-footer>
       </hlm-dialog-content>
@@ -101,6 +121,14 @@ export class CalculationCopyDialog {
   protected readonly subject = new FormControl('', { nonNullable: true });
   protected readonly notice = signal<string | null>(null);
   protected readonly busy = signal(false);
+  protected readonly asTemplate = signal(false);
+  private readonly fromTemplate = signal(false);
+  protected readonly words = computed(
+    () =>
+      words[
+        this.asTemplate() ? 'template' : this.fromTemplate() ? 'start' : 'copy'
+      ],
+  );
   private source?: CopySource;
   private target = '';
   /** Without a customer the subject is what tells the copy apart. */
@@ -115,8 +143,10 @@ export class CalculationCopyDialog {
     inject(DestroyRef).onDestroy(() => this.lifetime.abort());
   }
 
-  open(source: CopySource) {
+  open(source: CopySource, asTemplate = false) {
     this.source = source;
+    this.asTemplate.set(asTemplate);
+    this.fromTemplate.set(!!source.template);
     // One ID per opened dialog: a repeated click makes one copy.
     this.target = crypto.randomUUID();
     this.customer.set(null);
@@ -127,6 +157,12 @@ export class CalculationCopyDialog {
 
   protected async copy() {
     if (!this.source || this.busy()) return;
+    const template = this.asTemplate();
+    const typed = this.subject.value.trim();
+    if (template && !typed) {
+      this.notice.set(this.t()('calculationTemplateNameMissing'));
+      return;
+    }
     this.busy.set(true);
     this.notice.set(null);
     const customer = this.customer()?.id;
@@ -136,8 +172,8 @@ export class CalculationCopyDialog {
       {
         quotation: this.target,
         customer,
-        subject:
-          this.subject.value.trim() || (customer ? undefined : this.fallback()),
+        subject: typed || (customer ? undefined : this.fallback()),
+        template,
       },
       this.api.requestHeaders(),
       signal,
