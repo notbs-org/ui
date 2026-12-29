@@ -372,7 +372,7 @@ function comparisons(lines: unknown): SupplierComparison[] | null {
 }
 
 // How an existing article is bought, before and after. What goes away is "–".
-function purchase(value: unknown): ProposalLine {
+export function purchase(value: unknown): ProposalLine {
   if (!record(value)) return [];
   const supplier = (value: unknown) => party(value, 'supplier')?.text ?? null;
   const days = (value: unknown) =>

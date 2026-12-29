@@ -48,6 +48,8 @@ import {
   type SpreadsheetImport,
 } from './master-data-import-api';
 import type { Message } from './messages';
+import { shownValue } from './shown-value';
+import type { ProposalFact } from './workspace-proposal-api';
 import { Preferences } from './preferences';
 import { recordScopeQuery } from './record-links';
 import { fileError, rowError } from './import-row-errors';
@@ -98,6 +100,19 @@ const changeText: Record<ChangeField, Message> = {
   class: 'importChangeClass',
   attributes: 'importChangeAttributes',
   tags: 'importChangeTags',
+};
+/** The lead time and the supplier's number are part of the supplier in the owner's list. */
+const purchaseFields: Partial<Record<ProposalFact, ChangeField>> = {
+  purchasePrice: 'purchase_price',
+  supplier: 'preferred_supplier',
+  leadTime: 'preferred_supplier',
+  supplierNumber: 'supplier_article_number',
+};
+const purchaseText: Partial<Record<ProposalFact, Message>> = {
+  purchasePrice: 'importChangePurchasePrice',
+  supplier: 'importChangeSupplier',
+  leadTime: 'importChangeLeadTime',
+  supplierNumber: 'importChangeSupplierNumber',
 };
 const kindText: Record<ImportKind, Message> = {
   partners: 'importKindPartners',
@@ -1125,7 +1140,12 @@ export class MasterDataImportPage {
 
   protected changes(row: ImportRow) {
     const t = this.t();
+    // With their values below; without the right to see prices only the word is left.
+    const told = (field: ChangeField) =>
+      row.purchase.some(({ fact }) => purchaseFields[fact] === field);
+    const shown = (value: string) => shownValue(this.format(), value);
     return row.changes
+      .filter(({ field }) => !told(field))
       .map(({ field, cleared }) => {
         const name = t(changeText[field]);
         if (field === 'attributes')
@@ -1134,6 +1154,14 @@ export class MasterDataImportPage {
           ? t('importChangeCleared').replace('{field}', name)
           : name;
       })
+      .concat(
+        row.purchase.map(({ fact, value, before }) => {
+          const name = t(purchaseText[fact] ?? 'importChangeSupplier');
+          return before
+            ? `${name} ${shown(before)} → ${shown(value)}`
+            : `${name} ${shown(value)}`;
+        }),
+      )
       .join(', ');
   }
 

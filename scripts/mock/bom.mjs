@@ -99,6 +99,13 @@ const draft = {
           imported: 'Wire end ferrule 1.5 mm²',
           detail: 'The stored name is kept.',
         },
+        {
+          sku: 'NM-PACKER',
+          field: 'net_weight_kg',
+          imported: '1.2',
+          detail:
+            'NM-PACKER has no kind yet; its weight is filled by an import after somebody chose one',
+        },
       ],
       drawings: [
         { sku: 'NM-PACKER', drawing_number: 'ZN-4711', cad_revision: 'B.2' },

@@ -236,6 +236,27 @@ test('An article file sets a minimum stock and clears a price', async ({
         'attributes: Colour is not an attribute of Motor; it has: Rated power (KW), Poles (whole number)',
       ],
     },
+    {
+      row: 6,
+      key: 'MO-5000',
+      status: 'changed',
+      changes: ['purchase_price', 'preferred_supplier'],
+      purchase: {
+        price: {
+          before: {
+            amount: '7.5',
+            currency: 'EUR',
+            per: { value: '1', unit: 'EA' },
+          },
+          after: {
+            amount: '8.2',
+            currency: 'EUR',
+            per: { value: '1', unit: 'EA' },
+          },
+        },
+        lead_time_days: { before: 14, after: 9 },
+      },
+    },
   ];
   await page.route('**/v1/imports**', (route: Route) =>
     route.fulfill({
@@ -244,7 +265,7 @@ test('An article file sets a minimum stock and clears a price', async ({
         ...checked,
         kind: 'articles',
         ignored_columns: [],
-        check: { counts: counts({ changed: 2, error: 2 }), rows },
+        check: { counts: counts({ changed: 3, error: 2 }), rows },
       },
     }),
   );
@@ -269,8 +290,12 @@ test('An article file sets a minimum stock and clears a price', async ({
     'VAT rate: 19, 7 or 0 percent.',
   );
   await expect(
-    main.getByRole('button', { name: 'Import 2 rows', exact: true }),
+    main.getByRole('button', { name: 'Import 3 rows', exact: true }),
   ).toBeVisible();
+  // The lead time changed, not the supplier.
+  await expect(table.getByRole('row', { name: /MO-5000/ })).toContainText(
+    'purchase price EUR 7.50 → EUR 8.20, lead time in days 14 → 9',
+  );
   await expect(table.getByRole('row', { name: /MO-3000/ })).toContainText(
     'attributes (Rated power 1.5 KW → 2 KW, Poles 4), tags',
   );

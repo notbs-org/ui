@@ -1,3 +1,4 @@
+import { shownDecimal } from './typed-number';
 import { LucideChevronRight } from '@lucide/angular';
 import { HlmCollapsibleImports } from '@spartan-ng/helm/collapsible';
 import { Component, computed, inject, input } from '@angular/core';
@@ -100,15 +101,19 @@ const fieldText: Readonly<Record<string, Message>> = {
                       </td>
                       <td hlmTd>
                         {{ field(conflict.field) }}
-                        @if (english() && conflict.detail) {
+                        @if (
+                          conflict.field === 'net_weight_kg' && !conflict.stored
+                        ) {
+                          <small>{{ t()('bomImportWeightNeedsKind') }}</small>
+                        } @else if (english() && conflict.detail) {
                           <small>{{ conflict.detail }}</small>
                         }
                       </td>
                       <td hlmTd>
-                        <bdi>{{ conflict.stored ?? '' }}</bdi>
+                        <bdi>{{ kept(conflict.field, conflict.stored) }}</bdi>
                       </td>
                       <td hlmTd>
-                        <bdi>{{ conflict.imported ?? '' }}</bdi>
+                        <bdi>{{ kept(conflict.field, conflict.imported) }}</bdi>
                       </td>
                     </tr>
                   }
@@ -309,6 +314,12 @@ export class BomImportOrigin {
 
   field(field: string) {
     return fieldText[field] ? this.t()(fieldText[field]) : field;
+  }
+
+  protected kept(field: string, value?: string) {
+    return value && field === 'net_weight_kg'
+      ? `${shownDecimal(value, this.preferences.german())} kg`
+      : (value ?? '');
   }
 
   outcome(outcome: string) {

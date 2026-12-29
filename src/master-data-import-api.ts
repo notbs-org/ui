@@ -1,3 +1,4 @@
+import { purchase, type ProposalLine } from './workspace-proposal-api';
 import { partQuantity, type PartQuantity } from './part-quantity';
 import { isArticleId } from './article-api';
 import { readBoundedJson } from './bounded-json';
@@ -126,6 +127,8 @@ export interface ImportRow {
   changes: ImportChange[];
   /** Each attribute the row sets, before and after. */
   attributes: AttributeChange[];
+  /** How the article is bought, before and after. */
+  purchase: ProposalLine;
   errors: string[];
   // Stock rows: the revision, and what was expected and counted.
   revision?: string;
@@ -266,6 +269,7 @@ function decodeRow(
     status: status as RowStatus,
     changes: changed,
     attributes,
+    purchase: purchase(value['purchase']),
     errors,
     ...(typeof revision === 'string' && revision ? { revision } : {}),
     ...(expected ? { expected } : {}),

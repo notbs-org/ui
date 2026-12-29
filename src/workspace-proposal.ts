@@ -31,6 +31,7 @@ import { importRoute, stockImportRoute } from './master-data-import-api';
 import { stockCorrectionRoute } from './stock-correction-api';
 import { assemblyOrdersRoute } from './assembly-order-api';
 import { Preferences } from './preferences';
+import { shownValue } from './shown-value';
 import { WorkingTime } from './working-time';
 import { workingTimeRoute } from './working-time-api';
 import { Values } from './values';
@@ -586,22 +587,7 @@ export class WorkspaceProposal {
   // An owner's plain amount (`EUR 2400.00`) in the reader's number format;
   // other values stay exactly as reported.
   protected shown(value: string) {
-    // "2026-12-29" or "2026-12-15 · Motor replaced".
-    const day = /^(\d{4}-\d{2}-\d{2})($| · .*)/s.exec(value);
-    if (day) return this.format().date(day[1]) + day[2];
-    const money = /^([A-Z]{3}) (\d{1,18}(?:\.\d{1,18})?)$/.exec(value);
-    if (money) return this.format().money(money[2], money[1]);
-    const count = /^(\d{1,18}(?:\.\d{1,18})?) ([A-Z][A-Z0-9]{0,7})$/.exec(
-      value,
-    );
-    if (count) return this.format().quantity(count[1], count[2]);
-    const price =
-      /^([A-Z]{3}) (\d{1,18}(?:\.\d{1,18})?) \/ (\d{1,18}(?:\.\d{1,18})?) ([A-Z][A-Z0-9]{0,7})$/.exec(
-        value,
-      );
-    return price
-      ? this.format().unitPrice(price[2], price[3], price[4], price[1])
-      : value;
+    return shownValue(this.format(), value);
   }
   protected missingText(missing: NonNullable<ProposalOutcome['incomplete']>) {
     const t = this.t();

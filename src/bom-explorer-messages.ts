@@ -76,6 +76,8 @@ export const bomExplorerEn = {
   bomImportFieldKind: 'Kind',
   bomImportFieldPrice: 'Purchase price',
   bomImportFieldWeight: 'Net weight',
+  bomImportWeightNeedsKind:
+    'The article has no kind yet. Choose one in the article, then import again.',
   bomImportFieldSupplier: 'Preferred supplier',
   bomImportFieldCommercial: 'Commercial data',
   bomImportFieldStructure: 'Components',
@@ -338,6 +340,8 @@ export const bomExplorerDe: typeof bomExplorerEn = {
   bomImportFieldKind: 'Art',
   bomImportFieldPrice: 'Einkaufspreis',
   bomImportFieldWeight: 'Nettogewicht',
+  bomImportWeightNeedsKind:
+    'Der Artikel hat noch keine Art. Wähle sie im Artikel und importiere dann noch einmal.',
   bomImportFieldSupplier: 'Bevorzugter Lieferant',
   bomImportFieldCommercial: 'Kaufmännische Daten',
   bomImportFieldStructure: 'Komponenten',
