@@ -5,16 +5,21 @@
 >
   @if (!access.error() && access.canPick() && detail(); as item) {
     <a
+      hlmBtn
+      variant="outline"
       [routerLink]="[base, 'article', item.sku]"
       [queryParams]="access.scopeQuery()"
-      >{{ t()('bomOpenArticle') }}</a
+      ><nabs-action-icon action="open" />{{ t()('bomOpenArticle') }}</a
     >
   }
   @if (!access.error() && canRecordRun() && detail(); as item) {
     <a
+      hlmBtn
+      variant="outline"
       [routerLink]="[stockRuns, 'new', item.sku, item.revision]"
       [queryParams]="access.scopeQuery()"
     >
+      <nabs-action-icon action="finish" />
       {{ t()('stockRunRecord') }}
     </a>
   }

@@ -15,11 +15,11 @@ import {
   assemblyGrants,
   assemblyNumberQuery,
   assemblyOrdersRoute,
-  assemblyStates,
+  assemblyStanding,
   listAssemblyOrders,
+  type AssemblyFilter,
   type AssemblyOrder,
   type AssemblyPage,
-  type AssemblyState,
 } from './assembly-order-api';
 import { FilterBar, type ActiveFilter } from './filter-bar';
 import type { Message } from './messages';
@@ -30,17 +30,22 @@ import { recordScopeQuery } from './record-links';
 import { RecordCell, RecordList, type RecordColumn } from './record-list';
 import { readSalesOrderDetail, salesOrdersRoute } from './sales-api';
 import { Feedback, ListPanel, PageHeading, StatusLabel } from './ui';
-import { status } from './values';
+import { status, Values } from './values';
 
 type Loaded = OwnerRead<AssemblyPage> | { kind: 'loading' };
-const stateLabels = {
+/** Open orders are what there is to do; the others are looked up. */
+const views = ['open', 'completed', 'cancelled', 'all'] as const;
+type View = (typeof views)[number];
+const viewLabels = {
   open: 'assemblyStateOpen',
   completed: 'assemblyStateCompleted',
   cancelled: 'assemblyStateCancelled',
-} as const satisfies Record<AssemblyState, Message>;
+  all: 'assemblyViewAll',
+} as const satisfies Record<View, Message>;
 
-// Assembly orders under Manufacturing (core#854), oldest first as
-// Manufacturing lists them. A number in the central search opens the order.
+// Assembly orders under Manufacturing (core#854): the open ones by delivery
+// date, with what can be built now. A number in the central search opens the
+// order; other words are searched for by Manufacturing.
 @Component({
   imports: [
     ActionIcon,
@@ -108,19 +113,31 @@ const stateLabels = {
               [key]="key"
             >
               <ng-template [nabsCellOf]="items" nabsCell="state" let-item>
+                @let standing = stateOf(item);
                 <nabs-status-label
-                  [tone]="item.state === 'completed' ? 'success' : 'neutral'"
-                  [icon]="assemblyIcon(item.state)"
-                  >{{ t()(stateLabels[item.state]) }}</nabs-status-label
+                  [tone]="standing.tone"
+                  [icon]="standing.icon"
+                  >{{ t()(standing.label) }}</nabs-status-label
                 >
               </ng-template>
             </nabs-record-list>
           } @else {
             <nabs-feedback
               [message]="
-                t()(filtered() ? 'assemblyNoMatches' : 'assemblyEmpty')
+                t()(
+                  query()
+                    ? 'assemblyNoMatches'
+                    : state() === 'open'
+                      ? 'assemblyNoneOpen'
+                      : state() === 'all'
+                        ? 'assemblyEmpty'
+                        : 'assemblyNoMatches'
+                )
               "
             />
+          }
+          @if (truncated()) {
+            <nabs-feedback [message]="t()('assemblyTruncated')" />
           }
           @if (next() !== null) {
             <button
@@ -140,12 +157,12 @@ const stateLabels = {
   `,
 })
 export class AssemblyOrders {
-  protected readonly assemblyIcon = (state: string) =>
-    status('assembly', state).icon;
+  protected readonly stateOf = (item: AssemblyOrder) =>
+    status('assembly', assemblyStanding(item, item.buildable));
   protected readonly api = inject(ArticleApi);
   private readonly router = inject(Router);
   protected readonly t = inject(Preferences).t;
-  protected readonly stateLabels = stateLabels;
+  private readonly format = inject(Values).format;
   protected readonly canRead = computed(
     () =>
       this.api.freshCredential() &&
@@ -157,12 +174,12 @@ export class AssemblyOrders {
   private readonly link = toSignal(inject(ActivatedRoute).queryParamMap, {
     requireSync: true,
   });
-  // `state=open|completed`; absent lists every assembly order.
-  protected readonly state = computed(() => {
-    const value = this.link().get('state');
-    return assemblyStates.find((state) => state === value) ?? null;
-  });
-  private readonly query = signal('');
+  // `state=completed|cancelled|all`; absent lists the open orders.
+  protected readonly state = computed(
+    (): View =>
+      views.find((view) => view === this.link().get('state')) ?? 'open',
+  );
+  protected readonly query = signal('');
   private readonly reloads = signal(0);
   protected readonly loaded = signal<Loaded>({ kind: 'loading' });
   protected readonly loadingMore = signal(false);
@@ -172,48 +189,41 @@ export class AssemblyOrders {
     const loaded = this.loaded();
     return loaded.kind === 'ok' ? loaded.value.next : null;
   });
-  protected readonly filtered = computed(
-    () => !!this.state() || !!this.query(),
-  );
+  protected readonly truncated = computed(() => {
+    const loaded = this.loaded();
+    return loaded.kind === 'ok' && loaded.value.truncated;
+  });
   protected readonly rows = computed(() => {
     const loaded = this.loaded();
-    if (loaded.kind !== 'ok') return null;
-    const term = this.query().toLocaleLowerCase();
-    return loaded.value.items.filter(
-      (item) =>
-        !term ||
-        [
-          item.number,
-          item.sku,
-          item.articleName,
-          this.orderNumbers().get(item.salesOrderId),
-        ]
-          .filter((value): value is string => !!value)
-          .some((value) => value.toLocaleLowerCase().includes(term)),
-    );
+    return loaded.kind === 'ok' ? loaded.value.items : null;
+  });
+  private readonly filter = computed((): AssemblyFilter => {
+    const state = this.state();
+    return {
+      ...(state === 'all' ? {} : { state }),
+      ...(state === 'open' ? { byDate: true } : {}),
+      ...(this.query() ? { text: this.query() } : {}),
+    };
   });
   protected readonly key = (item: AssemblyOrder) => item.id;
   protected readonly facets = computed(() => [
     {
       key: 'state',
       label: this.t()('assemblyShow'),
-      options: [
-        { value: 'all', label: this.t()('assemblyViewAll') },
-        ...assemblyStates.map((value) => ({
-          value,
-          label: this.t()(stateLabels[value]),
-        })),
-      ],
+      options: views.map((value) => ({
+        value,
+        label: this.t()(viewLabels[value]),
+      })),
     },
   ]);
   protected readonly activeFilters = computed<ActiveFilter[]>(() => {
     const state = this.state();
     return [
-      ...(state
+      ...(state !== 'open'
         ? [
             {
               key: 'state',
-              label: `${this.t()('assemblyShow')}: ${this.t()(stateLabels[state])}`,
+              label: `${this.t()('assemblyShow')}: ${this.t()(viewLabels[state])}`,
             },
           ]
         : []),
@@ -258,6 +268,29 @@ export class AssemblyOrders {
               }
             : null,
       },
+      ...(this.state() === 'open'
+        ? [
+            {
+              key: 'due',
+              label: t('workloadDue'),
+              value: ({ deliveryDate }: AssemblyOrder) =>
+                deliveryDate ? this.format().date(deliveryDate) : '–',
+              sort: ({ deliveryDate }: AssemblyOrder) => deliveryDate,
+            },
+            {
+              key: 'buildable',
+              label: t('assemblyBuildable'),
+              numeric: true,
+              value: ({ buildable, open }: AssemblyOrder) =>
+                buildable === null
+                  ? '–'
+                  : t('assemblyBuildableOf')
+                      .replace('{count}', String(buildable))
+                      .replace('{open}', String(open)),
+              sort: ({ buildable }: AssemblyOrder) => buildable,
+            },
+          ]
+        : []),
       {
         key: 'progress',
         summary: 'figure',
@@ -273,7 +306,7 @@ export class AssemblyOrders {
         key: 'state',
         summary: 'status',
         label: t('assemblyState'),
-        sort: (item) => t(status('assembly', item.state).label),
+        sort: (item) => t(this.stateOf(item).label),
       },
     ];
   });
@@ -296,16 +329,18 @@ export class AssemblyOrders {
     effect((onCleanup) => {
       this.api.scopedContext();
       this.reloads();
-      const state = this.state() ?? undefined;
+      const filter = this.filter();
       if (!this.canRead() || !this.api.credentialStillCurrent()) return;
       const controller = new AbortController();
       this.controller = controller;
       onCleanup(() => controller.abort());
       this.loadingMore.set(false);
       this.loaded.set({ kind: 'loading' });
-      void listAssemblyOrders(this.api.requestHeaders(), controller.signal, {
-        state,
-      }).then((page) => {
+      void listAssemblyOrders(
+        this.api.requestHeaders(),
+        controller.signal,
+        filter,
+      ).then((page) => {
         if (controller.signal.aborted) return;
         this.loaded.set(page);
         if (page.kind === 'ok') void this.name(page.value.items, controller);
@@ -359,7 +394,7 @@ export class AssemblyOrders {
     const page = await listAssemblyOrders(
       this.api.requestHeaders(),
       controller.signal,
-      { state: this.state() ?? undefined },
+      this.filter(),
       loaded.value.next,
     );
     if (controller.signal.aborted) return;
@@ -368,8 +403,8 @@ export class AssemblyOrders {
     this.loaded.set({
       kind: 'ok',
       value: {
+        ...page.value,
         items: [...loaded.value.items, ...page.value.items],
-        next: page.value.next,
       },
     });
     void this.name(page.value.items, controller);
@@ -401,21 +436,20 @@ export class AssemblyOrders {
   }
 
   protected show(value: string) {
-    const state = assemblyStates.find((item) => item === value) ?? null;
     void this.router.navigate([], {
-      queryParams: { state },
+      queryParams: { state: value === 'open' ? null : value },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
   }
 
   protected remove(key: string) {
-    if (key === 'state') this.show('all');
+    if (key === 'state') this.show('open');
     if (key === 'search') this.query.set('');
   }
 
   protected clear() {
     this.query.set('');
-    this.show('all');
+    this.show('open');
   }
 }

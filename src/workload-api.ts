@@ -55,6 +55,10 @@ export interface StepInput {
   hours?: string;
   external_days?: number;
   start?: string;
+  /** Finished with this assembly order; else with all the order has. */
+  assembly_order_id?: string;
+  /** No assembly order finishes it; a person reports it. */
+  by_hand?: boolean;
 }
 export interface PlannedStep extends StepInput {
   done?: { at: string; by_name?: string };
@@ -62,6 +66,17 @@ export interface PlannedStep extends StepInput {
   to?: string;
   weeks?: Record<string, string>;
   impossible?: boolean;
+  /** The pieces that say how much of it is finished. */
+  built?: { finished: number; total: number };
+  /** What the open pieces need, once some are finished. */
+  open_hours?: string;
+}
+export interface JobAssembly {
+  id: string;
+  number: string;
+  article: string;
+  quantity: number;
+  completed: number;
 }
 export interface Job {
   kind: 'order' | 'quotation';
@@ -72,9 +87,12 @@ export interface Job {
   delivery_date?: string;
   ready?: string;
   late: boolean;
-  steps_from: 'calculation' | 'person' | 'missing';
+  /** Some of its work falls in a week over 100 percent. */
+  full_week: boolean;
+  steps_from: 'calculation' | 'person' | 'missing' | 'none';
   revision: number;
   steps: PlannedStep[];
+  assembly_orders?: JobAssembly[];
 }
 export interface Workload {
   today: string;
@@ -112,6 +130,11 @@ const step = (row: Fields) =>
   ) &&
   (row['weeks'] === undefined ||
     (object(row['weeks']) && Object.values(row['weeks']).every(hours))) &&
+  (row['open_hours'] === undefined || hours(row['open_hours'])) &&
+  (row['built'] === undefined ||
+    (object(row['built']) &&
+      count(row['built']['finished']) &&
+      count(row['built']['total']))) &&
   (row['done'] === undefined || object(row['done']));
 const job = (row: Fields) =>
   (row['kind'] === 'order' || row['kind'] === 'quotation') &&
@@ -121,7 +144,20 @@ const job = (row: Fields) =>
     (key) => row[key] === undefined || day(row[key]),
   ) &&
   typeof row['late'] === 'boolean' &&
-  ['calculation', 'person', 'missing'].includes(row['steps_from'] as string) &&
+  typeof row['full_week'] === 'boolean' &&
+  ['calculation', 'person', 'missing', 'none'].includes(
+    row['steps_from'] as string,
+  ) &&
+  (row['assembly_orders'] === undefined ||
+    list(
+      row['assembly_orders'],
+      (own) =>
+        text(own['id']) &&
+        text(own['number']) &&
+        text(own['article']) &&
+        count(own['quantity']) &&
+        count(own['completed']),
+    )) &&
   count(row['revision']) &&
   list(row['steps'], step);
 
@@ -168,6 +204,22 @@ const decodeSaved = (value: unknown) =>
   object(value) && count(value['revision']) && list(value['steps'], step)
     ? { revision: value['revision'] as number }
     : null;
+
+/** Reported by a person, or built with the assembly orders it follows. */
+export const stepDone = ({ done, built }: PlannedStep) =>
+  !!done || (!!built && built.finished >= built.total);
+
+/** The hours still to do. */
+export const openHours = (step: PlannedStep) =>
+  stepDone(step) ? 0 : Number(step.open_hours ?? step.hours ?? 0);
+
+/** The assembly orders a step is finished with. */
+export const stepAssemblies = (job: Job, step: PlannedStep) =>
+  step.by_hand
+    ? []
+    : (job.assembly_orders ?? []).filter(
+        ({ id }) => !step.assembly_order_id || id === step.assembly_order_id,
+      );
 
 /** `quotation` also counts one that is still written. */
 export function readWorkload(call: OwnerCall, quotation?: string) {

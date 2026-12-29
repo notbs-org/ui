@@ -32,11 +32,13 @@ import {
   saveSteps,
   workProblem,
   type Job,
+  type JobAssembly,
   type StepInput,
   type Workload,
 } from './workload-api';
 
 const outside = 'outside';
+const person = 'person';
 const text = (value = '') => new FormControl(value, { nonNullable: true });
 const row = (
   id: string,
@@ -44,6 +46,7 @@ const row = (
   where: string,
   amount: string,
   start = '',
+  follows = '',
 ) =>
   new FormGroup({
     id: text(id),
@@ -52,6 +55,8 @@ const row = (
     /** Hours, or working days for work outside. */
     amount: text(amount),
     start: text(start),
+    /** The assembly order it is finished with, `person`, or empty for all. */
+    follows: text(follows),
   });
 
 /** All work steps of an order on one page: name, place, hours, order. */
@@ -195,6 +200,31 @@ const row = (
                   <nabs-action-icon action="delete" />
                 </button>
               </div>
+              @if (assemblies().length) {
+                <div
+                  class="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:col-span-full"
+                >
+                  <label hlmLabel [for]="'work-step-follows-' + $index">{{
+                    t()('workStepFollows')
+                  }}</label>
+                  <hlm-native-select
+                    [selectId]="'work-step-follows-' + $index"
+                    formControlName="follows"
+                  >
+                    <option hlmNativeSelectOption value="">
+                      {{ t()('workStepFollowsAll') }}
+                    </option>
+                    @for (own of assemblies(); track own.id) {
+                      <option hlmNativeSelectOption [value]="own.id">
+                        {{ own.number }} · {{ own.article }}
+                      </option>
+                    }
+                    <option hlmNativeSelectOption [value]="person">
+                      {{ t()('workStepFollowsPerson') }}
+                    </option>
+                  </hlm-native-select>
+                </div>
+              }
             </div>
           }
           <button
@@ -240,6 +270,8 @@ export class WorkStepsDialog {
   private readonly format = inject(Values).format;
   private readonly dialog = viewChild.required(HlmDialog);
   protected readonly outside = outside;
+  protected readonly person = person;
+  protected readonly assemblies = signal<JobAssembly[]>([]);
   protected readonly steps = new FormArray<ReturnType<typeof row>>([]);
   protected readonly groups = signal<Workload['groups']>([]);
   protected readonly busy = signal(false);
@@ -254,6 +286,7 @@ export class WorkStepsDialog {
   open(job: Job, groups: Workload['groups']) {
     this.job = job;
     this.groups.set(groups);
+    this.assemblies.set(job.assembly_orders ?? []);
     this.problem.set('');
     this.steps.clear();
     for (const step of job.steps)
@@ -266,6 +299,7 @@ export class WorkStepsDialog {
             ? String(step.external_days)
             : shownDecimal(step.hours, this.german()),
           step.start,
+          step.by_hand ? person : step.assembly_order_id,
         ),
       );
     if (!job.steps.length) this.add();
@@ -286,7 +320,7 @@ export class WorkStepsDialog {
   private typed(): StepInput[] | null {
     const steps: StepInput[] = [];
     for (const [index, { controls, value }] of this.steps.controls.entries()) {
-      const { id = '', where = '', start = '' } = value;
+      const { id = '', where = '', start = '', follows = '' } = value;
       const title = (value.title ?? '').trim();
       const away = where === outside;
       const amount = typedDecimal(
@@ -321,6 +355,11 @@ export class WorkStepsDialog {
           ? { external_days: Number(amount) }
           : { hours: amount, ...(where ? { group_id: where } : {}) }),
         ...(start ? { start } : {}),
+        ...(follows === person
+          ? { by_hand: true }
+          : follows
+            ? { assembly_order_id: follows }
+            : {}),
       });
     }
     return steps;

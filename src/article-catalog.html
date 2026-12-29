@@ -86,6 +86,9 @@
   @if (traits.unavailable()) {
     <nabs-feedback [message]="t()('classifiedFacetsUnavailable')" />
   }
+  @if (assembliesUnread()) {
+    <nabs-feedback tone="error" [message]="t()('catalogAssembliesUnread')" />
+  }
   <div class="contents">
     <nabs-feedback
       [tone]="loadFailed() ? 'error' : 'neutral'"

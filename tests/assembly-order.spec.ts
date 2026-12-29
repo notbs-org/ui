@@ -202,7 +202,9 @@ for (const built of [false, true])
       const part = page.getByRole('listitem').filter({ hasText: 'SPR-2005' });
       await expect(part.first()).toContainText('You build it yourself');
       await expect(
-        part.first().getByRole('link', { name: 'Build', exact: true }),
+        part
+          .first()
+          .getByRole('link', { name: 'Build for stock', exact: true }),
       ).toHaveAttribute('href', /sku=SPR-2005&revision=A&quantity=1/);
       await expect(
         page.getByRole('button', { name: 'Order the missing parts' }),
@@ -991,3 +993,110 @@ test('fixture: what is missing and the supply follow a changed order quantity', 
   await expect(supply).toContainText(/Ordered by the customer\s*6/);
   await expect(missing).toContainText('6');
 });
+
+test('fixture: the open assembly orders say when they are due and what can be built', async ({
+  page,
+  baseURL,
+}) => {
+  await serve(page, baseURL);
+  await createAssembly(page);
+  await visit(page, `/manufacturing/assembly-orders?${query}`);
+  const row = page.getByRole('row', { name: /AO-00000001/ });
+  await expect(row).toContainText('Can be built');
+  await expect(row).toContainText('1 of 2');
+  await expect(row).toContainText('2027');
+  expect(
+    (await new AxeBuilder({ page }).include('main').analyze()).violations,
+  ).toEqual([]);
+  if (process.env['SHOT'])
+    await page.screenshot({
+      path: `${process.env['SHOT']}list.png`,
+      fullPage: true,
+    });
+  // Manufacturing searches, not the page.
+  await searchThisPage(page, 'pump');
+  await expect(page.getByRole('main')).toContainText(/No .*match/);
+  await searchThisPage(page, 'filling');
+  await expect(row).toBeVisible();
+  await row.getByRole('link', { name: 'AO-00000001' }).click();
+  await reportFinished(page);
+  await expect(page.getByRole('main')).toContainText('1 of 2 finished');
+  await visit(page, `/manufacturing/assembly-orders?${query}`);
+  await expect(row).toContainText('Waiting for parts');
+});
+
+for (const state of ['to build', 'being built'] as const)
+  test(`fixture: a missing part that is ${state} names the way there`, async ({
+    page,
+    baseURL,
+  }) => {
+    const { scenario } = await serve(page, baseURL);
+    await page.route('**/v1/manufacturing/assemblable-articles?*', (route) => {
+      const skus = new URL(route.request().url()).searchParams.get('skus');
+      return route.fulfill({
+        json: {
+          items: (skus ?? '').split(',').map((sku) => ({
+            sku,
+            assemblable: ['NM-FILLER', 'SPR-2005'].includes(sku),
+            revisions: ['v1.0'],
+          })),
+        },
+      });
+    });
+    await createAssembly(page);
+    const own = '00000000-0000-4000-8000-000000028777';
+    if (state === 'being built')
+      await page.route(
+        (url) =>
+          url.pathname === '/v1/manufacturing/assembly-orders' &&
+          url.searchParams.has('sales_order_id'),
+        async (route) => {
+          const json = scenario.handle(
+            'GET',
+            '/v1/manufacturing/assembly-orders',
+            new URL(route.request().url()).searchParams,
+            undefined,
+          )?.json as { items: Record<string, unknown>[] };
+          await route.fulfill({
+            json: {
+              ...json,
+              items: [
+                ...json.items,
+                {
+                  ...json.items[0],
+                  id: own,
+                  assembly_order_number: 'AO-00000002',
+                  line_id: '00000000-0000-4000-8000-000000028602',
+                  sku: 'SPR-2005',
+                  article_name: 'Spring set',
+                  quantity: { value: '1', unit: 'EA' },
+                  completed: { value: '0', unit: 'EA' },
+                  open: { value: '1', unit: 'EA' },
+                },
+              ],
+            },
+          });
+        },
+      );
+    await page.getByRole('link', { name: 'AO-00000001' }).first().click();
+    await reportFinished(page);
+    const main = page.getByRole('main');
+    await expect(main).toContainText('1 of 2 finished');
+    await expect(
+      state === 'being built'
+        ? main.getByRole('link', { name: 'Open AO-00000002' })
+        : main.getByRole('button', { name: /^Build beforehand/ }).first(),
+    ).toBeVisible();
+    await expect(
+      main.getByRole('link', { name: 'What is missing' }),
+    ).toHaveCount(0);
+    // One highlighted action on the page.
+    await expect(
+      main.locator('[hlmBtn].bg-primary, .bg-primary[data-slot=button]'),
+    ).toHaveCount(1);
+    if (process.env['SHOT'])
+      await page.screenshot({
+        path: `${process.env['SHOT']}${state.replace(' ', '-')}.png`,
+        fullPage: true,
+      });
+  });

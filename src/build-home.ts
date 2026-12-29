@@ -56,6 +56,7 @@ import {
 import { Feedback, ListPanel, PageHeading, StatusLabel } from './ui';
 import { UnresolvedParts } from './unresolved-parts';
 import { Values } from './values';
+import { newestFirst } from './version-order';
 import { warehouseGrants } from './warehouse-api';
 
 type Pin = Pick<BuildQuestion, 'sku' | 'revision'>;
@@ -587,12 +588,17 @@ export class BuildHome {
       null,
     );
     if (!('value' in result)) return { note: this.t()(result.message) };
-    return result.value.items.map(({ sku, revision, name }) => ({
-      key: `${sku}/${revision}`,
-      label: `${sku}/${revision}`,
-      detail: name,
-      value: { sku, revision },
-    }));
+    return newestFirst(result.value.items).map(
+      ({ sku, revision, name }, index, all) => ({
+        key: `${sku}/${revision}`,
+        label: `${sku}/${revision}`,
+        detail:
+          all[index - 1]?.sku === sku
+            ? `${name} · ${this.t()('bomOlderVersion')}`
+            : name,
+        value: { sku, revision },
+      }),
+    );
   };
 
   constructor() {

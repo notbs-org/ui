@@ -142,7 +142,7 @@ const readFailures = {
                   >{{ article.name }}</a
                 >
               }
-              <span class="font-mono text-xs text-muted-foreground"
+              <span class="block font-mono text-xs text-muted-foreground"
                 ><nabs-record-link kind="article" [ref]="part.sku">{{
                   part.sku
                 }}</nabs-record-link
@@ -680,7 +680,7 @@ export class OrderPurchasing {
         // Shown only where the order has open assembly orders (core#854).
         ...(this.availability()?.parts.some((p) => p.inAssembly !== '0')
           ? [
-              figure('inAssembly', 'assemblyStateOpen', (p) =>
+              figure('inAssembly', 'assemblyInWork', (p) =>
                 amount(p.inAssembly, p.unit),
               ),
             ]

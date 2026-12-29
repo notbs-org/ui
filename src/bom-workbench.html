@@ -50,37 +50,24 @@
         <button
           hlmBtn
           variant="outline"
-          size="icon"
+          size="sm"
           type="button"
-          [attr.aria-label]="t()('bwNewDraft')"
-          [attr.title]="t()('bwNewDraft')"
           [attr.aria-pressed]="creating()"
           (click)="creating.set(!creating())"
         >
           <nabs-action-icon action="create" />
+          {{ t()('bwNewDraft') }}
         </button>
       }
       @if (item.status === 'draft' && canDraft()) {
-        <a
-          hlmBtn
-          variant="outline"
-          size="icon"
-          href="#bom-draft-work"
-          [attr.aria-label]="t()('bwValidate')"
-          [attr.title]="t()('bwValidate')"
-        >
+        <a hlmBtn variant="outline" size="sm" href="#bom-draft-work">
           <nabs-action-icon action="check" />
+          {{ t()('bwValidate') }}
         </a>
         @if (canRelease()) {
-          <a
-            hlmBtn
-            variant="outline"
-            size="icon"
-            href="#bom-draft-work"
-            [attr.aria-label]="t()('bwRelease')"
-            [attr.title]="t()('bwRelease')"
-          >
+          <a hlmBtn variant="outline" size="sm" href="#bom-draft-work">
             <nabs-action-icon action="publish" />
+            {{ t()('bwRelease') }}
           </a>
         }
       }
@@ -90,16 +77,10 @@
         <button
           hlmBtn
           variant="outline"
-          size="icon"
+          size="sm"
           type="button"
           [disabled]="busy()"
           [attr.aria-pressed]="!!reference()"
-          [attr.aria-label]="
-            t()(reference() ? 'bwUnmarkReference' : 'bwMarkReference')
-          "
-          [attr.title]="
-            t()(reference() ? 'bwUnmarkReference' : 'bwMarkReference')
-          "
           (click)="toggleReference()"
         >
           <svg
@@ -107,42 +88,21 @@
             aria-hidden="true"
             [class.filled]="!!reference()"
           ></svg>
+          {{ t()(reference() ? 'bwUnmarkReference' : 'bwMarkReference') }}
         </button>
       }
-      <button
-        hlmBtn
-        variant="outline"
-        size="icon"
-        type="button"
-        [attr.aria-label]="t()('bwCompareAction')"
-        [attr.title]="t()('bwCompareAction')"
-        (click)="show('compare')"
-      >
-        <svg lucideGitCompareArrows aria-hidden="true"></svg>
-      </button>
       @if (item.status === 'released') {
         <a
           hlmBtn
           variant="outline"
-          size="icon"
+          size="sm"
           [routerLink]="[base, 'explosion', item.sku]"
           [queryParams]="scope()"
-          [attr.aria-label]="t()('bwExplode')"
-          [attr.title]="t()('bwExplode')"
         >
           <svg lucideNetwork aria-hidden="true"></svg>
+          {{ t()('bwExplode') }}
         </a>
       }
-      <button
-        hlmBtn
-        size="icon"
-        type="button"
-        [attr.aria-label]="t()('bwAnalyse')"
-        [attr.title]="t()('bwAnalyse')"
-        (click)="show('analysis')"
-      >
-        <svg lucideSparkles aria-hidden="true"></svg>
-      </button>
     </div>
   </div>
   <nabs-feedback [message]="notice() ? t()(notice()!) : ''" />

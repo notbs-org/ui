@@ -22,6 +22,7 @@ import { ArticleApi } from './article-api';
 import {
   assemblyGrants,
   assemblyOrdersRoute,
+  assemblyStanding,
   assemblableArticles,
   createAssemblyOrder,
   orderAssemblies,
@@ -216,11 +217,9 @@ export function assemblySummary(
                       />{{ order.number }}</a
                     >
                     <nabs-status-label
-                      [tone]="
-                        order.state === 'completed' ? 'success' : 'neutral'
-                      "
-                      [icon]="assemblyIcon(order.state)"
-                      >{{ t()(state(order)) }}</nabs-status-label
+                      [tone]="state(order).tone"
+                      [icon]="state(order).icon"
+                      >{{ t()(state(order).label) }}</nabs-status-label
                     >
                     <span>{{ progress(order) }}</span>
                   </span>
@@ -327,8 +326,6 @@ export function assemblySummary(
   `,
 })
 export class OrderAssembly {
-  protected readonly assemblyIcon = (state: string) =>
-    status('assembly', state).icon;
   private readonly api = inject(ArticleApi);
   protected readonly t = inject(Preferences).t;
   readonly info = input.required<OrderAssemblyInfo>();
@@ -367,7 +364,7 @@ export class OrderAssembly {
   }
 
   protected state(order: AssemblyOrder) {
-    return status('assembly', order.state).label;
+    return status('assembly', assemblyStanding(order, order.buildable));
   }
   protected progress(order: AssemblyOrder) {
     return this.t()('assemblyProgress')

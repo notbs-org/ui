@@ -15,7 +15,20 @@ export const assemblyEn = {
   assemblySection: 'Assembly',
   stageAssembly: 'Assembly',
   taskAssembly: 'Assemble',
-  assemblyStateOpen: 'In assembly',
+  assemblyStateOpen: 'Open',
+  assemblyStateWaiting: 'Waiting for parts',
+  assemblyStateReady: 'Can be built',
+  assemblyStateStarted: 'Started',
+  assemblyInWork: 'In assembly',
+  assemblyBuildable: 'Can be built',
+  assemblyBuildableOf: '{count} of {open}',
+  assemblyTruncated:
+    'There are more open assembly orders than are listed. Search for an article or order.',
+  assemblyOpenNumber: 'Open {number}',
+  assemblyPlanned: 'Planned work',
+  assemblyFinishHelpInto:
+    'Inventory books the components out and the finished pieces in. They are reserved for {number}.',
+  assemblyNothingOpenInto: 'Everything is finished and reserved for {number}.',
   assemblyStateCompleted: 'Finished',
   assemblyStateCancelled: 'Cancelled',
   assemblyCancelledNote:
@@ -35,6 +48,7 @@ export const assemblyEn = {
   assemblyProgress: '{done} of {total} finished',
   assemblyEmpty:
     'No assembly orders yet. Create one on a Sales order line whose article has a released BOM.',
+  assemblyNoneOpen: 'No open assembly orders: nothing is waiting to be built.',
   assemblyNoMatches: 'No assembly order matches.',
   assemblyLoadMore: 'Load more',
   assemblyReadDenied: 'You may not view assembly orders in this company.',
@@ -174,7 +188,20 @@ export const assemblyDe: Record<keyof typeof assemblyEn, string> = {
   assemblySection: 'Montage',
   stageAssembly: 'Montage',
   taskAssembly: 'Montieren',
-  assemblyStateOpen: 'In Montage',
+  assemblyStateOpen: 'Offen',
+  assemblyStateWaiting: 'Wartet auf Teile',
+  assemblyStateReady: 'Kann gebaut werden',
+  assemblyStateStarted: 'Begonnen',
+  assemblyInWork: 'In Montage',
+  assemblyBuildable: 'Baubar',
+  assemblyBuildableOf: '{count} von {open}',
+  assemblyTruncated:
+    'Es gibt mehr offene Montageaufträge, als hier stehen. Such nach einem Artikel oder Auftrag.',
+  assemblyOpenNumber: '{number} öffnen',
+  assemblyPlanned: 'Geplante Arbeit',
+  assemblyFinishHelpInto:
+    'Das Lager bucht die Komponenten aus und die fertigen Stück ein. Sie sind für {number} reserviert.',
+  assemblyNothingOpenInto: 'Alles ist fertig und für {number} reserviert.',
   assemblyStateCompleted: 'Fertig',
   assemblyStateCancelled: 'Storniert',
   assemblyCancelledNote:
@@ -194,6 +221,8 @@ export const assemblyDe: Record<keyof typeof assemblyEn, string> = {
   assemblyProgress: '{done} von {total} fertig',
   assemblyEmpty:
     'Noch keine Montageaufträge. Lege einen an einer Auftragsposition an, deren Artikel eine freigegebene Stückliste hat.',
+  assemblyNoneOpen:
+    'Keine offenen Montageaufträge: Es wartet nichts darauf, gebaut zu werden.',
   assemblyNoMatches: 'Kein Montageauftrag passt.',
   assemblyLoadMore: 'Mehr laden',
   assemblyReadDenied: 'Du darfst in dieser Firma keine Montageaufträge sehen.',

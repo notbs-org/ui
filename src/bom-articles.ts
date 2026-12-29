@@ -49,6 +49,21 @@ export class BomArticles {
     () => this.api.canPlan() && !this.assembly.tradesOnly(),
   );
 
+  /** Every assembly there is; null when they cannot all be read. */
+  async all(owner: BomOwner): Promise<readonly string[] | null> {
+    const result = await bomRequest(
+      owner,
+      '/v1/manufacturing/assembly-skus',
+      (value) => {
+        const row = object(value);
+        return row?.['truncated'] === false
+          ? bomItems(row['skus'], 5000, (sku) => (validSku(sku) ? sku : null))
+          : null;
+      },
+    );
+    return 'value' in result ? result.value : null;
+  }
+
   /** The revisions per SKU, the one to show first; null when unreadable. */
   async read(
     owner: BomOwner,

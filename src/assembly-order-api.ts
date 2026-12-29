@@ -88,7 +88,27 @@ export type AssemblyOrder = {
   completions: AssemblyCompletion[];
   takeBacks: AssemblyTakeBack[];
   createdAt: string;
+  /** In the list, of an open order: the pieces the reserved parts allow. */
+  buildable: number | null;
+  /** In the list by delivery date: the date of the Sales order. */
+  deliveryDate: string | null;
 };
+
+/** What a person sees of an open order: whether somebody can start. */
+export function assemblyStanding(
+  { state, open, completed }: AssemblyOrder,
+  buildable: number | null,
+) {
+  return state !== 'open'
+    ? state
+    : buildable !== null && open > 0 && !buildable
+      ? 'waiting'
+      : completed
+        ? 'started'
+        : buildable
+          ? 'ready'
+          : 'open';
+}
 export type AssemblyStockComponent = {
   /** The part's own line in the order, which an assembly order can build. */
   lineId: string;
@@ -318,19 +338,31 @@ export function decodeAssemblyOrder(value: unknown): AssemblyOrder | null {
     completions: completions as AssemblyCompletion[],
     takeBacks: takeBacks as AssemblyTakeBack[],
     createdAt: value['created_at'],
+    buildable: Number.isSafeInteger(value['buildable'])
+      ? (value['buildable'] as number)
+      : null,
+    deliveryDate:
+      typeof value['delivery_date'] === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(value['delivery_date'])
+        ? value['delivery_date']
+        : null,
   };
 }
 
 function decodePage(value: unknown) {
   if (!object(value) || !Array.isArray(value['items'])) return null;
-  const items = value['items'].slice(0, 50).map(decodeAssemblyOrder);
+  const items = value['items'].slice(0, 500).map(decodeAssemblyOrder);
   const next = value['next_after'];
   if (
     items.some((item) => !item) ||
     (next !== null && (typeof next !== 'number' || !Number.isInteger(next)))
   )
     return null;
-  return { items: items as AssemblyOrder[], next: next as number | null };
+  return {
+    items: items as AssemblyOrder[],
+    next: next as number | null,
+    truncated: value['truncated'] === true,
+  };
 }
 export type AssemblyPage = NonNullable<ReturnType<typeof decodePage>>;
 
@@ -403,6 +435,10 @@ export interface AssemblyFilter {
   salesOrderId?: string;
   number?: string;
   state?: AssemblyState;
+  /** Part of the article's name or number, or of the Sales order's number. */
+  text?: string;
+  /** All open orders at once, what is due first comes first. */
+  byDate?: boolean;
 }
 
 export function listAssemblyOrders(
@@ -415,6 +451,8 @@ export function listAssemblyOrders(
   if (filter.salesOrderId) query.set('sales_order_id', filter.salesOrderId);
   if (filter.number) query.set('number', filter.number);
   if (filter.state) query.set('state', filter.state);
+  if (filter.text) query.set('q', filter.text);
+  if (filter.byDate) query.set('sort', 'delivery_date');
   if (after !== undefined) query.set('after', String(after));
   const suffix = query.size ? `?${query}` : '';
   return ownerRead(`${ordersPath}${suffix}`, { headers, signal }, decodePage);

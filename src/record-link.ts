@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ArticleApi, purchaseOrderRead, salesOrderRead } from './article-api';
+import { assemblyGrants, assemblyOrdersRoute } from './assembly-order-api';
 import { partnersRoute } from './partner-api';
 import { purchaseDirectoryRoute } from './purchase-directory-api';
 import { RecordIcon } from './record-icon';
@@ -36,6 +37,11 @@ const targets = {
     route: (id: string) => [salesInvoicesRoute, id],
   },
   /** By ID. */
+  'assembly-order': {
+    permission: assemblyGrants.read,
+    route: (id: string) => [assemblyOrdersRoute, id],
+  },
+  /** By ID. */
   'sales-order': {
     permission: salesOrderRead,
     route: (id: string) => [salesOrdersRoute, id, salesOrderFileSegment],
@@ -67,7 +73,10 @@ export function articleLink(
       <ng-content
     /></ng-template>
     @if (link(); as target) {
-      <a [routerLink]="target.route" [queryParams]="target.scope"
+      <a
+        [routerLink]="target.route"
+        [queryParams]="target.scope"
+        [fragment]="fragment()"
         ><ng-container [ngTemplateOutlet]="text"
       /></a>
     } @else {
@@ -83,6 +92,8 @@ export function articleLink(
 export class RecordLink {
   readonly kind = input.required<keyof typeof targets>();
   readonly ref = input.required<string | null | undefined>();
+  /** The part of the page to open, such as a tab of an order file. */
+  readonly fragment = input<string>();
   /** Off where the place already shows it. */
   readonly symbol = input(true);
   private readonly api = inject(ArticleApi);

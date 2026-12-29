@@ -15,7 +15,15 @@ import { readBoundedJson } from './bounded-json';
 import { tagQuery } from './tag-values';
 
 export type PimFilters = { lifecycle?: Lifecycle; preferred?: boolean };
-export type CatalogFilter = PimFilters & { query: string };
+export type CatalogFilter = PimFilters & {
+  query: string;
+  /** Only the assemblies Manufacturing names, or everything but them. */
+  assemblies?: AssemblyFilter;
+};
+export interface AssemblyFilter {
+  only: boolean;
+  skus: readonly string[];
+}
 type CatalogClassification = {
   reference: ClassificationReference;
   filters: readonly ClassificationFilter[];
@@ -47,7 +55,7 @@ type CatalogResult =
 
 /** What the catalog is asked for, the same for its pages and its export. */
 function catalogQuery(
-  { query, lifecycle, preferred }: CatalogFilter,
+  { query, lifecycle, preferred, assemblies }: CatalogFilter,
   classification?: CatalogClassification,
 ) {
   const criteria = classification?.filters.map(
@@ -68,6 +76,7 @@ function catalogQuery(
         lifecycle: lifecycle ? [lifecycle] : undefined,
         preferred,
         tag: tag ?? undefined,
+        [assemblies?.only ? 'skus' : 'without_skus']: assemblies?.skus,
       },
       classification: classification && {
         class_id: classification.reference.id,

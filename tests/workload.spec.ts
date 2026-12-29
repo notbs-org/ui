@@ -46,7 +46,7 @@ test('fixture: the week that is too full names its orders, and a step is reporte
   page,
   baseURL,
 }) => {
-  await open(page, baseURL, [read, write]);
+  await open(page, baseURL, [read, write, 'sales.order.read']);
   const full = page.getByRole('button', {
     name: '5-axis milling, week 52: 137% planned',
   });
@@ -76,6 +76,63 @@ test('fixture: the week that is too full names its orders, and a step is reporte
   ).toBeVisible();
   await page.getByRole('button', { name: 'Undo “5-axis milling”' }).click();
   await expect(full).toBeVisible();
+  await week.getByRole('link', { name: 'SO-00000021' }).click();
+  await expect(page).toHaveURL(/#work-steps$/);
+});
+
+test('fixture: full weeks, empty weeks and finished pieces are told as they are', async ({
+  page,
+  baseURL,
+}) => {
+  const { plan } = await open(page, baseURL, [
+    read,
+    write,
+    'manufacturing.assembly-order.read',
+  ]);
+  const top = page.getByRole('group', { name: 'Too full:' });
+  await expect(top).toContainText('5-axis milling');
+  await top
+    .getByRole('button', { name: '5-axis milling · Week 52', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: /5-axis milling · Week 52/ }),
+  ).toBeFocused();
+  // A week without work is nothing to click on.
+  await expect(
+    page.getByRole('button', { name: /^Turning, week 52/ }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /: \d+%, \d+% with quotations/ }),
+  ).not.toHaveCount(0);
+  // Parts from stock have nothing to plan.
+  await expect(page.getByRole('main')).not.toContainText('SO-00000024');
+
+  await page.getByRole('button', { name: /^Week too full \(/ }).click();
+  await expect(page.getByRole('row', { name: 'SO-00000022' })).toContainText(
+    'at the earliest',
+  );
+  await page.getByRole('button', { name: /^All \(/ }).click();
+  await page
+    .getByRole('button', { name: 'Show the steps of SO-00000025' })
+    .click();
+  const main = page.getByRole('main');
+  await expect(main).toContainText('4 of 6');
+  await expect(
+    main.getByRole('link', { name: 'AO-00000001' }).first(),
+  ).toBeVisible();
+  if (process.env['SHOT'])
+    await page.screenshot({
+      path: `${process.env['SHOT']}steps.png`,
+      fullPage: true,
+    });
+  await page.getByRole('button', { name: 'Edit steps' }).click();
+  const box = page.getByRole('dialog', { name: 'Work steps' });
+  await box.getByLabel('Finished with').selectOption({ index: 0 });
+  await box.getByRole('button', { name: 'Save steps' }).click();
+  await expect(box).toBeHidden();
+  expect(
+    plan.jobs().find(({ number }) => number === 'SO-00000025'),
+  ).toBeTruthy();
 });
 
 test('fixture: an order without hours gets its steps', async ({

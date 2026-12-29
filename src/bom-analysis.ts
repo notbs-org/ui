@@ -124,8 +124,8 @@ export class BomAnalysis {
   });
   private readonly scope = computed(() => {
     const params = this.query();
-    return this.subject() && params.keys.length === 2
-      ? (recordLinkScope(params) ?? 'invalid')
+    return this.subject() && (params.keys.length === 2 || !params.keys.length)
+      ? recordLinkScope(params)
       : 'invalid';
   });
   protected readonly access = bomExplorerAccess(this.scope);

@@ -36,6 +36,7 @@ import { ArticleApi } from './article-api';
 import {
   type ArticlePosition,
   type ArticleSort,
+  type AssemblyFilter,
   type CatalogFilter,
   type CatalogArticle,
   type PimFilters,
@@ -229,7 +230,12 @@ export class ArticleCatalog implements OnInit {
     if (filter.query && !this.search())
       active.push({ key: 'query', label: `“${filter.query}”` });
     const t = this.t();
-    const { lifecycle, preferred } = filter;
+    const { lifecycle, preferred, assemblies } = filter;
+    if (assemblies)
+      active.push({
+        key: 'assembly',
+        label: t(assemblies.only ? 'catalogAssemblies' : 'catalogParts'),
+      });
     if (lifecycle)
       active.push({
         key: 'lifecycle',
@@ -452,7 +458,10 @@ export class ArticleCatalog implements OnInit {
     const t = this.t();
     const filter = this.applied();
     const facets = this.traits.facets(
-      !filter.query && !filter.lifecycle && filter.preferred === undefined,
+      !filter.query &&
+        !filter.lifecycle &&
+        filter.preferred === undefined &&
+        !filter.assemblies,
     );
     // A cursor page is not a distribution of the whole result.
     const page = this.loadedPage();
@@ -464,6 +473,15 @@ export class ArticleCatalog implements OnInit {
       matches: (row: CatalogArticle) => boolean,
       applied: boolean,
     ) => (complete && !applied ? complete.filter(matches).length : undefined);
+    if (this.bomArticles.shown())
+      facets.push({
+        key: 'assembly',
+        label: t('catalogAssemblyFilter'),
+        options: [
+          { value: 'true', label: t('catalogAssemblies') },
+          { value: 'false', label: t('catalogParts') },
+        ],
+      });
     facets.push(
       {
         key: 'lifecycle',
@@ -542,7 +560,18 @@ export class ArticleCatalog implements OnInit {
         )
       : null;
   });
+  /** Kept while the search is changed, until the company is another one. */
+  private readonly assembliesOnly = linkedSignal<
+    unknown,
+    AssemblyFilter | null
+  >({
+    source: () => this.api.scopedContext(),
+    computation: () => null,
+  });
+  protected readonly assembliesUnread = signal(false);
+  private readonly closed = new AbortController();
   constructor() {
+    this.destroyRef.onDestroy(() => this.closed.abort());
     effect(() => {
       const context = this.api.scopedContext();
       const allowed = this.api.canSearchArticles();
@@ -553,7 +582,11 @@ export class ArticleCatalog implements OnInit {
         allowed
           ? {
               context,
-              filter: { query: search?.query ?? '', ...search?.filters },
+              filter: {
+                query: search?.query ?? '',
+                ...search?.filters,
+                assemblies: untracked(this.assembliesOnly) ?? undefined,
+              },
               sort: search?.sort ?? 'sku',
               limit: untracked(this.pageSize),
               cursors: [null],
@@ -678,7 +711,7 @@ export class ArticleCatalog implements OnInit {
       this.traits.remove('category');
       this.keepTraits();
     }
-    this.applyFilters({}, '');
+    this.applyFilters({}, '', null);
   }
 
   protected range({
@@ -697,6 +730,10 @@ export class ArticleCatalog implements OnInit {
   }
   protected choose({ key, value }: { key: string; value: string }) {
     const current = this.applied();
+    if (key === 'assembly') {
+      void this.chooseAssemblies(value === 'true');
+      return;
+    }
     const filters: PimFilters = { ...current };
     if (key === 'lifecycle')
       filters.lifecycle = lifecycles.find((item) => item === value);
@@ -706,8 +743,22 @@ export class ArticleCatalog implements OnInit {
     this.applyFilters(filters);
   }
 
+  /** Manufacturing knows the assemblies, Master Data the rest. */
+  private async chooseAssemblies(only: boolean) {
+    const context = this.api.scopedContext();
+    const owner = this.bomAccess.owner(this.closed.signal);
+    const skus = await this.bomArticles.all(owner);
+    if (!owner.current() || context !== this.api.scopedContext()) return;
+    this.assembliesUnread.set(!skus);
+    if (skus) this.applyFilters(this.applied(), undefined, { only, skus });
+  }
+
   protected remove(key: string) {
     const filter = this.applied();
+    if (key === 'assembly') {
+      this.applyFilters(filter, undefined, null);
+      return;
+    }
     if (key === 'query') {
       this.applyFilters(filter, '');
       return;
@@ -788,6 +839,7 @@ export class ArticleCatalog implements OnInit {
   private applyFilters(
     { lifecycle, preferred }: PimFilters,
     query = this.query(),
+    assemblies: AssemblyFilter | null = this.assembliesOnly(),
   ) {
     const filters = { lifecycle, preferred };
     const current = this.request();
@@ -798,13 +850,14 @@ export class ArticleCatalog implements OnInit {
     )
       return;
     this.syncForm(filters);
+    this.assembliesOnly.set(assemblies);
     const search = this.search();
     if (search) this.selectionChanged.emit({ ...search, filters });
     else
       this.request.set({
         ...current,
         limit: this.pageSize(),
-        filter: { query, ...filters },
+        filter: { query, ...filters, assemblies: assemblies ?? undefined },
         cursors: [null],
       });
   }

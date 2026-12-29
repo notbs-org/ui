@@ -430,6 +430,11 @@ export function simulateBom(path, query, method, mode) {
       next_after: null,
     };
   }
+  if (path === '/v1/manufacturing/assembly-skus')
+    return {
+      skus: empty ? [] : [...new Set(records.map(({ sku }) => sku))].sort(),
+      truncated: false,
+    };
   if (path === '/v1/manufacturing/bom-articles') {
     const revisions = (sku) =>
       records

@@ -14,11 +14,14 @@ import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import type { Message } from './messages';
 import { Preferences } from './preferences';
+import { RecordLink } from './record-link';
 import { Feedback, StatusLabel } from './ui';
 import { Values } from './values';
 import {
   readWorkload,
   reportStep,
+  stepAssemblies,
+  stepDone,
   workProblem,
   workloadGrants,
   type Job,
@@ -31,7 +34,14 @@ import { WorkStepsDialog } from './work-steps-dialog';
  * click. */
 @Component({
   selector: 'nabs-work-steps',
-  imports: [ActionIcon, Feedback, HlmButton, StatusLabel, WorkStepsDialog],
+  imports: [
+    ActionIcon,
+    Feedback,
+    HlmButton,
+    RecordLink,
+    StatusLabel,
+    WorkStepsDialog,
+  ],
   host: { class: 'grid gap-3' },
   template: `
     @if (job().steps.length) {
@@ -44,9 +54,21 @@ import { WorkStepsDialog } from './work-steps-dialog';
               <span class="font-semibold [overflow-wrap:anywhere]">{{
                 step.title
               }}</span>
-              <span class="block text-sm text-muted-foreground">{{
-                where(step)
-              }}</span>
+              <span
+                class="flex flex-wrap gap-x-3 text-sm text-muted-foreground"
+              >
+                @if (where(step); as place) {
+                  <span>{{ place }}</span>
+                }
+                @if (step.built; as built) {
+                  <span class="tabular-nums">{{ progress(built) }}</span>
+                }
+                @for (own of assemblies(step); track own.id) {
+                  <nabs-record-link kind="assembly-order" [ref]="own.id">{{
+                    own.number
+                  }}</nabs-record-link>
+                }
+              </span>
             </div>
             <span class="tabular-nums">{{ amount(step) }}</span>
             <span class="min-w-44 text-sm tabular-nums">{{ when(step) }}</span>
@@ -70,6 +92,10 @@ import { WorkStepsDialog } from './work-steps-dialog';
                     t()('workStepDone')
                   }}</nabs-status-label>
                 }
+              } @else if (finished(step)) {
+                <nabs-status-label tone="success">{{
+                  t()('workStepDone')
+                }}</nabs-status-label>
               } @else if (mayWrite()) {
                 <button
                   hlmBtn
@@ -141,6 +167,16 @@ export class WorkSteps {
     return this.t()(message).replace('{step}', () => step.title);
   }
 
+  protected readonly finished = stepDone;
+  protected readonly assemblies = (step: PlannedStep) =>
+    stepAssemblies(this.job(), step);
+
+  protected progress({ finished, total }: { finished: number; total: number }) {
+    return this.t()('workStepBuilt')
+      .replace('{done}', String(finished))
+      .replace('{total}', String(total));
+  }
+
   protected where(step: PlannedStep) {
     if (step.external_days) return this.t()('workStepOutside');
     const group = this.groups().find(({ id }) => id === step.group_id);
@@ -155,7 +191,7 @@ export class WorkSteps {
           String(step.external_days),
         )
       : step.hours
-        ? this.format().quantity(step.hours, 'H')
+        ? this.format().quantity(step.open_hours ?? step.hours, 'H')
         : '';
   }
 

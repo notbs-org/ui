@@ -1140,7 +1140,6 @@ export class SalesOrderDetail {
     if (
       !id ||
       (!isArticleId(id) && !byNumber) ||
-      !scope ||
       scope === 'invalid' ||
       kind === 'invalid' ||
       this.path().some((segment) => Object.keys(segment.parameters).length > 0)
@@ -1155,6 +1154,8 @@ export class SalesOrderDetail {
       salesOrderRead,
     );
     if (error) return { error };
+    if (!scope && !this.api.canReadSales())
+      return { error: 'recordScopeDenied' } as const;
     const reference: string = id;
     return {
       id: byNumber ? reference : reference.toLowerCase(),

@@ -11,6 +11,8 @@ export const machineGroupIds = {
   assembly: id(71003),
 };
 const ids = machineGroupIds;
+/** The assembly order of assembly.mjs that waits for a late motor. */
+const assembly = id(28510);
 const isoWeek = (monday) => {
   const thursday = new Date(monday + 3 * day);
   const first = Date.UTC(thursday.getUTCFullYear(), 0, 1);
@@ -71,6 +73,7 @@ export function workloadScenario(orders = [], now = Date.now()) {
       delivery_date: at(1, 2),
       ready: at(1, 4),
       late: true,
+      full_week: true,
       steps_from: 'calculation',
       revision: 0,
       steps: [
@@ -92,6 +95,7 @@ export function workloadScenario(orders = [], now = Date.now()) {
       delivery_date: at(5, 3),
       ready: at(5, 2),
       late: false,
+      full_week: true,
       steps_from: 'person',
       revision: 2,
       steps: [
@@ -121,6 +125,7 @@ export function workloadScenario(orders = [], now = Date.now()) {
       delivery_date: at(6, 1),
       ready: at(5, 4),
       late: false,
+      full_week: false,
       steps_from: 'calculation',
       revision: 0,
       steps: [
@@ -137,9 +142,64 @@ export function workloadScenario(orders = [], now = Date.now()) {
       customer: 'Synthetic Pumps Ltd',
       delivery_date: at(7, 0),
       late: false,
+      full_week: false,
       steps_from: 'missing',
       revision: 0,
       steps: [],
+      assembly_orders: [
+        {
+          id: id(72104),
+          number: 'AO-00000008',
+          article: 'Feed pump',
+          quantity: 2,
+          completed: 0,
+        },
+      ],
+    },
+    // Parts from stock: there is nothing to plan.
+    {
+      kind: 'order',
+      id: id(72005),
+      number: 'SO-00000024',
+      customer: 'Demo Packaging Ltd',
+      delivery_date: at(1, 0),
+      late: false,
+      full_week: false,
+      steps_from: 'none',
+      revision: 0,
+      steps: [],
+    },
+    {
+      kind: 'order',
+      id: id(72006),
+      number: 'SO-00000025',
+      customer: 'Example Conveyors Inc.',
+      delivery_date: at(4, 0),
+      ready: at(2, 4),
+      late: false,
+      full_week: false,
+      steps_from: 'calculation',
+      revision: 0,
+      steps: [
+        {
+          ...step(73061, 'Assembly', ids.assembly, at(2, 0), at(2, 4), {
+            [week(2)]: '8',
+          }),
+          hours: '24',
+          open_hours: '8',
+          built: { finished: 4, total: 6 },
+          assembly_order_id: assembly,
+        },
+      ],
+      assembly_orders: [
+        {
+          id: assembly,
+          number: 'AO-00000001',
+          article: 'Filling machine FM-200',
+          quantity: 6,
+          completed: 4,
+        },
+      ],
     },
   ];
   const workdays = (group, index) => {

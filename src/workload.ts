@@ -1,8 +1,10 @@
 import {
+  afterNextRender,
   Component,
   computed,
   effect,
   inject,
+  Injector,
   signal,
   viewChild,
 } from '@angular/core';
@@ -25,8 +27,10 @@ import { Feedback, ListPanel, PageHeading, StatusLabel } from './ui';
 import { Values } from './values';
 import { WorkSteps } from './work-steps';
 import {
+  openHours,
   readMachineGroups,
   readWorkload,
+  stepDone,
   workloadGrants,
   type GroupWeek,
   type Job,
@@ -35,9 +39,16 @@ import {
 
 type Loaded =
   { kind: 'busy' | 'failed' | 'denied' } | { kind: 'ok'; value: Workload };
-type Shown = 'all' | 'late' | 'missing';
+type Shown = 'all' | 'late' | 'full' | 'missing';
 /** The same weeks as figures or as columns, as the person left them. */
 type View = 'figures' | 'columns';
+/** What is too late does not count again as a week that is too full. */
+const is: Record<Shown, (job: Job) => boolean> = {
+  all: () => true,
+  late: ({ late }) => late,
+  full: ({ late, full_week }) => !late && full_week,
+  missing: ({ steps_from }) => steps_from === 'missing',
+};
 const viewKey = 'nabs.workload-view.v1';
 
 function savedView(): View {
@@ -72,6 +83,7 @@ function savedView(): View {
 })
 export class WorkloadPage {
   private readonly api = inject(ArticleApi);
+  private readonly injector = inject(Injector);
   protected readonly t = inject(Preferences).t;
   protected readonly format = inject(Values).format;
   private readonly query = toSignal(inject(ActivatedRoute).queryParamMap, {
@@ -148,24 +160,40 @@ export class WorkloadPage {
         weeks.some(({ quotations }) => Number(quotations)),
       ),
   );
+  /** Orders that need no work steps are left out. */
+  private readonly toPlan = computed(() =>
+    (this.work()?.jobs ?? []).filter(({ steps_from }) => steps_from !== 'none'),
+  );
   protected readonly askedJob = computed(() =>
     this.work()?.jobs.find(({ id }) => id === this.asked()),
   );
   protected readonly counts = computed(() => {
-    const jobs = this.work()?.jobs ?? [];
+    const jobs = this.toPlan();
     return {
       all: jobs.length,
-      late: jobs.filter(({ late }) => late).length,
-      missing: jobs.filter(({ steps_from }) => steps_from === 'missing').length,
+      late: jobs.filter(is.late).length,
+      full: jobs.filter(is.full).length,
+      missing: jobs.filter(is.missing).length,
     };
   });
-  protected readonly jobs = computed(() => {
-    const shown = this.shown();
-    return (this.work()?.jobs ?? []).filter(
-      (job) =>
-        shown === 'all' ||
-        (shown === 'late' ? job.late : job.steps_from === 'missing'),
-    );
+  protected readonly jobs = computed(() =>
+    this.toPlan().filter(is[this.shown()]),
+  );
+  protected readonly full = is.full;
+  protected readonly finished = ({ steps }: Job) =>
+    steps.length > 0 && steps.every(stepDone);
+
+  /** The groups with weeks over 100 percent, for the line on top. */
+  protected readonly tooFull = computed(() => {
+    const work = this.work();
+    return (work?.groups ?? []).flatMap(({ id, name, weeks }) => {
+      const over = weeks.flatMap((cell, index) =>
+        this.over(cell)
+          ? [{ index, number: work?.weeks[index]?.number ?? 0 }]
+          : [],
+      );
+      return over.length ? [{ id, name, weeks: over }] : [];
+    });
   });
 
   /** What fills the chosen week, the most hours first. */
@@ -191,25 +219,53 @@ export class WorkloadPage {
   protected readonly share = (percent = 0, from = 0) =>
     Math.max(0, Math.min(100, percent) - Math.min(100, from));
 
+  /** Something is planned there, or it is too full to plan more. */
+  protected readonly busy = (cell: GroupWeek) =>
+    Number(cell.orders) > 0 || Number(cell.quotations) > 0;
+
+  /** "2 places · 80 h a week", without the days that differ. */
+  protected places({ machines, weeks }: Workload['groups'][number]) {
+    const usual = weeks[1]?.capacity;
+    const places = this.t()(
+      machines === 1 ? 'workloadPlace' : 'workloadPlaces',
+    ).replace('{count}', String(machines));
+    return usual && Number(usual)
+      ? `${places} · ${this.t()('workloadAWeek').replace('{hours}', this.format().plain(usual))}`
+      : places;
+  }
+
+  protected withQuotations(cell: GroupWeek) {
+    const { percent, percent_with_quotations: more } = cell;
+    return more !== undefined && more !== percent
+      ? this.t()('workloadWithQuotations').replace(
+          '{percent}',
+          this.format().percent(String(more)),
+        )
+      : '';
+  }
+
+  /** From the line on top straight to what fills the week. */
+  protected open(group: string, week: number) {
+    this.chosen.set({ group, week });
+    afterNextRender(() => document.getElementById('workload-week')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
   protected cellText(name: string, number: number, cell: GroupWeek) {
     const { percent, percent_with_quotations: more } = cell;
-    const text = this.t()(
-      percent === undefined ? 'workloadCellNone' : 'workloadCell',
-    );
-    const extra =
-      more !== undefined && more !== percent
-        ? this.t()('workloadCellMore').replace(
-            '{percent}',
-            this.format().percent(String(more)),
-          )
-        : '';
-    return (
-      text
-        .replace('{group}', () => name)
-        .replace('{number}', String(number))
-        .replace('{percent}', this.format().percent(String(percent ?? 0))) +
-      extra
-    );
+    const { percent: shown } = this.format();
+    return this.t()(
+      percent === undefined
+        ? 'workloadCellNone'
+        : this.withQuotations(cell)
+          ? 'workloadCellMore'
+          : 'workloadCell',
+    )
+      .replace('{group}', () => name)
+      .replace('{number}', String(number))
+      .replace('{percent}', shown(String(percent ?? 0)))
+      .replace('{more}', shown(String(more ?? 0)));
   }
 
   protected planned(cell: GroupWeek) {
@@ -234,14 +290,13 @@ export class WorkloadPage {
   protected readonly quotationRoute = (id: string) => [calculationsRoute, id];
 
   protected next(job: Job) {
-    return job.steps.find(({ done }) => !done)?.title ?? '–';
+    return job.steps.find((step) => !stepDone(step))?.title ?? '–';
   }
 
   /** The hours still to do. */
   protected left(job: Job) {
     const hundredths = job.steps.reduce(
-      (sum, { done, hours }) =>
-        done || !hours ? sum : sum + Math.round(Number(hours) * 100),
+      (sum, step) => sum + Math.round(openHours(step) * 100),
       0,
     );
     return hundredths
@@ -267,7 +322,11 @@ export class WorkloadPage {
   }
 
   protected show(value: unknown) {
-    this.shown.set(value === 'late' || value === 'missing' ? value : 'all');
+    this.shown.set(
+      value === 'late' || value === 'full' || value === 'missing'
+        ? value
+        : 'all',
+    );
   }
 
   protected toggle(id: string) {

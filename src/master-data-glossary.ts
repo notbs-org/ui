@@ -167,7 +167,7 @@ export type GlossaryTerm = keyof typeof terms;
       inline-size: 24px;
       block-size: 24px;
       min-block-size: 0;
-      margin: -0.35rem -0.3rem;
+      margin: -0.35rem 0;
       padding: 0;
       border: 0;
       color: var(--muted);

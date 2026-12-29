@@ -593,6 +593,10 @@ const en = {
     'Your columns could not be saved. Open the list again to try once more.',
   columnsConflict:
     'Your columns changed on another device. The latest view is loaded. Please repeat your change.',
+  catalogAssemblyFilter: 'Assembly or part',
+  catalogAssemblies: 'Assemblies',
+  catalogParts: 'Single parts',
+  catalogAssembliesUnread: 'The assemblies could not be read. Try again.',
   catalogStatus: 'Status',
   catalogCategory: 'Category',
   stockAges: 'Stock age',
@@ -1575,6 +1579,11 @@ const de: typeof en = {
     'Deine Spalten konnten nicht gespeichert werden. Öffne die Liste erneut, um es noch einmal zu versuchen.',
   columnsConflict:
     'Die Spalten wurden auf einem anderen Gerät geändert. Die aktuelle Ansicht ist geladen. Bitte wiederhole deine Änderung.',
+  catalogAssemblyFilter: 'Baugruppe oder Teil',
+  catalogAssemblies: 'Baugruppen',
+  catalogParts: 'Einzelteile',
+  catalogAssembliesUnread:
+    'Die Baugruppen konnten nicht gelesen werden. Versuch es noch einmal.',
   catalogStatus: 'Status',
   catalogCategory: 'Kategorie',
   stockAges: 'Lagerdauer',

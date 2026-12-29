@@ -32,6 +32,7 @@ import {
   assemblableArticles,
   assemblyGrants,
   assemblyOrdersRoute,
+  assemblyStanding,
   buildable,
   completeAssemblyOrder,
   standing,
@@ -49,6 +50,7 @@ import {
 } from './assembly-order-api';
 import { deliveredUnitRead, deliveredUnitsRoute } from './delivered-unit-api';
 import { deliveryDateGrants } from './delivery-date-api';
+import { CompanyFunctionsSetting } from './company-functions';
 import { DocumentTitle } from './document-title';
 import { evidenceLink, OrderRisk } from './order-risk';
 import type { RecordStage } from './record-file-api';
@@ -79,6 +81,13 @@ import {
   StatusLabel,
 } from './ui';
 import { inARow, status, Values } from './values';
+import {
+  openHours,
+  readWorkload,
+  stepAssemblies,
+  workloadGrants,
+  workloadRoute,
+} from './workload-api';
 
 /** Inventory's stable reasons that a reader can do something about. */
 const assemblyRefusals: Record<string, Message | undefined> = {
@@ -153,9 +162,9 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
       @if (order(); as saved) {
         <nabs-status-label
           headingStatus
-          [tone]="saved.state === 'completed' ? 'success' : 'neutral'"
-          [icon]="assemblyIcon(saved.state)"
-          >{{ t()(stateLabel(saved)) }}</nabs-status-label
+          [tone]="standing().tone"
+          [icon]="standing().icon"
+          >{{ t()(standing().label) }}</nabs-status-label
         >
       }
       @if (order(); as saved) {
@@ -211,6 +220,18 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
                 <nabs-action-icon action="dispatch" />
                 {{ t()('orderShippingStart') }}
               </a>
+            } @else if (installLink(); as outer) {
+              <a
+                hlmBtn
+                class="no-underline"
+                [routerLink]="[assemblyOrdersRoute, outer.id]"
+                [queryParams]="scopeQuery()"
+              >
+                <nabs-action-icon action="assemble" />
+                {{
+                  t()('assemblyStepInstall').replace('{number}', outer.number)
+                }}
+              </a>
             }
             @if (canFit()) {
               <button
@@ -224,12 +245,39 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
                 {{ t()('assemblyLateFit') }}
               </button>
             }
-            @if (missingLink()) {
+            @if (toBuild(); as part) {
+              <button
+                hlmBtn
+                type="button"
+                [variant]="main() === 'build' ? 'default' : 'outline'"
+                [class.-order-1]="main() === 'build'"
+                [disabled]="busy()"
+                [attr.aria-label]="t()('assemblyBuildAhead') + ': ' + part.name"
+                (click)="buildAhead(part)"
+              >
+                <nabs-action-icon action="assemble" />
+                {{ t()('assemblyBuildAhead') }}
+              </button>
+            }
+            @if (builtIn(); as own) {
               <a
                 hlmBtn
                 class="no-underline"
-                [variant]="currentTask() === 'parts' ? 'default' : 'outline'"
-                [class.-order-1]="currentTask() === 'parts'"
+                [variant]="main() === 'open' ? 'default' : 'outline'"
+                [class.-order-1]="main() === 'open'"
+                [routerLink]="[assemblyOrdersRoute, own.id]"
+                [queryParams]="scopeQuery()"
+              >
+                <nabs-action-icon action="open" />
+                {{ t()('assemblyOpenNumber').replace('{number}', own.number) }}
+              </a>
+            }
+            @if (toBuy()) {
+              <a
+                hlmBtn
+                class="no-underline"
+                [variant]="main() === 'buy' ? 'default' : 'outline'"
+                [class.-order-1]="main() === 'buy'"
                 [routerLink]="[salesOrdersRoute, saved.salesOrderId]"
                 [queryParams]="scopeQuery()"
                 fragment="order-purchasing"
@@ -261,6 +309,7 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
             <a
               hlmBtn
               class="no-underline"
+              [variant]="main() === 'date' ? 'default' : 'outline'"
               [routerLink]="[salesOrdersRoute, saved.salesOrderId]"
               [queryParams]="scopeQuery()"
               fragment="sales-order-delivery-date"
@@ -366,6 +415,18 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
             <dd>{{ format().quantity(saved.quantity.toString(), 'EA') }}</dd>
             <dt>{{ t()('assemblyDone') }}</dt>
             <dd>{{ progress(saved) }}</dd>
+            @if (planned(); as work) {
+              <dt>{{ t()('assemblyPlanned') }}</dt>
+              <dd class="grid gap-0.5">
+                @for (step of work; track $index) {
+                  <a
+                    [routerLink]="workloadRoute"
+                    [queryParams]="scopeQuery()"
+                    >{{ step }}</a
+                  >
+                }
+              </dd>
+            }
           </dl>
           @if (quantityNote(); as text) {
             <p class="mt-3 mb-0 flex flex-wrap items-center gap-2">
@@ -378,6 +439,12 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
             </p>
           } @else if (canShip()) {
             <p class="mt-3 mb-0">{{ t()('assemblyNothingOpen') }}</p>
+          } @else if (installLink(); as outer) {
+            <p class="mt-3 mb-0">
+              {{
+                t()('assemblyNothingOpenInto').replace('{number}', outer.number)
+              }}
+            </p>
           }
           @if (lateText(); as text) {
             <p class="mt-3 mb-0">{{ text }}</p>
@@ -578,7 +645,16 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
             <h2 hlmDialogTitle>
               {{ t()('assemblyFinishTitle').replace('{number}', saved.number) }}
             </h2>
-            <p hlmDialogDescription>{{ t()('assemblyFinishHelp') }}</p>
+            <p hlmDialogDescription>
+              {{
+                goesInto()
+                  ? t()('assemblyFinishHelpInto').replace(
+                      '{number}',
+                      goesInto()?.number ?? ''
+                    )
+                  : t()('assemblyFinishHelp')
+              }}
+            </p>
           </hlm-dialog-header>
           <form
             id="assembly-order-finish"
@@ -833,8 +909,6 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
   `,
 })
 export class AssemblyOrderDetail {
-  protected readonly assemblyIcon = (state: string) =>
-    status('assembly', state).icon;
   private readonly api = inject(ArticleApi);
   private readonly route = inject(ActivatedRoute);
   protected readonly t = inject(Preferences).t;
@@ -844,6 +918,7 @@ export class AssemblyOrderDetail {
   protected readonly assemblyOrdersRoute = assemblyOrdersRoute;
   protected readonly unitsRoute = deliveredUnitsRoute;
   private readonly router = inject(Router);
+  private readonly functions = inject(CompanyFunctionsSetting);
   protected readonly bomRoute = bomExplorerRoute;
   private readonly params = toSignal(this.route.paramMap, {
     requireSync: true,
@@ -890,6 +965,17 @@ export class AssemblyOrderDetail {
     source: this.access,
     computation: (): readonly AssemblyOrder[] => [],
   });
+  /** Which missing parts are built here has been read. */
+  private readonly partsKnown = linkedSignal({
+    source: this.access,
+    computation: () => false,
+  });
+  /** "Final assembly · 24 h · week 2", each with the way to the workload. */
+  protected readonly planned = linkedSignal({
+    source: this.access,
+    computation: (): readonly string[] | null => null,
+  });
+  protected readonly workloadRoute = workloadRoute;
   /** Components we can build ourselves. */
   private readonly ownParts = linkedSignal({
     source: this.access,
@@ -1234,12 +1320,61 @@ export class AssemblyOrderDetail {
         false)
     );
   });
-  // "What is missing" on the order buys the outstanding components.
-  protected readonly missingLink = computed(
+  protected readonly standing = computed(() => {
+    const order = this.order();
+    const stock = this.stockOf();
+    return status(
+      'assembly',
+      order
+        ? assemblyStanding(order, stock ? buildable(stock, order.open) : null)
+        : '',
+    );
+  });
+  /** What is missing, once it is known which parts are built here. */
+  private readonly missing = computed(() =>
+    this.partsKnown()
+      ? (this.components() ?? []).filter((row) => (row.outstanding ?? 0) > 0)
+      : [],
+  );
+  /** A missing part that has to be built first. */
+  protected readonly toBuild = computed(() =>
+    this.missing().find((row) => this.canBuildAhead(row)),
+  );
+  /** The assembly order a missing part is being built in. */
+  protected readonly builtIn = computed(() =>
+    this.missing()
+      .flatMap((row) => this.aheadOf(row))
+      .find(({ open }) => open > 0),
+  );
+  /** "What is missing" on the order buys the parts nobody builds. */
+  protected readonly toBuy = computed(
     () =>
       !!this.salesOrder() &&
-      (this.stockOf()?.components.some((c) => c.outstanding > 0) ?? false),
+      this.missing().some(
+        (row) => this.toBuildAhead(row) > 0 && !this.canBuildAhead(row),
+      ),
   );
+  /** Built and waiting to go into another assembly. */
+  protected readonly installLink = computed(() => {
+    const outer = this.goesInto();
+    return this.order()?.state === 'completed' && outer?.state === 'open'
+      ? outer
+      : null;
+  });
+  /** The one highlighted action, by what holds the order up. */
+  protected readonly main = computed(() => {
+    const date = this.canProposeDate() ? 'date' : undefined;
+    if (this.currentTask() !== 'parts')
+      return (this.currentTask() === 'finish' && this.canFinish()) ||
+        this.canShip() ||
+        this.installLink()
+        ? 'next'
+        : date;
+    if (this.toBuild()) return 'build';
+    // What is ordered already is not bought again; its date is the question.
+    if (this.toBuy()) return this.latePurchase() && date ? date : 'buy';
+    return this.builtIn() ? 'open' : date;
+  });
   private readonly shipped = computed(
     () => this.salesOrder()?.fulfillment?.status === 'shipped',
   );
@@ -1338,6 +1473,12 @@ export class AssemblyOrderDetail {
               icon: LucideBoxes,
               route: [assemblyOrdersRoute, outer.id],
               queryParams: this.scopeQuery() ?? undefined,
+              state:
+                outer.state === 'completed'
+                  ? ('done' as const)
+                  : this.installLink()
+                    ? ('open' as const)
+                    : undefined,
             },
           ]
         : []),
@@ -1370,16 +1511,17 @@ export class AssemblyOrderDetail {
     const stock = this.stockOf();
     if (!order || order.state === 'cancelled') return undefined;
     if (order.state === 'completed')
-      return this.canShip() ? 'delivery' : undefined;
+      return this.canShip()
+        ? 'delivery'
+        : this.installLink()
+          ? 'install'
+          : undefined;
     return stock &&
       stock.components.some((part) => part.outstanding > 0) &&
       !buildable(stock, order.open)
       ? 'parts'
       : 'finish';
   });
-  protected stateLabel(order: AssemblyOrder) {
-    return status('assembly', order.state).label;
-  }
   protected progress(order: AssemblyOrder) {
     return this.t()('assemblyProgress')
       .replace('{done}', String(order.completed))
@@ -1492,6 +1634,7 @@ export class AssemblyOrderDetail {
     if (signal.aborted) return;
     this.read.set(read);
     if (read.kind !== 'ok') return;
+    void this.loadPlanned(read.value, signal);
     const complete = await this.loadRest(read.value, signal);
     if (signal.aborted) return;
     this.behind.set(!complete && read.value.state === 'open');
@@ -1582,6 +1725,48 @@ export class AssemblyOrderDetail {
       this.ownParts.set(
         new Set(parts?.kind === 'ok' ? parts.value.keys() : []),
       );
+    this.partsKnown.set(true);
+  }
+
+  /** Where and when the work of this order is planned. */
+  private async loadPlanned(order: AssemblyOrder, signal: AbortSignal) {
+    if (!this.functions.workload() || !this.may(workloadGrants.read)) return;
+    const read = await readWorkload({
+      headers: this.api.requestHeaders(),
+      signal,
+    });
+    if (signal.aborted || read.kind !== 'ok') return;
+    const { jobs, groups, weeks } = read.value;
+    const job = jobs.find(({ id }) => id.toLowerCase() === order.salesOrderId);
+    const lines = (job?.steps ?? []).flatMap((step) => {
+      const hours = openHours(step);
+      if (
+        !job ||
+        !hours ||
+        !stepAssemblies(job, step).some(
+          ({ id }) => id.toLowerCase() === order.id,
+        )
+      )
+        return [];
+      const week = weeks
+        .filter(({ start }) => start <= (step.from ?? ''))
+        .at(-1);
+      return [
+        [
+          groups.find(({ id }) => id === step.group_id)?.name ?? step.title,
+          this.format().quantity(String(hours), 'H'),
+          ...(week
+            ? [
+                this.t()('workloadWeek').replace(
+                  '{number}',
+                  String(week.number),
+                ),
+              ]
+            : []),
+        ].join(' · '),
+      ];
+    });
+    this.planned.set(lines.length ? lines : null);
   }
 
   protected unitQuery(unit: string) {

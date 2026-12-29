@@ -132,6 +132,11 @@
               )
             }}</nabs-status-label
           >
+          @if (older(row)) {
+            <span class="block text-xs text-muted-foreground">{{
+              t()('bomOlderVersion')
+            }}</span>
+          }
         </ng-template>
         <ng-template
           [nabsCellOf]="page()?.items ?? null"

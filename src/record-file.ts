@@ -9,7 +9,8 @@ import {
   type TemplateRef,
   type Type,
 } from '@angular/core';
-import { RouterLink, type Params } from '@angular/router';
+import { ActivatedRoute, RouterLink, type Params } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   LucideArrowUpRight,
   LucideCircleArrowRight,
@@ -204,7 +205,7 @@ const initials = (name: string) =>
         class="work min-w-0 rounded-lg border bg-card p-4 text-card-foreground"
         [attr.aria-label]="title()"
       >
-        <div hlmTabs tab="timeline" class="gap-4">
+        <div hlmTabs [tab]="first()" class="gap-4">
           <div
             hlmTabsList
             variant="line"
@@ -528,6 +529,12 @@ export class RecordFile {
   /** The area's own tabs, between the timeline and the files. */
   readonly tabs = input<readonly FileTab[]>([]);
   readonly attachment = output<TimelineAttachment>();
+  private readonly fragment = toSignal(inject(ActivatedRoute).fragment);
+  /** The tab a link names, else what happened last. */
+  protected readonly first = computed(
+    () =>
+      this.tabs().find(({ id }) => id === this.fragment())?.id ?? 'timeline',
+  );
   protected readonly t = inject(Preferences).t;
   protected readonly ids = `record-file-${++files}-`;
   protected readonly initials = initials;

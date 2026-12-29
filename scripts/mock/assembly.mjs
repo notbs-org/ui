@@ -667,16 +667,45 @@ export function createAssemblyScenario(
     const wanted = number
       ? `AO-${number.replace(/^(?:AO-|#)/i, '').padStart(8, '0')}`
       : null;
+    const text = query.get('q')?.toLowerCase();
+    const byDate = query.get('sort') === 'delivery_date';
     const items = assemblies
-      .map(view)
+      .map((assembly) => {
+        const open = openOf(assembly);
+        return {
+          ...view(assembly),
+          ...(open
+            ? {
+                buildable: Math.min(
+                  open,
+                  ...components.map((part) =>
+                    Math.floor(assembly.reserved.get(part.sku) / part.per),
+                  ),
+                ),
+              }
+            : {}),
+          ...(byDate ? { delivery_date: order.delivery_date } : {}),
+        };
+      })
       .filter(
         (item) =>
           (!query.get('sales_order_id') ||
             item.sales_order_id === query.get('sales_order_id')) &&
+          (!text ||
+            [item.article_name, item.sku, item.sales_order_number].some(
+              (value) => value.toLowerCase().includes(text),
+            )) &&
           (!wanted || item.assembly_order_number === wanted) &&
           (!query.get('state') || item.state === query.get('state')),
       );
-    return { status: 200, json: { items, next_after: null } };
+    return {
+      status: 200,
+      json: {
+        items,
+        next_after: null,
+        ...(byDate ? { truncated: false } : {}),
+      },
+    };
   };
 
   /** One request of this scenario, or null when it is not one. */

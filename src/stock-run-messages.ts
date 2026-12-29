@@ -1,6 +1,6 @@
 // What a workshop builds, what it still needs, and its production runs.
 export const stockRunEn = {
-  stockRuns: 'Build',
+  stockRuns: 'Build for stock',
   stockRun: 'Production run',
   stockRunIntro:
     'What you build, what it still needs and what is finished. Finished subassemblies, free parts and open purchase orders are already deducted.',
@@ -26,9 +26,8 @@ export const stockRunEn = {
   buildDrafts: 'Purchase order drafts, not sent yet',
   buildDraftOpen: 'Open the draft for {supplier}',
   buildRecent: 'Built lately',
-  buildRecentNone: 'Nothing has been reported as finished yet.',
-  buildRecentNoneOf:
-    'Nothing of this article has been reported as finished yet.',
+  buildRecentNone: 'Nothing has been built for stock yet.',
+  buildRecentNoneOf: 'Nothing of this article has been built for stock yet.',
   needsFinished: '{count} finished in stock',
   needsFurther: 'For {count} more:',
   needsLoading: 'Checking stock and purchase orders…',
@@ -38,7 +37,7 @@ export const stockRunEn = {
   needsRetry: 'Check again',
   needsDenied:
     'To see what a build needs, you need to see stock, purchase orders, articles and partners.',
-  needsOpen: 'Build',
+  needsOpen: 'Build for stock',
   needsReady: 'Can be built',
   needsFinalReady: 'Final assembly can start',
   needsNotReady: 'Not ready yet',
@@ -116,7 +115,7 @@ export const stockRunEn = {
 };
 
 export const stockRunDe: typeof stockRunEn = {
-  stockRuns: 'Bauen',
+  stockRuns: 'Auf Lager bauen',
   stockRun: 'Fertigungslauf',
   stockRunIntro:
     'Was du baust, was dafür noch fehlt und was fertig ist. Fertige Baugruppen, freie Teile und offene Bestellungen sind schon abgezogen.',
@@ -142,8 +141,8 @@ export const stockRunDe: typeof stockRunEn = {
   buildDrafts: 'Bestellentwürfe, noch nicht versendet',
   buildDraftOpen: 'Entwurf an {supplier} öffnen',
   buildRecent: 'Zuletzt gebaut',
-  buildRecentNone: 'Es wurde noch nichts fertig gemeldet.',
-  buildRecentNoneOf: 'Von diesem Artikel wurde noch nichts fertig gemeldet.',
+  buildRecentNone: 'Noch nichts auf Lager gebaut.',
+  buildRecentNoneOf: 'Von diesem Artikel noch nichts auf Lager gebaut.',
   needsFinished: '{count} fertig am Lager',
   needsFurther: 'Für {count} weitere:',
   needsLoading: 'Bestand und Bestellungen werden geprüft …',
@@ -153,7 +152,7 @@ export const stockRunDe: typeof stockRunEn = {
   needsRetry: 'Erneut prüfen',
   needsDenied:
     'Um den Bedarf zu sehen, brauchst du Leserechte für Bestand, Bestellungen, Artikel und Partner.',
-  needsOpen: 'Bauen',
+  needsOpen: 'Auf Lager bauen',
   needsReady: 'Kann gebaut werden',
   needsFinalReady: 'Endmontage möglich',
   needsNotReady: 'Noch nicht bereit',

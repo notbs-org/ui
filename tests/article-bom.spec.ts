@@ -487,3 +487,69 @@ test('fixture: article files show kind, version and who uploaded them', async ({
     file.getByRole('button', { name: 'Gearbox drawing' }),
   ).toHaveAttribute('aria-haspopup', 'dialog');
 });
+
+test('fixture: the article list shows only assemblies or only single parts', async ({
+  page,
+  baseURL,
+}) => {
+  const filters: unknown[] = [];
+  let assemblies = 503;
+  const all = Object.keys(articles) as Sku[];
+  await openFixtureWorkspace(page, baseURL, permissions, async (route, url) => {
+    if (url.pathname === '/v1/manufacturing/assembly-skus')
+      return assemblies === 200
+        ? route.fulfill({
+            json: { skus: ['REF-DRIVE', 'REF-STATION'], truncated: false },
+          })
+        : route.fulfill({ status: assemblies });
+    if (url.pathname !== '/v1/articles:catalog') return undefined;
+    const asked = route.request().postDataJSON().filters as {
+      skus?: string[];
+      without_skus?: string[];
+    };
+    filters.push(asked);
+    return route.fulfill({
+      json: {
+        items: all
+          .filter(
+            (sku) =>
+              (!asked.skus || asked.skus.includes(sku)) &&
+              !asked.without_skus?.includes(sku),
+          )
+          .map((sku) => ({
+            ...article(sku),
+            management: { lifecycle: 'active', preferred: false },
+          })),
+        next_after: null,
+        truncated: false,
+      },
+    });
+  });
+  await page
+    .getByRole('navigation', { name: 'Modules' })
+    .getByRole('link', { name: 'Master data' })
+    .click();
+  const row = (name: string) => page.getByRole('row').filter({ hasText: name });
+  await expect(row('Reference sensor')).toBeVisible();
+  const pick = (label: string) =>
+    page.getByLabel('Assembly or part').selectOption({ label });
+  // What Manufacturing cannot tell is said, and the list stays.
+  await pick('Assemblies');
+  await expect(
+    page.getByText('The assemblies could not be read. Try again.'),
+  ).toBeVisible();
+  await expect(row('Reference sensor')).toBeVisible();
+  assemblies = 200;
+  await pick('Assemblies');
+  await expect(row('Reference sensor')).toHaveCount(0);
+  await expect(row('Reference drive')).toBeVisible();
+  expect(filters.at(-1)).toEqual({ skus: ['REF-DRIVE', 'REF-STATION'] });
+  if (process.env['SHOT'])
+    await page.screenshot({ path: `${process.env['SHOT']}filter.png` });
+  await pick('Single parts');
+  await expect(row('Reference sensor')).toBeVisible();
+  await expect(row('Reference drive')).toHaveCount(0);
+  expect(filters.at(-1)).toEqual({
+    without_skus: ['REF-DRIVE', 'REF-STATION'],
+  });
+});

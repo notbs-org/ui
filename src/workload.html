@@ -115,6 +115,50 @@
               {{ t()('workloadColumns') }}
             </button>
           </hlm-toggle-group>
+          @if (tooFull().length) {
+            <div
+              class="flex flex-wrap items-center gap-x-4 gap-y-1"
+              role="group"
+              aria-labelledby="workload-too-full"
+            >
+              <strong
+                id="workload-too-full"
+                class="over-text whitespace-nowrap"
+              >
+                <nabs-action-icon action="warning" />
+                {{ t()('workloadTooFull') }}
+              </strong>
+              @for (group of tooFull(); track group.id) {
+                <span class="inline-flex flex-wrap items-center gap-x-2">
+                  {{ group.name }}
+                  @for (week of group.weeks; track week.index) {
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="link"
+                      class="h-auto min-h-6 p-0"
+                      [attr.aria-label]="
+                        group.name +
+                        ' · ' +
+                        t()('workloadWeek').replace(
+                          '{number}',
+                          '' + week.number
+                        )
+                      "
+                      (click)="open(group.id, week.index)"
+                    >
+                      {{
+                        t()('workloadWeek').replace(
+                          '{number}',
+                          '' + week.number
+                        )
+                      }}
+                    </button>
+                  }
+                </span>
+              }
+            </div>
+          }
           <div hlmTableContainer>
             <table hlmTable [class.columns]="view() === 'columns'">
               <caption class="sr-only">
@@ -169,93 +213,115 @@
                       }
                       <span
                         class="block text-xs font-normal text-muted-foreground"
-                        >{{
-                          t()('workloadMachines').replace(
-                            '{count}',
-                            '' + group.machines
-                          )
-                        }}</span
+                        >{{ places(group) }}</span
                       >
                     </th>
                     @for (cell of group.weeks; track $index) {
                       <td hlmTd class="p-1">
-                        <button
-                          hlmBtn
-                          type="button"
-                          variant="ghost"
-                          class="cell"
-                          [class.over]="over(cell)"
-                          [attr.aria-expanded]="
-                            chosen()?.group === group.id &&
-                            chosen()?.week === $index
-                          "
-                          [attr.aria-label]="
-                            cellText(
-                              group.name,
-                              work.weeks[$index].number,
-                              cell
-                            )
-                          "
-                          [title]="planned(cell)"
-                          (click)="choose(group.id, $index)"
-                        >
-                          @if (cell.percent === undefined) {
-                            <span class="font-normal text-muted-foreground">{{
-                              t()('workloadClosed')
-                            }}</span>
-                          } @else if (view() === 'columns') {
-                            <span
-                              class="column"
-                              aria-hidden="true"
-                              [style.--full.%]="height(100)"
-                            >
-                              @if (over(cell)) {
-                                <span class="over-text text-xs tabular-nums">
+                        @if (busy(cell)) {
+                          <button
+                            hlmBtn
+                            type="button"
+                            variant="ghost"
+                            class="cell"
+                            [class.over]="over(cell)"
+                            [attr.aria-expanded]="
+                              chosen()?.group === group.id &&
+                              chosen()?.week === $index
+                            "
+                            [attr.aria-label]="
+                              cellText(
+                                group.name,
+                                work.weeks[$index].number,
+                                cell
+                              )
+                            "
+                            [title]="planned(cell)"
+                            (click)="choose(group.id, $index)"
+                          >
+                            @if (cell.percent === undefined) {
+                              <span class="font-normal text-muted-foreground">{{
+                                t()('workloadClosed')
+                              }}</span>
+                            } @else if (view() === 'columns') {
+                              <span
+                                class="column"
+                                aria-hidden="true"
+                                [style.--full.%]="height(100)"
+                              >
+                                @if (over(cell)) {
+                                  <span class="over-text text-xs tabular-nums">
+                                    <nabs-action-icon action="warning" />
+                                    {{ format().percent('' + cell.percent) }}
+                                  </span>
+                                }
+                                <span
+                                  class="quotations"
+                                  [style.height.%]="
+                                    height(
+                                      cell.percent_with_quotations,
+                                      cell.percent
+                                    )
+                                  "
+                                ></span>
+                                <span
+                                  class="orders"
+                                  [style.height.%]="height(cell.percent)"
+                                ></span>
+                              </span>
+                            } @else {
+                              <span
+                                class="tabular-nums"
+                                [class.over-text]="over(cell)"
+                              >
+                                @if (over(cell)) {
                                   <nabs-action-icon action="warning" />
-                                  {{ format().percent('' + cell.percent) }}
-                                </span>
+                                }
+                                {{ format().percent('' + cell.percent) }}
+                              </span>
+                              @if (withQuotations(cell); as more) {
+                                <span
+                                  class="text-xs font-normal whitespace-normal text-muted-foreground"
+                                  >{{ more }}</span
+                                >
                               }
-                              <span
-                                class="quotations"
-                                [style.height.%]="
-                                  height(
-                                    cell.percent_with_quotations,
-                                    cell.percent
-                                  )
-                                "
-                              ></span>
-                              <span
-                                class="orders"
-                                [style.height.%]="height(cell.percent)"
-                              ></span>
-                            </span>
-                          } @else {
-                            <span
-                              class="tabular-nums"
-                              [class.over-text]="over(cell)"
-                            >
-                              @if (over(cell)) {
-                                <nabs-action-icon action="warning" />
+                              <span class="bar" aria-hidden="true">
+                                <span
+                                  class="orders"
+                                  [style.width.%]="share(cell.percent)"
+                                ></span>
+                                <span
+                                  class="quotations"
+                                  [style.width.%]="
+                                    share(
+                                      cell.percent_with_quotations,
+                                      cell.percent
+                                    )
+                                  "
+                                ></span>
+                              </span>
+                            }
+                          </button>
+                        } @else {
+                          <span class="cell text-sm text-muted-foreground">
+                            @if (cell.percent === undefined) {
+                              {{ t()('workloadClosed') }}
+                            } @else {
+                              <span class="sr-only">{{
+                                t()('workloadFree')
+                              }}</span>
+                              @if (view() === 'columns') {
+                                <span
+                                  class="column"
+                                  aria-hidden="true"
+                                  [style.--full.%]="height(100)"
+                                ></span>
+                              } @else {
+                                <span class="bar" aria-hidden="true"></span>
                               }
-                              {{ format().percent('' + cell.percent) }}
-                            </span>
-                            <span class="bar" aria-hidden="true">
-                              <span
-                                class="orders"
-                                [style.width.%]="share(cell.percent)"
-                              ></span>
-                              <span
-                                class="quotations"
-                                [style.width.%]="
-                                  share(
-                                    cell.percent_with_quotations,
-                                    cell.percent
-                                  )
-                                "
-                              ></span>
-                            </span>
-                          }
-                        </button>
+                            }
+                          </span>
+                        }
                       </td>
                     }
                   </tr>
@@ -291,7 +357,11 @@
               aria-live="polite"
             >
               <div class="flex flex-wrap items-center gap-x-4">
-                <h2 id="workload-week" class="m-0 text-base font-semibold">
+                <h2
+                  id="workload-week"
+                  tabindex="-1"
+                  class="m-0 text-base font-semibold"
+                >
                   {{ week.group.name }} ·
                   {{
                     t()('workloadWeek').replace(
@@ -327,6 +397,7 @@
                         @if (row.job.kind === 'order') {
                           <nabs-record-link
                             kind="sales-order"
+                            fragment="work-steps"
                             [ref]="row.job.id"
                             >{{ name(row.job) }}</nabs-record-link
                           >
@@ -393,11 +464,20 @@
               <nabs-action-icon action="warning" />
               {{ t()('workloadLate') }} ({{ counts().late }})
             </button>
+            <button hlmToggleGroupItem value="full">
+              <nabs-action-icon action="chart" />
+              {{ t()('workloadWeekFull') }} ({{ counts().full }})
+            </button>
             <button hlmToggleGroupItem value="missing">
               <nabs-action-icon action="waiting" />
               {{ t()('workloadNoSteps') }} ({{ counts().missing }})
             </button>
           </hlm-toggle-group>
+          @if (shown() === 'full') {
+            <p class="m-0 text-sm text-muted-foreground">
+              {{ t()('workloadWeekFullHint') }}
+            </p>
+          }
           @if (shown() === 'missing') {
             <p class="m-0 text-sm text-muted-foreground">
               {{ t()('workloadNoStepsHint') }}
@@ -453,6 +533,7 @@
                         <nabs-record-link
                           class="whitespace-nowrap"
                           kind="sales-order"
+                          fragment="work-steps"
                           [ref]="job.id"
                           >{{ name(job) }}</nabs-record-link
                         >
@@ -484,6 +565,13 @@
                           tone="error"
                           >{{ t()('workloadLate') }}</nabs-status-label
                         >
+                      } @else if (full(job)) {
+                        <nabs-status-label
+                          class="mt-1 block sm:hidden"
+                          tone="warning"
+                          icon="attention"
+                          >{{ t()('workloadWeekFull') }}</nabs-status-label
+                        >
                       } @else if (job.steps_from === 'missing') {
                         <nabs-status-label
                           class="mt-1 block sm:hidden"
@@ -494,17 +582,39 @@
                       }
                     </td>
                     <td hlmTd class="tabular-nums max-sm:hidden">
-                      {{ job.ready ? format().date(job.ready) : '–' }}
+                      @if (job.ready; as ready) {
+                        {{
+                          job.full_week
+                            ? t()('workloadEarliest').replace(
+                                '{date}',
+                                format().date(ready)
+                              )
+                            : format().date(ready)
+                        }}
+                      } @else {
+                        –
+                      }
                       @if (job.late) {
                         <nabs-status-label class="ms-1" tone="error">{{
                           t()('workloadLate')
                         }}</nabs-status-label>
+                      } @else if (full(job)) {
+                        <nabs-status-label
+                          class="ms-1"
+                          tone="warning"
+                          icon="attention"
+                          >{{ t()('workloadWeekFull') }}</nabs-status-label
+                        >
                       }
                     </td>
                     <td hlmTd class="whitespace-normal max-sm:hidden">
                       @if (job.steps_from === 'missing') {
                         <nabs-status-label tone="warning" icon="pending">{{
                           t()('workloadNoSteps')
+                        }}</nabs-status-label>
+                      } @else if (finished(job)) {
+                        <nabs-status-label tone="success">{{
+                          t()('workStepDone')
                         }}</nabs-status-label>
                       } @else {
                         {{ next(job) }}

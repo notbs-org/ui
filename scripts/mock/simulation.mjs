@@ -1577,7 +1577,8 @@ export function createSimulation(origin = 'http://127.0.0.1:4200') {
             return send(response, result.status, result.json, result.headers);
           matches = result.articles;
         }
-        const { lifecycle, preferred, tag } = body.filters ?? {};
+        const { lifecycle, preferred, tag, skus, without_skus } =
+          body.filters ?? {};
         const tagged = (article) =>
           !tag ||
           (activeScenario.tags.records.get(`article:${article.id}`) ?? []).some(
@@ -1587,6 +1588,8 @@ export function createSimulation(origin = 'http://127.0.0.1:4200') {
           (article) =>
             !catalog ||
             (tagged(article) &&
+              (!skus || skus.includes(article.sku)) &&
+              !without_skus?.includes(article.sku) &&
               (!lifecycle ||
                 lifecycle.includes(
                   article.management?.lifecycle ?? 'active',

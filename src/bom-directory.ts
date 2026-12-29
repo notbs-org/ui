@@ -45,6 +45,7 @@ import { PageStepper, type PageSize } from './page-stepper';
 import { TagChips } from './record-tags';
 import { Feedback, ListPanel, PageHeading, StatusLabel } from './ui';
 import { Values } from './values';
+import { newestFirst } from './version-order';
 
 const statuses = ['released', 'draft', 'all'] as const;
 
@@ -195,8 +196,7 @@ export class BomDirectory {
       (q.length > 0 && !/^[^\p{Cc}]{1,64}$/u.test(q[0])) ||
       (sku.length > 0 && !validSku(sku[0])) ||
       status.length > 1 ||
-      (status.length > 0 && !statuses.some((value) => value === status[0])) ||
-      ((q.length || sku.length || status.length) && !scope)
+      (status.length > 0 && !statuses.some((value) => value === status[0]))
       ? 'invalid'
       : scope;
   });
@@ -253,8 +253,17 @@ export class BomDirectory {
   protected readonly result = signal<BomResult<BomPage> | null>(null);
   protected readonly page = computed(() => {
     const result = this.result();
-    return result && 'value' in result ? result.value : null;
+    return result && 'value' in result
+      ? { ...result.value, items: newestFirst(result.value.items) }
+      : null;
   });
+  /** A newer released version of the article is listed above it. */
+  protected older({ sku, revision, status }: BomPage['items'][number]) {
+    const newest = this.page()?.items.find(
+      (row) => row.sku === sku && row.status === 'released',
+    );
+    return status === 'released' && newest?.revision !== revision;
+  }
   protected readonly notice = computed(() => {
     const error = this.access.error();
     if (error) return error;

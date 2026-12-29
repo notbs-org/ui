@@ -419,6 +419,17 @@ export const statuses = {
   },
   assembly: {
     open: { label: 'assemblyStateOpen', tone: 'neutral', icon: 'pending' },
+    waiting: {
+      label: 'assemblyStateWaiting',
+      tone: 'warning',
+      icon: 'pending',
+    },
+    ready: { label: 'assemblyStateReady', tone: 'success', icon: 'done' },
+    started: {
+      label: 'assemblyStateStarted',
+      tone: 'neutral',
+      icon: 'partial',
+    },
     completed: {
       label: 'assemblyStateCompleted',
       tone: 'success',

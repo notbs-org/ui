@@ -21,7 +21,6 @@ export const calculationEn = {
     'No templates yet. Start an empty one, or save a finished calculation as a template.',
   calculationTemplateNew: 'New template',
   calculationTemplateSubject: 'New template',
-  calculationFromTemplate: 'From a template',
   calculationStart: 'Start calculation',
   calculationStartNamed: 'Start a calculation from “{name}”',
   calculationStartHelp:
@@ -310,7 +309,6 @@ export const calculationDe: typeof calculationEn = {
     'Noch keine Vorlagen. Beginne eine leere oder speichere eine fertige Kalkulation als Vorlage.',
   calculationTemplateNew: 'Neue Vorlage',
   calculationTemplateSubject: 'Neue Vorlage',
-  calculationFromTemplate: 'Aus Vorlage',
   calculationStart: 'Kalkulation beginnen',
   calculationStartNamed: 'Kalkulation aus „{name}“ beginnen',
   calculationStartHelp:

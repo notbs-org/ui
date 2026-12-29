@@ -191,7 +191,7 @@ test('fixture: a subassembly is reported with one deviation, then the final asse
 
   await page
     .getByRole('navigation', { name: 'Breadcrumb' })
-    .getByRole('link', { name: 'Build' })
+    .getByRole('link', { name: 'Build for stock' })
     .click();
   // The run is found by article and date; opening it books nothing again.
   await main
