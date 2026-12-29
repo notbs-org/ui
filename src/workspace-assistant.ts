@@ -43,7 +43,11 @@ import {
   type AssistantResult,
   type AssistantStep,
 } from './workspace-assistant-api';
-import { AssistantTable, moreRows } from './workspace-assistant-table';
+import {
+  AssistantTable,
+  linkedAnswer,
+  moreRows,
+} from './workspace-assistant-table';
 import type {
   Proposal,
   ProposalCandidate,
@@ -445,7 +449,24 @@ class AssistantSteps {
                     } @else {
                       @if (result.kind === 'answer') {
                         <p class="answer" dir="auto">
-                          {{ result.answer ?? t()('assistantWithheld') }}
+                          @for (
+                            part of linkedAnswer(
+                              result.answer ?? t()('assistantWithheld'),
+                              result.table
+                            );
+                            track $index
+                          ) {
+                            @if (part.route; as link) {
+                              <a
+                                [routerLink]="link"
+                                [queryParams]="scopeQuery()"
+                                (click)="checkLink($event)"
+                                ><bdi>{{ part.text }}</bdi></a
+                              >
+                            } @else {
+                              <ng-container>{{ part.text }}</ng-container>
+                            }
+                          }
                         </p>
                         @if (result.customerText; as text) {
                           <blockquote class="customer-text" dir="auto">
@@ -825,6 +846,7 @@ export class WorkspaceAssistant {
   protected readonly slow = signal(false);
   private slowTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly moreRows = moreRows;
+  protected readonly linkedAnswer = linkedAnswer;
   readonly working = computed(() => this.pending() !== null);
   readonly hasConversation = computed(
     () => this.working() || this.turns().length > 0,

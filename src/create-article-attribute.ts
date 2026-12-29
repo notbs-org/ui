@@ -6,14 +6,18 @@ import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { ActionIcon } from './action-icon';
 import { missingField, RequiredFields } from './required-fields';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
   effect,
   ElementRef,
   inject,
+  input,
   linkedSignal,
+  output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -30,6 +34,7 @@ import {
   validClassificationTranslation,
   verifyAttributeProposal,
   type AttributeProposal,
+  type ClassificationCandidate,
   type ClassificationLocale,
 } from './article-classification-api';
 import { classificationAuthoringAccess } from './classification-authoring-access';
@@ -52,8 +57,12 @@ const field = () => new FormControl('', { nonNullable: true });
 const translationFields = () =>
   new FormGroup({ label: field(), synonyms: field() });
 
+/** Creates a reusable attribute: a page of its own, or in a dialog over the
+ * class that needs it. */
 @Component({
+  selector: 'nabs-create-article-attribute',
   imports: [
+    NgTemplateOutlet,
     HlmButton,
     HlmCardImports,
     HlmInput,
@@ -85,15 +94,34 @@ const translationFields = () =>
       display: grid;
       gap: var(--space-3);
     }
+    .in-class {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .in-class .fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .in-class .action-bar {
+      position: static;
+      margin-inline: 0;
+      padding: var(--space-3) 0 0;
+      background: none;
+    }
   `,
 })
 export class CreateArticleAttribute {
   private readonly api = inject(ArticleApi);
-  protected readonly t = inject(Preferences).t;
+  private readonly preferences = inject(Preferences);
+  protected readonly t = this.preferences.t;
+  /** Shown over a class: only the form, and the class takes the result. */
+  readonly inClass = input(false);
+  /** The name looked for in vain. */
+  readonly startName = input('');
+  readonly created = output<ClassificationCandidate>();
+  readonly cancelled = output<void>();
   protected readonly attributesRoute = classificationAttributesRoute;
   protected readonly locales = attributeLocales;
   protected readonly units = inject(UnitCatalog);
-  private readonly german = inject(Preferences).german;
+  private readonly german = this.preferences.german;
   protected readonly scopeQuery = computed(() =>
     recordScopeQuery(this.api.grant()),
   );
@@ -159,7 +187,7 @@ export class CreateArticleAttribute {
   constructor() {
     effect((onCleanup) => {
       this.context();
-      this.form.reset();
+      this.form.reset({ name: untracked(this.startName) });
       this.error.set(null);
       this.focusTarget.set(null);
       const controller = new AbortController();
@@ -347,8 +375,14 @@ export class CreateArticleAttribute {
       proposal,
       acknowledged,
     );
-    if (this.isCurrent(context, signal))
-      update(result === 'denied' ? 'readDenied' : result);
+    if (!this.isCurrent(context, signal)) return;
+    if (this.inClass() && result === 'matching') {
+      const { id, definition, localizations } = proposal;
+      const label = localizations[this.preferences.locale()]?.label;
+      this.created.emit({ id, revision: 1, label: label ?? definition.name });
+      return;
+    }
+    update(result === 'denied' ? 'readDenied' : result);
   }
 
   private isCurrent(

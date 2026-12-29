@@ -1,4 +1,5 @@
 import { bomExplorerRoute } from './bom-explorer-api';
+import { classificationRoute } from './article-classification-api';
 import { deliveredUnitsRoute } from './delivered-unit-api';
 import { ActionIcon } from './action-icon';
 import { refusalText } from './refusal';
@@ -106,6 +107,7 @@ const commandTitles: Readonly<Record<Proposal['command'], Message>> = {
   article_registration: 'assistantProposalArticle',
   partner_registration: 'assistantProposalPartner',
   record_tagging: 'assistantProposalTagging',
+  article_classes: 'assistantProposalClasses',
   company_profile: 'assistantProposalCompany',
   quotation_issue: 'assistantProposalQuotationIssue',
   quotation_decision: 'assistantProposalQuotationDecision',
@@ -190,6 +192,10 @@ const decisionLabels: Partial<
     confirm: 'assistantProposalNoteSave',
     cancel: 'assistantProposalCancel',
   },
+  article_classes: {
+    confirm: 'assistantProposalCreateClasses',
+    cancel: 'assistantProposalCancel',
+  },
   record_tagging: {
     confirm: 'assistantProposalTag',
     cancel: 'assistantProposalCancel',
@@ -205,6 +211,7 @@ const outcomeLinks: Readonly<Record<string, Message>> = {
   [assemblyOrdersRoute]: 'assistantProposalOpenAssembly',
   [deliveredUnitsRoute]: 'assistantProposalOpenUnit',
   '/products': 'assistantProposalOpenArticle',
+  [classificationRoute]: 'assistantProposalOpenClasses',
   [bomExplorerRoute]: 'assistantProposalOpenBom',
   '/partners': 'assistantProposalOpenPartner',
   '/purchase-orders': 'orderRiskOpenPurchase',

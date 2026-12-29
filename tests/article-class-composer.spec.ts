@@ -378,3 +378,77 @@ test('an attribute found by part of its name joins the class and is published', 
     { name: 'Motor', attributes: [{ attribute_id: pole, required: false }] },
   ]);
 });
+
+test('a missing attribute is created over the unfinished class and joins it', async ({
+  page,
+}) => {
+  let created = '';
+  const hourly = { name: 'Place of work', constraint: { type: 'boolean' } };
+  await page.route(/\/v1\/classification\/attributes/, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith('/resolve'))
+      return route.fulfill({ json: { outcome: 'none', matches: [] } });
+    if (pathname.endsWith('/attributes'))
+      return route.fulfill({ json: { items: [] } });
+    if (route.request().method() === 'PUT') {
+      created = pathname.match(/[a-f0-9-]{36}/)?.[0] ?? '';
+      expect(route.request().postDataJSON()).toEqual(hourly);
+      return route.fulfill({ status: 201, json: hourly });
+    }
+    return route.fulfill({
+      json: pathname.endsWith('/localized')
+        ? {
+            locale: new URL(route.request().url()).searchParams.get('locale'),
+            label: hourly.name,
+            synonyms: [],
+            resource: hourly,
+          }
+        : hourly,
+    });
+  });
+  const bodies: unknown[] = [];
+  await page.route('**/v1/classification/classes/**', (route) => {
+    if (route.request().method() === 'PUT')
+      bodies.push(route.request().postDataJSON());
+    return route.fulfill({ status: 422 });
+  });
+  await signIn(page, `${classes}/new`);
+  await page.getByLabel('Canonical name').fill('Commissioning');
+  const lookup = page.getByRole('combobox', { name: 'Add an attribute' });
+  await lookup.fill('Place of work');
+  await page.getByRole('option', { name: 'Create “Place of work”' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Canonical name')).toHaveValue(
+    'Place of work',
+  );
+  await dialog.getByLabel('Value type').selectOption('boolean');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  if (process.env['SHOT'])
+    await page.screenshot({ path: `${process.env['SHOT']}-dialog.png` });
+
+  // Changing one's mind keeps the class as it was.
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel('Canonical name')).toHaveValue('Commissioning');
+  await page
+    .getByRole('button', { name: 'Create a reusable attribute' })
+    .click();
+  await dialog.getByLabel('Canonical name').fill('Place of work');
+  await dialog.getByLabel('Value type').selectOption('boolean');
+  await dialog.getByRole('button', { name: 'Create attribute' }).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('Attribute added as optional.')).toBeVisible();
+  await expect(lookup).toBeFocused();
+  if (process.env['SHOT'])
+    await page.screenshot({ path: `${process.env['SHOT']}-class.png` });
+  await expect(page.getByLabel('Canonical name')).toHaveValue('Commissioning');
+  await page.getByRole('button', { name: 'Publish class' }).click();
+  await expect(page.getByText(/The class was refused/)).toBeVisible();
+  expect(bodies).toEqual([
+    {
+      name: 'Commissioning',
+      attributes: [{ attribute_id: created, required: false }],
+    },
+  ]);
+});

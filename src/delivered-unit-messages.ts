@@ -86,6 +86,11 @@ export const deliveredUnitEn = {
   unitServiceSku: 'Article number',
   unitServiceLookUp: 'Look up',
   unitServiceSerial: 'Serial number',
+  unitServiceFilesHint: 'Photos or files of the work (optional)',
+  unitServiceFilesAdd: 'Add photo or file',
+  unitServiceFilesWait: 'is filed with the product when you record the work',
+  unitServiceFileFailed:
+    'The work is recorded, but {name} was not filed. Add it under Documents on this page.',
   unitServiceSave: 'Record',
   unitServiceAccept: 'Record acceptance',
   unitServiceAccepted: 'The customer has accepted the product',
@@ -324,6 +329,11 @@ export const deliveredUnitDe: Record<keyof typeof deliveredUnitEn, string> = {
   unitServiceSku: 'Artikelnummer',
   unitServiceLookUp: 'Nachschlagen',
   unitServiceSerial: 'Seriennummer',
+  unitServiceFilesHint: 'Fotos oder Dateien zur Arbeit (freiwillig)',
+  unitServiceFilesAdd: 'Foto oder Datei hinzufügen',
+  unitServiceFilesWait: 'wird beim Erfassen beim Produkt abgelegt',
+  unitServiceFileFailed:
+    'Die Arbeit ist erfasst, aber {name} wurde nicht abgelegt. Füg die Datei auf dieser Seite unter Dokumente hinzu.',
   unitServiceSave: 'Erfassen',
   unitServiceAccept: 'Abnahme erfassen',
   unitServiceAccepted: 'Der Kunde hat das Produkt abgenommen',

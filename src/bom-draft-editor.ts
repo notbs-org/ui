@@ -51,6 +51,7 @@ import { BomArticles, type ArticleRevision } from './bom-articles';
 import { versionName } from './bom-pin';
 import type { Message } from './messages';
 import { Preferences } from './preferences';
+import { RecordLink } from './record-link';
 import { RecordCell, RecordList, type RecordColumn } from './record-list';
 import { Feedback } from './ui';
 import { Values } from './values';
@@ -78,6 +79,7 @@ type DraftChange = Parameters<typeof changeDraft>[2];
     Feedback,
     ReactiveFormsModule,
     RecordCell,
+    RecordLink,
     RecordList,
     RouterLink,
   ],

@@ -96,8 +96,27 @@
           [showTitle]="false"
           [title]="t()('workload')"
         >
+          <hlm-toggle-group
+            type="single"
+            variant="outline"
+            size="sm"
+            class="justify-self-end"
+            [nullable]="false"
+            [value]="view()"
+            [attr.aria-label]="t()('workloadView')"
+            (valueChange)="look($event)"
+          >
+            <button hlmToggleGroupItem value="figures">
+              <nabs-action-icon action="list" />
+              {{ t()('workloadFigures') }}
+            </button>
+            <button hlmToggleGroupItem value="columns">
+              <nabs-action-icon action="chart" />
+              {{ t()('workloadColumns') }}
+            </button>
+          </hlm-toggle-group>
           <div hlmTableContainer>
-            <table hlmTable>
+            <table hlmTable [class.columns]="view() === 'columns'">
               <caption class="sr-only">
                 {{
                   t()('workloadGuide')
@@ -177,12 +196,39 @@
                               cell
                             )
                           "
+                          [title]="planned(cell)"
                           (click)="choose(group.id, $index)"
                         >
                           @if (cell.percent === undefined) {
                             <span class="font-normal text-muted-foreground">{{
                               t()('workloadClosed')
                             }}</span>
+                          } @else if (view() === 'columns') {
+                            <span
+                              class="column"
+                              aria-hidden="true"
+                              [style.--full.%]="height(100)"
+                            >
+                              @if (over(cell)) {
+                                <span class="over-text text-xs tabular-nums">
+                                  <nabs-action-icon action="warning" />
+                                  {{ format().percent('' + cell.percent) }}
+                                </span>
+                              }
+                              <span
+                                class="quotations"
+                                [style.height.%]="
+                                  height(
+                                    cell.percent_with_quotations,
+                                    cell.percent
+                                  )
+                                "
+                              ></span>
+                              <span
+                                class="orders"
+                                [style.height.%]="height(cell.percent)"
+                              ></span>
+                            </span>
                           } @else {
                             <span
                               class="tabular-nums"
@@ -217,7 +263,7 @@
               </tbody>
             </table>
           </div>
-          @if (quotationsShown()) {
+          @if (quotationsShown() || view() === 'columns') {
             <div class="flex flex-wrap gap-4 text-sm text-muted-foreground">
               <span class="inline-flex items-center gap-2"
                 ><span class="legend orders" aria-hidden="true"></span
@@ -227,6 +273,15 @@
                 ><span class="legend quotations" aria-hidden="true"></span
                 >{{ t()('workloadLegendQuotations') }}</span
               >
+              @if (view() === 'columns') {
+                <span class="inline-flex items-center gap-2"
+                  ><span
+                    class="w-6 border-t border-dashed border-muted-foreground"
+                    aria-hidden="true"
+                  ></span
+                  >{{ t()('workloadLegendFull') }}</span
+                >
+              }
             </div>
           }
           @if (detail(); as week) {

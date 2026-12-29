@@ -650,6 +650,59 @@ test('fixture: a model answer from the typed article search is shown', async ({
   ).toHaveCount(0);
 });
 
+test('fixture: a service case and its product open from the answer and its table', async ({
+  page,
+}) => {
+  const unit = '018f0000-0000-7000-8000-000000000077';
+  await intercept(page, (route) =>
+    route.fulfill({
+      json: {
+        ...answer,
+        answer:
+          'PS-7 has a leak (SF-00000003). XSF-00000003 and SF-3 are no numbers.',
+        result: {
+          kind: 'service_case',
+          columns: [
+            { key: 'number', label: 'Service case', type: 'text' },
+            { key: 'kind', label: 'Kind', type: 'text' },
+            { key: 'state', label: 'Status', type: 'text' },
+            { key: 'serial_number', label: 'Serial number', type: 'text' },
+            { key: 'instance_id', label: 'Instance ID', type: 'id' },
+          ],
+          rows: [
+            {
+              number: 'SF-00000003',
+              kind: 'commissioning',
+              state: 'in work',
+              serial_number: 'PS-7',
+              instance_id: unit,
+            },
+          ],
+          total: 1,
+          query: { tool: 'service_cases', arguments: {} },
+        },
+      },
+    }),
+  );
+  const { prompt, panel } = await open(page);
+  await ask(prompt, 'Which machines leak?');
+  const scope = `?tenant=${tenant}&organization=${organization}`;
+  const text = panel.locator('p.answer');
+  await expect(text.getByRole('link')).toHaveText(['PS-7', 'SF-00000003']);
+  const table = panel.getByRole('table', { name: 'Result with one row' });
+  for (const place of [text, table]) {
+    await expect(
+      place.getByRole('link', { name: 'SF-00000003' }),
+    ).toHaveAttribute('href', `/service-cases/SF-00000003${scope}`);
+    await expect(place.getByRole('link', { name: 'PS-7' })).toHaveAttribute(
+      'href',
+      `/delivered-units/${unit}${scope}`,
+    );
+  }
+  await expect(table).toContainText('Commissioning');
+  await expect(table).toContainText('In work');
+});
+
 test('fixture: a result with more rows links to its full list', async ({
   page,
 }) => {
@@ -1061,7 +1114,7 @@ test('fixture: a process answer shows its sources and the missing permissions', 
     panel.getByText('Order SO-00000042 is confirmed. Still waiting for stock.'),
   ).toBeVisible();
   await expect(
-    panel.getByRole('link', { name: 'SO-00000042' }),
+    panel.getByRole('link', { name: 'SO-00000042' }).last(),
   ).toHaveAttribute(
     'href',
     // Cited orders open by their number (core#855).
@@ -2491,7 +2544,7 @@ test('fixture: "Can we deliver order 12 on Friday?" shows the reason and its evi
     panel.getByRole('link', { name: 'AO-00000001' }),
   ).toHaveAttribute('title', 'Assembly order');
   await expect(
-    panel.getByRole('link', { name: 'PO-00000031' }),
+    panel.getByRole('link', { name: 'PO-00000031' }).last(),
   ).toHaveAttribute(
     'href',
     `/purchase-orders/PO-00000031?tenant=${tenant}&organization=${organization}`,
@@ -2699,6 +2752,81 @@ test('fixture: tagging records by words is prepared, then tagged on Tag', async 
   await expect(proposal.getByRole('status')).toContainText(
     'Applied and saved.',
   );
+  expect(calls).toEqual([`POST ${confirmation}`]);
+});
+
+test('fixture: article classes are prepared with their attributes, then created', async ({
+  page,
+}) => {
+  const attribute = (name: string, constraint: object, status = 'new') => ({
+    name,
+    constraint,
+    status,
+    required: false,
+  });
+  const classes = [
+    {
+      name: 'Commissioning',
+      status: 'new',
+      attributes: [
+        attribute('Duration', { type: 'decimal', unit: 'H' }, 'known'),
+        attribute('Place of work', { type: 'text' }),
+      ],
+    },
+    {
+      name: 'Maintenance',
+      status: 'new',
+      attributes: [attribute('Proof', { type: 'boolean' })],
+    },
+  ];
+  const proposal = (status = 'pending') => ({
+    id: proposalId,
+    command: 'article_classes',
+    status,
+    summary:
+      'Create the article classes Commissioning with Duration (H), Place of work (Text); Maintenance with Proof (yes or no). New attributes: Place of work, Proof. An attribute cannot be changed later.',
+    details: { classes },
+    permission: 'master-data.classification.define',
+    expires_at: new Date(Date.now() + 24 * 3_600_000).toISOString(),
+    confirm: confirmation,
+  });
+  await intercept(page, (route) =>
+    route.fulfill({
+      json: proposalAnswer({
+        answer: proposal().summary,
+        proposal: proposal(),
+      }),
+    }),
+  );
+  const calls = await routeProposal(page, (route) =>
+    route.fulfill({
+      status: 201,
+      json: {
+        proposal: proposal('confirmed'),
+        replayed: false,
+        result: { service: 'master-data', status: 201, body: { classes } },
+      },
+    }),
+  );
+  const { prompt, panel } = await open(page, [
+    'master-data.classification.define',
+    'master-data.classification.read',
+  ]);
+  await ask(prompt, 'Which classes do our services need? Create them.');
+  const card = panel.getByRole('region', { name: 'Prepared: article classes' });
+  await expect(card.getByRole('listitem')).toHaveText([
+    /Commissioning · Attributes: Duration, Place of work/,
+    /Maintenance · Attributes: Proof/,
+  ]);
+  if (process.env['SHOT'])
+    await page.screenshot({ path: `${process.env['SHOT']}classes.png` });
+  await card.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(card.getByRole('status')).toContainText(
+    'Commissioning, Maintenance',
+  );
+  await expect(
+    card.getByRole('link', { name: 'Open article classes' }),
+  ).toHaveAttribute('href', /^\/products\/classifications\?/);
   expect(calls).toEqual([`POST ${confirmation}`]);
 });
 

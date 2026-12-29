@@ -27,6 +27,7 @@ const german: Readonly<Record<string, string>> = {
   'Cash discount %': 'Skonto %',
   'Cash discount until': 'Skonto bis',
   Change: 'Änderung',
+  Class: 'Klasse',
   'Change in percent': 'Änderung in Prozent',
   Code: 'Nummer',
   Content: 'Inhalt',

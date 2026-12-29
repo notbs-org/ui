@@ -205,3 +205,32 @@ test('fixture: a company switches the workload off and on', async ({
     0,
   );
 });
+
+test('fixture: the weeks can be seen as a chart, and the choice stays', async ({
+  page,
+  baseURL,
+}) => {
+  await open(page, baseURL, [read]);
+  await page.getByRole('button', { name: 'Chart', exact: true }).click();
+  await expect(page.getByText('Full week')).toBeVisible();
+  const full = page.getByRole('button', {
+    name: '5-axis milling, week 52: 137% planned',
+  });
+  await expect(full).toContainText('137%');
+  if (process.env['SHOT'])
+    await page.screenshot({
+      path: `${process.env['SHOT']}chart.png`,
+      fullPage: true,
+    });
+  await full.click();
+  await expect(
+    page.getByRole('region', { name: /5-axis milling · Week 52/ }),
+  ).toContainText('52 of 38 h planned');
+  expect(
+    (await new AxeBuilder({ page }).include('main').analyze()).violations,
+  ).toEqual([]);
+  await open(page, baseURL, [read]);
+  await expect(
+    page.getByRole('button', { name: 'Chart', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+});

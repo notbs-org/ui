@@ -14,6 +14,9 @@ export const assistantPackageEn = {
   assistantProposalArticleEffect:
     'Creates the article as a draft with everything shown here.',
   assistantProposalCompany: 'Prepared: change the company profile',
+  assistantProposalClasses: 'Prepared: article classes',
+  assistantProposalOpenClasses: 'Open article classes',
+  assistantProposalCreateClasses: 'Create',
   assistantProposalTagging: 'Prepared: tag records',
   assistantProposalTaggingEffect:
     'Adds the tag to these records. Nothing else changes.',
@@ -162,6 +165,9 @@ export const assistantPackageDe: Record<
   assistantProposalArticleEffect:
     'Legt den Artikel mit allen Angaben von hier als Entwurf an.',
   assistantProposalCompany: 'Vorbereitet: Firmenprofil ändern',
+  assistantProposalClasses: 'Vorbereitet: Artikelklassen',
+  assistantProposalOpenClasses: 'Artikelklassen öffnen',
+  assistantProposalCreateClasses: 'Anlegen',
   assistantProposalTagging: 'Vorbereitet: Datensätze taggen',
   assistantProposalTaggingEffect:
     'Fügt diesen Datensätzen den Tag hinzu. Sonst ändert sich nichts.',

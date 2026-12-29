@@ -32,6 +32,8 @@ import { RecordList, RecordCell } from './record-list';
 import { isDirectoryId, salesOrdersRoute } from './sales-api';
 import { saveBlob, salesInvoicesRoute } from './sales-invoice-api';
 import { salesQuotationsRoute } from './sales-quotation-api';
+import { serviceCasesRoute } from './service-case-api';
+import { deliveredUnitsRoute } from './delivered-unit-api';
 import { recurringInvoicesRoute } from './service-invoice-api';
 import { supplierInvoicesRoute } from './supplier-invoice-api';
 import { exportPeriod, kindLabels } from './tax-advisor-export-dialog';
@@ -84,6 +86,7 @@ const listRoutes: Readonly<Record<string, string | undefined>> = {
   recurring_invoice: recurringInvoicesRoute,
   procurement_invoice: supplierInvoicesRoute,
   open_item: openItemsRoute,
+  service_case: serviceCasesRoute,
 };
 
 // Codes in invoice results (core#847), by the table's record kind.
@@ -101,6 +104,13 @@ const codeLabels: Readonly<
     active: 'recurringActive',
     due: 'recurringDue',
     ended: 'recurringEnded',
+  },
+  service_case: {
+    fault: 'serviceCaseFault',
+    commissioning: 'unitKindCommissioning',
+    open: 'serviceCaseOpen',
+    'in work': 'serviceCaseInWork',
+    done: 'serviceCaseDone',
   },
   invoice_export: {
     customer_invoices: 'taxExportReceivable',
@@ -149,7 +159,79 @@ const numberRoutes = {
   SO: salesOrdersRoute,
   SQ: salesQuotationsRoute,
   PO: purchaseDirectoryRoute,
+  SF: serviceCasesRoute,
 };
+const recordNumber = /^(SO|SQ|PO|SF)-[0-9]{8,19}$/u;
+
+/** The page of a record named by its number, by the number itself. */
+function numberRoute(text: string): string[] | null {
+  const list = recordNumber.exec(text)?.[1];
+  return list ? [numberRoutes[list as keyof typeof numberRoutes], text] : null;
+}
+
+/** The page a cell of a result opens. */
+function cellRoute(
+  columns: readonly AnswerColumn[],
+  row: readonly Cell[],
+  index: number,
+): string[] | null {
+  const cell = row[index];
+  if (cell?.kind !== 'text') return null;
+  const named = numberRoute(cell.text);
+  if (named) return named;
+  const key = columns[index].key;
+  const id = (name: string) => {
+    const other = row[columns.findIndex((column) => column.key === name)];
+    return other?.kind === 'text' && isDirectoryId(other.text)
+      ? other.text
+      : null;
+  };
+  if (key === 'recurring_invoice') {
+    const own = id('recurring_invoice_id');
+    return own ? [recurringInvoicesRoute, own] : [recurringInvoicesRoute];
+  }
+  // Only a delivered product has a file; a part's number alone has none.
+  if (key === 'serial_number') {
+    const unit = id('instance_id');
+    return unit ? [deliveredUnitsRoute, unit] : null;
+  }
+  return key === 'sku' && validSku(cell.text)
+    ? [articleBySkuRoute, cell.text]
+    : null;
+}
+
+/** An answer in pieces: the records it names open their own page. Articles
+ * and products are those of its table; a number says what it is itself. */
+export function linkedAnswer(
+  answer: string,
+  table: AnswerTable | null | undefined,
+): { text: string; route: string[] | null }[] {
+  const known = new Map<string, string[]>();
+  for (const row of table?.rows ?? [])
+    table?.columns.forEach((column, index) => {
+      const cell = row[index];
+      if (
+        cell?.kind !== 'text' ||
+        !['sku', 'serial_number'].includes(column.key)
+      )
+        return;
+      const route = cellRoute(table.columns, row, index);
+      if (route) known.set(cell.text, route);
+    });
+  // Split at whole codes, so that a part of a longer one is no link.
+  return answer
+    .split(/(?<![\p{L}\p{N}_-])([\p{L}\p{N}]+(?:[-_.][\p{L}\p{N}]+)+)/u)
+    .map((text, index) => ({
+      text,
+      route: index % 2 ? (known.get(text) ?? numberRoute(text)) : null,
+    }))
+    .reduce<{ text: string; route: string[] | null }[]>((parts, part) => {
+      const last = parts.at(-1);
+      if (last && !last.route && !part.route) last.text += part.text;
+      else if (part.text) parts.push({ ...part });
+      return parts;
+    }, []);
+}
 
 const types = new Set<string>([
   'text',
@@ -529,24 +611,7 @@ export class AssistantTable {
 
   /** The page of the record a number names; every list names it by number. */
   protected route(row: Cell[], index: number): string[] | null {
-    const cell = row[index];
-    if (cell?.kind !== 'text') return null;
-    const list = /^(SO|SQ|PO)-[0-9]{8,19}$/u.exec(cell.text)?.[1];
-    if (list)
-      return [numberRoutes[list as keyof typeof numberRoutes], cell.text];
-    const key = this.table().columns[index].key;
-    if (key === 'recurring_invoice') {
-      const own = this.table().columns.findIndex(
-        (column) => column.key === 'recurring_invoice_id',
-      );
-      const id = row[own];
-      return id?.kind === 'text' && isDirectoryId(id.text)
-        ? [recurringInvoicesRoute, id.text]
-        : [recurringInvoicesRoute];
-    }
-    return key === 'sku' && validSku(cell.text)
-      ? [articleBySkuRoute, cell.text]
-      : null;
+    return cellRoute(this.table().columns, row, index);
   }
 
   protected rowActions(row: Cell[]) {

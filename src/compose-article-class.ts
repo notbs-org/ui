@@ -3,11 +3,13 @@ import { NgTemplateOutlet } from '@angular/common';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
+import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
-import { Lookup, type LookupHit, type LookupSearch } from './lookup';
+import { Lookup, type LookupSearch } from './lookup';
 import { NewRecordActions } from './record-new-actions';
+import { CreateArticleAttribute } from './create-article-attribute';
 import { ActionIcon } from './action-icon';
 import { RequiredFields } from './required-fields';
 import {
@@ -28,7 +30,6 @@ import {
   attributeLocales,
   classificationRoute,
   classificationSuccessorSource,
-  createAttributeRoute,
   listClassification,
   maxClassificationWriteBytes,
   maxClassSlots,
@@ -78,6 +79,8 @@ const translationFields = () =>
     HlmButton,
     HlmCardImports,
     HlmCheckbox,
+    HlmDialogImports,
+    CreateArticleAttribute,
     HlmInput,
     HlmLabel,
     HlmTextarea,
@@ -138,7 +141,6 @@ export class ComposeArticleClass {
   private readonly preferences = inject(Preferences);
   protected readonly t = this.preferences.t;
   protected readonly classesRoute = classificationRoute;
-  protected readonly createAttributeRoute = createAttributeRoute;
   // Starts the lookup afresh after each added definition.
   protected readonly round = signal(0);
   protected readonly locales = attributeLocales;
@@ -400,11 +402,33 @@ export class ComposeArticleClass {
       }));
     };
 
-  protected async picked(hit: LookupHit<ClassificationCandidate> | null) {
-    if (!hit) return;
-    await this.add(hit.value);
+  protected async picked(candidate: ClassificationCandidate | null) {
+    if (!candidate) return;
+    await this.add(candidate);
     this.round.update((round) => round + 1);
+    this.focusFind();
+  }
+
+  protected focusFind() {
     setTimeout(() => document.getElementById('class-find')?.focus());
+  }
+
+  private readonly dialog = viewChild.required(HlmDialog);
+  protected readonly attributeName = signal('');
+  /** What is missing is created right here, over the unfinished class. */
+  protected readonly creates = computed(() =>
+    this.slots().length < maxClassSlots
+      ? {
+          empty: this.t()('attributeCreate'),
+          typed: this.t()('classCreateAttribute'),
+        }
+      : null,
+  );
+
+  protected newAttribute(name: string) {
+    if (!this.creates()) return this.discovery.set('classSlotLimit');
+    this.attributeName.set(name);
+    this.dialog().open();
   }
 
   protected clearSearch() {

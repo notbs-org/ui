@@ -221,6 +221,7 @@ test('fixture: a part replacement goes to Inventory; a stale revision reloads th
 }) => {
   let revision = 0;
   const posts: Record<string, unknown>[] = [];
+  const declared: object[] = [];
   await openFixtureWorkspace(
     page,
     baseURL,
@@ -228,10 +229,17 @@ test('fixture: a part replacement goes to Inventory; a stale revision reloads th
       'inventory.instance.read',
       'inventory.instance.change',
       'master-data.article.read',
+      'documents.document.read',
+      'documents.upload',
+      'documents.link.write',
     ],
     (route, url) => {
       const path = url.pathname;
       const method = route.request().method();
+      if (method === 'POST' && path === '/v1/documents/uploads') {
+        declared.push(route.request().postDataJSON() as object);
+        return route.fulfill({ status: 403, json: {} });
+      }
       if (path === '/v1/inventory/instances')
         return route.fulfill({ json: { items: [unit] } });
       if (path === `/v1/inventory/instances/${unit.instance_id}/changes`) {
@@ -316,6 +324,14 @@ test('fixture: a part replacement goes to Inventory; a stale revision reloads th
       dialog.getByText('NM-MOTOR-48 · Servo motor', { exact: true }),
     ).toBeVisible();
     await dialog.getByLabel('Serial number').fill('M-6');
+    await dialog.locator('#unit-service-files').setInputFiles({
+      name: 'motor.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('synthetic'),
+    });
+    await expect(dialog).toContainText('motor.png is filed with the product');
+    if (process.env['SHOT'])
+      await page.screenshot({ path: `${process.env['SHOT']}work.png` });
     await dialog.getByRole('button', { name: 'Record' }).click();
     return dialog;
   };
@@ -324,6 +340,17 @@ test('fixture: a part replacement goes to Inventory; a stale revision reloads th
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await replace();
   await expect(page.getByText('Work recorded.')).toBeVisible();
+  // The photo waits for the work: nothing was filed with the refused attempt.
+  expect(declared).toEqual([
+    expect.objectContaining({
+      file_name: 'motor.png',
+      document: {
+        title: 'Motor replaced. · motor.png',
+        references: [{ kind: 'delivered-unit', id: unit.instance_id }],
+      },
+    }),
+  ]);
+  await expect(page.getByText('motor.png was not filed')).toBeVisible();
 
   // The inner part changes by taking the drive out and putting it back.
   const [stale, recorded] = posts;

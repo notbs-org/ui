@@ -296,6 +296,14 @@
               <span hlmInputGroupText>{{ unit() | nabsUnit }}</span>
             </hlm-input-group-addon>
           </hlm-input-group>
+          @if (component(); as selected) {
+            <p class="m-0 text-sm text-muted-foreground">
+              {{ t()('bomUnitFromArticle') }}
+              <nabs-record-link kind="article" [ref]="selected.sku">{{
+                selected.sku
+              }}</nabs-record-link>
+            </p>
+          }
         </div>
         @if (versions()?.length) {
           <div class="field">

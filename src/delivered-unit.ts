@@ -957,6 +957,7 @@ export class DeliveredUnitPage {
   protected readonly showParts = signal(false);
   protected readonly caseForm = viewChild(ServiceCaseForm);
   protected readonly warrantyForm = viewChild(WarrantyForm);
+  private readonly unitDocuments = viewChild(BusinessDocuments);
   private readonly workForm = viewChild(DeliveredUnitService);
   private readonly mail = signal<WorkMail | null>(null);
   protected readonly recorded = computed(() => {
@@ -1940,7 +1941,12 @@ export class DeliveredUnitPage {
       return;
     this.history.set(history.kind === 'ok' ? history : { kind: history.kind });
     void this.readToRecord(state.unit.id, context, controller.signal);
-    if (why === 'recorded') void this.readStage(state.unit.id);
+    if (why === 'recorded') {
+      void this.readStage(state.unit.id);
+      // Photos of the work came with it.
+      void this.readMail(state.unit.id, context, controller.signal);
+      this.unitDocuments()?.reload();
+    }
     if (history.kind === 'ok')
       void this.describe(
         history.value.changes

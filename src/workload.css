@@ -36,6 +36,41 @@
     transparent 2px 5px
   );
 }
+/* One small chart per machine group: every column stands on the same line, and
+ * the dashed line across the weeks is a full week. */
+.columns .cell {
+  padding-block: 0;
+  padding-inline: 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  border-block-end-color: var(--color-border);
+}
+.columns td {
+  padding: 0.75rem 0 0;
+}
+.column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  block-size: 7rem;
+}
+.column::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: var(--full);
+  border-block-start: 1px dashed var(--color-muted-foreground);
+}
+.column .orders,
+.column .quotations {
+  inline-size: 1.5rem;
+}
+.column > :not(.over-text):nth-last-child(2) {
+  border-start-start-radius: 4px;
+  border-start-end-radius: 4px;
+}
 .over-text {
   display: inline-flex;
   align-items: center;

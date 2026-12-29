@@ -1,12 +1,14 @@
-<nabs-page-heading
-  [title]="t()('attributeCreate')"
-  [description]="t()('attributeCreateIntro')"
->
-  <a hlmBtn variant="outline" [routerLink]="attributesRoute"
-    ><nabs-action-icon action="open" />
-    {{ t()('attributeDefinitions') }}
-  </a>
-</nabs-page-heading>
+@if (!inClass()) {
+  <nabs-page-heading
+    [title]="t()('attributeCreate')"
+    [description]="t()('attributeCreateIntro')"
+  >
+    <a hlmBtn variant="outline" [routerLink]="attributesRoute"
+      ><nabs-action-icon action="open" />
+      {{ t()('attributeDefinitions') }}
+    </a>
+  </nabs-page-heading>
+}
 
 @if (accessError(); as denied) {
   <nabs-feedback [message]="t()(denied)" />
@@ -14,7 +16,7 @@
     <p>{{ label }}</p>
   }
 } @else if (saved(); as outcome) {
-  <div class="new-record">
+  <div class="new-record" [class.in-class]="inClass()">
     <div class="main-column">
       <section hlmCard aria-labelledby="attribute-saved">
         <div hlmCardHeader>
@@ -43,7 +45,7 @@
           </button>
         }
       }
-      @if (outcome.state !== 'checking') {
+      @if (outcome.state !== 'checking' && !inClass()) {
         <a
           hlmBtn
           variant="outline"
@@ -60,226 +62,242 @@
   <form
     #editor
     class="new-record"
+    [class.in-class]="inClass()"
     [formGroup]="form"
     autocomplete="off"
     novalidate
     (ngSubmit)="save(editor)"
   >
-    <div class="main-column">
-      <section hlmCard aria-labelledby="attribute-basics">
-        <div hlmCardHeader>
-          <h2 hlmCardTitle id="attribute-basics">
-            {{ t()('partnerNewBasics') }}
-          </h2>
+    <ng-template #basics>
+      <div class="field">
+        <label hlmLabel for="attribute-name">{{
+          t()('attributeCanonicalName')
+        }}</label>
+        <input
+          hlmInput
+          #nameInput
+          id="attribute-name"
+          formControlName="name"
+          required
+          [attr.aria-invalid]="error()?.field === 'attribute-name' || null"
+          [aria-describedby]="
+            error()?.field === 'attribute-name' ? 'attribute-error' : null
+          "
+        />
+      </div>
+      <div class="field">
+        <label hlmLabel for="attribute-type">{{
+          t()('classificationType')
+        }}</label>
+        <hlm-native-select
+          class="block w-full"
+          selectId="attribute-type"
+          formControlName="type"
+        >
+          @for (option of types; track option[0]) {
+            <option hlmNativeSelectOption [value]="option[0]">
+              {{ t()(option[1]) }}
+            </option>
+          }
+        </hlm-native-select>
+      </div>
+      @let type = form.controls.type.value;
+      @if (type === 'decimal') {
+        <div class="field">
+          <label hlmLabel for="attribute-unit">{{
+            t()('classificationUnit')
+          }}</label>
+          <hlm-native-select
+            class="block w-full"
+            selectId="attribute-unit"
+            formControlName="unit"
+            [required]="true"
+            [aria-invalid]="error()?.field === 'attribute-unit' || null"
+            [aria-describedby]="
+              error()?.field === 'attribute-unit' ? 'attribute-error' : null
+            "
+          >
+            <option hlmNativeSelectOption value="">
+              {{ t()('unitChoose') }}
+            </option>
+            @for (unit of units.units(); track unit.code) {
+              <option hlmNativeSelectOption [value]="unit.code">
+                {{ units.label(unit.code) }}
+              </option>
+            }
+          </hlm-native-select>
+          @if (!units.units()) {
+            <small>{{ t()('unitRolesUnavailable') }}</small>
+          }
         </div>
-        <div hlmCardContent class="stack">
+      }
+      @if (type === 'integer' || type === 'decimal') {
+        <fieldset class="fields">
+          <legend>{{ t()('attributeRangeOptional') }}</legend>
+          <small id="attribute-range-hint" class="wide">
+            {{ t()('attributeBothBounds') }}
+            {{
+              t()(
+                type === 'integer'
+                  ? 'attributeIntegerBoundsHint'
+                  : 'attributeDecimalBoundsHint'
+              )
+            }}
+          </small>
+          @for (endpoint of endpoints; track endpoint.field) {
+            @let id = 'attribute-' + endpoint.field;
+            @let invalid = issue?.field === id;
+            <div class="field">
+              <label hlmLabel [for]="id">{{ t()(endpoint.label) }}</label>
+              <input
+                hlmInput
+                [id]="id"
+                [formControlName]="endpoint.field"
+                [attr.inputmode]="type === 'decimal' ? 'decimal' : null"
+                [attr.aria-invalid]="invalid || null"
+                [aria-describedby]="
+                  'attribute-range-hint' + (invalid ? ' attribute-error' : '')
+                "
+              />
+            </div>
+          }
+        </fieldset>
+      }
+      @if (type === 'enum' || type === 'multi_select') {
+        <div class="field">
+          <label hlmLabel for="attribute-choices">{{
+            t()(
+              type === 'enum'
+                ? 'classificationChoices'
+                : 'classificationChoiceIds'
+            )
+          }}</label>
+          <textarea
+            hlmTextarea
+            id="attribute-choices"
+            formControlName="choices"
+            rows="4"
+            required
+            [attr.aria-invalid]="error()?.field === 'attribute-choices' || null"
+            [aria-describedby]="
+              error()?.field === 'attribute-choices'
+                ? 'attribute-choices-hint attribute-error'
+                : 'attribute-choices-hint'
+            "
+          ></textarea>
+          <small id="attribute-choices-hint">{{
+            t()(
+              type === 'enum'
+                ? 'attributeChoicesHint'
+                : 'attributeChoiceIdsHint'
+            )
+          }}</small>
+        </div>
+      }
+      @if (type === 'multi_select') {
+        <div class="field">
+          <label hlmLabel for="attribute-max-selections">{{
+            t()('classificationMaxSelections')
+          }}</label>
+          <input
+            hlmInput
+            id="attribute-max-selections"
+            formControlName="maxSelections"
+            inputmode="numeric"
+            required
+            [attr.aria-invalid]="
+              issue?.field === 'attribute-max-selections' || null
+            "
+            [aria-describedby]="
+              issue?.field === 'attribute-max-selections'
+                ? 'attribute-selection-hint attribute-error'
+                : 'attribute-selection-hint'
+            "
+          />
+          <small id="attribute-selection-hint">{{
+            t()('attributeMaxSelectionsHint')
+          }}</small>
+        </div>
+      }
+    </ng-template>
+    <ng-template #translations>
+      @for (locale of locales; track locale) {
+        @let labelId = 'attribute-label-' + locale;
+        @let synonymsId = 'attribute-synonyms-' + locale;
+        @let hintId = 'attribute-hint-' + locale;
+        <fieldset class="group" [formGroupName]="locale">
+          <legend>{{ t()(localeLabel(locale)) }}</legend>
           <div class="field">
-            <label hlmLabel for="attribute-name">{{
-              t()('attributeCanonicalName')
-            }}</label>
+            <label hlmLabel [for]="labelId">{{ t()('attributeLabel') }}</label>
             <input
               hlmInput
-              #nameInput
-              id="attribute-name"
-              formControlName="name"
-              required
-              [attr.aria-invalid]="error()?.field === 'attribute-name' || null"
+              [id]="labelId"
+              formControlName="label"
+              [attr.aria-invalid]="error()?.field === labelId || null"
               [aria-describedby]="
-                error()?.field === 'attribute-name' ? 'attribute-error' : null
+                error()?.field === labelId ? 'attribute-error' : null
               "
             />
           </div>
           <div class="field">
-            <label hlmLabel for="attribute-type">{{
-              t()('classificationType')
+            <label hlmLabel [for]="synonymsId">{{
+              t()('attributeSynonyms')
             }}</label>
-            <hlm-native-select
-              class="block w-full"
-              selectId="attribute-type"
-              formControlName="type"
-            >
-              @for (option of types; track option[0]) {
-                <option hlmNativeSelectOption [value]="option[0]">
-                  {{ t()(option[1]) }}
-                </option>
-              }
-            </hlm-native-select>
+            <textarea
+              hlmTextarea
+              [id]="synonymsId"
+              formControlName="synonyms"
+              rows="2"
+              [attr.aria-invalid]="error()?.field === synonymsId || null"
+              [aria-describedby]="
+                error()?.field === synonymsId
+                  ? hintId + ' attribute-error'
+                  : hintId
+              "
+            ></textarea>
+            <small [id]="hintId">{{ t()('attributeSynonymsHint') }}</small>
           </div>
-          @let type = form.controls.type.value;
-          @if (type === 'decimal') {
-            <div class="field">
-              <label hlmLabel for="attribute-unit">{{
-                t()('classificationUnit')
-              }}</label>
-              <hlm-native-select
-                class="block w-full"
-                selectId="attribute-unit"
-                formControlName="unit"
-                [required]="true"
-                [aria-invalid]="error()?.field === 'attribute-unit' || null"
-                [aria-describedby]="
-                  error()?.field === 'attribute-unit' ? 'attribute-error' : null
-                "
-              >
-                <option hlmNativeSelectOption value="">
-                  {{ t()('unitChoose') }}
-                </option>
-                @for (unit of units.units(); track unit.code) {
-                  <option hlmNativeSelectOption [value]="unit.code">
-                    {{ units.label(unit.code) }}
-                  </option>
-                }
-              </hlm-native-select>
-              @if (!units.units()) {
-                <small>{{ t()('unitRolesUnavailable') }}</small>
-              }
-            </div>
-          }
-          @if (type === 'integer' || type === 'decimal') {
-            <fieldset class="fields">
-              <legend>{{ t()('attributeRangeOptional') }}</legend>
-              <small id="attribute-range-hint" class="wide">
-                {{ t()('attributeBothBounds') }}
-                {{
-                  t()(
-                    type === 'integer'
-                      ? 'attributeIntegerBoundsHint'
-                      : 'attributeDecimalBoundsHint'
-                  )
-                }}
-              </small>
-              @for (endpoint of endpoints; track endpoint.field) {
-                @let id = 'attribute-' + endpoint.field;
-                @let invalid = issue?.field === id;
-                <div class="field">
-                  <label hlmLabel [for]="id">{{ t()(endpoint.label) }}</label>
-                  <input
-                    hlmInput
-                    [id]="id"
-                    [formControlName]="endpoint.field"
-                    [attr.inputmode]="type === 'decimal' ? 'decimal' : null"
-                    [attr.aria-invalid]="invalid || null"
-                    [aria-describedby]="
-                      'attribute-range-hint' +
-                      (invalid ? ' attribute-error' : '')
-                    "
-                  />
-                </div>
-              }
-            </fieldset>
-          }
-          @if (type === 'enum' || type === 'multi_select') {
-            <div class="field">
-              <label hlmLabel for="attribute-choices">{{
-                t()(
-                  type === 'enum'
-                    ? 'classificationChoices'
-                    : 'classificationChoiceIds'
-                )
-              }}</label>
-              <textarea
-                hlmTextarea
-                id="attribute-choices"
-                formControlName="choices"
-                rows="4"
-                required
-                [attr.aria-invalid]="
-                  error()?.field === 'attribute-choices' || null
-                "
-                [aria-describedby]="
-                  error()?.field === 'attribute-choices'
-                    ? 'attribute-choices-hint attribute-error'
-                    : 'attribute-choices-hint'
-                "
-              ></textarea>
-              <small id="attribute-choices-hint">{{
-                t()(
-                  type === 'enum'
-                    ? 'attributeChoicesHint'
-                    : 'attributeChoiceIdsHint'
-                )
-              }}</small>
-            </div>
-          }
-          @if (type === 'multi_select') {
-            <div class="field">
-              <label hlmLabel for="attribute-max-selections">{{
-                t()('classificationMaxSelections')
-              }}</label>
-              <input
-                hlmInput
-                id="attribute-max-selections"
-                formControlName="maxSelections"
-                inputmode="numeric"
-                required
-                [attr.aria-invalid]="
-                  issue?.field === 'attribute-max-selections' || null
-                "
-                [aria-describedby]="
-                  issue?.field === 'attribute-max-selections'
-                    ? 'attribute-selection-hint attribute-error'
-                    : 'attribute-selection-hint'
-                "
-              />
-              <small id="attribute-selection-hint">{{
-                t()('attributeMaxSelectionsHint')
-              }}</small>
-            </div>
-          }
-        </div>
-      </section>
-    </div>
-    <div class="side-column">
-      <section hlmCard aria-labelledby="attribute-translations">
-        <div hlmCardHeader>
-          <h2 hlmCardTitle id="attribute-translations">
+        </fieldset>
+      }
+    </ng-template>
+    @if (inClass()) {
+      <div class="stack">
+        <ng-container [ngTemplateOutlet]="basics" />
+        <details>
+          <summary class="cursor-pointer text-sm">
             {{ t()('classTranslations') }}
-          </h2>
-        </div>
-        <div hlmCardContent class="stack">
-          @for (locale of locales; track locale) {
-            @let labelId = 'attribute-label-' + locale;
-            @let synonymsId = 'attribute-synonyms-' + locale;
-            @let hintId = 'attribute-hint-' + locale;
-            <fieldset class="group" [formGroupName]="locale">
-              <legend>{{ t()(localeLabel(locale)) }}</legend>
-              <div class="field">
-                <label hlmLabel [for]="labelId">{{
-                  t()('attributeLabel')
-                }}</label>
-                <input
-                  hlmInput
-                  [id]="labelId"
-                  formControlName="label"
-                  [attr.aria-invalid]="error()?.field === labelId || null"
-                  [aria-describedby]="
-                    error()?.field === labelId ? 'attribute-error' : null
-                  "
-                />
-              </div>
-              <div class="field">
-                <label hlmLabel [for]="synonymsId">{{
-                  t()('attributeSynonyms')
-                }}</label>
-                <textarea
-                  hlmTextarea
-                  [id]="synonymsId"
-                  formControlName="synonyms"
-                  rows="2"
-                  [attr.aria-invalid]="error()?.field === synonymsId || null"
-                  [aria-describedby]="
-                    error()?.field === synonymsId
-                      ? hintId + ' attribute-error'
-                      : hintId
-                  "
-                ></textarea>
-                <small [id]="hintId">{{ t()('attributeSynonymsHint') }}</small>
-              </div>
-            </fieldset>
-          }
-        </div>
-      </section>
-    </div>
+          </summary>
+          <div class="stack mt-3">
+            <ng-container [ngTemplateOutlet]="translations" />
+          </div>
+        </details>
+      </div>
+    } @else {
+      <div class="main-column">
+        <section hlmCard aria-labelledby="attribute-basics">
+          <div hlmCardHeader>
+            <h2 hlmCardTitle id="attribute-basics">
+              {{ t()('partnerNewBasics') }}
+            </h2>
+          </div>
+          <div hlmCardContent class="stack">
+            <ng-container [ngTemplateOutlet]="basics" />
+          </div>
+        </section>
+      </div>
+      <div class="side-column">
+        <section hlmCard aria-labelledby="attribute-translations">
+          <div hlmCardHeader>
+            <h2 hlmCardTitle id="attribute-translations">
+              {{ t()('classTranslations') }}
+            </h2>
+          </div>
+          <div hlmCardContent class="stack">
+            <ng-container [ngTemplateOutlet]="translations" />
+          </div>
+        </section>
+      </div>
+    }
     <div class="action-bar">
       <button
         hlmBtn
@@ -296,9 +314,25 @@
         tone="error"
         [message]="issue ? t()(issue.message) : ''"
       />
-      <a hlmBtn variant="outline" class="cancel" [routerLink]="attributesRoute"
-        ><nabs-action-icon action="cancel" />{{ t()('cancel') }}</a
-      >
+      @if (inClass()) {
+        <button
+          hlmBtn
+          variant="outline"
+          type="button"
+          class="cancel"
+          (click)="cancelled.emit()"
+        >
+          <nabs-action-icon action="cancel" />{{ t()('cancel') }}
+        </button>
+      } @else {
+        <a
+          hlmBtn
+          variant="outline"
+          class="cancel"
+          [routerLink]="attributesRoute"
+          ><nabs-action-icon action="cancel" />{{ t()('cancel') }}</a
+        >
+      }
     </div>
   </form>
 }

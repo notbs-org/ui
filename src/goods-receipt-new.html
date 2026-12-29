@@ -178,44 +178,14 @@
             <p class="m-0">{{ t()('goodsReceiptAllPlaced') }}</p>
           }
           @if (canFile()) {
-            <div>
-              <nabs-document-drop-zone
-                fieldId="receipt-note"
-                hint="goodsReceiptNoteHint"
-                action="goodsReceiptNoteChoose"
-                (files)="addNotes($event)"
-              />
-              @if (notes().length) {
-                <ul class="mt-2 mb-0 grid list-none gap-1 p-0">
-                  @for (note of notes(); track note) {
-                    <li class="flex min-w-0 items-center gap-2 text-sm">
-                      <span class="min-w-0 [overflow-wrap:anywhere]"
-                        ><bdi>{{ note.name }}</bdi
-                        >&ngsp;<span class="text-muted-foreground">{{
-                          t()('goodsReceiptNoteWaits')
-                        }}</span></span
-                      >
-                      <button
-                        hlmBtn
-                        variant="ghost"
-                        size="icon"
-                        type="button"
-                        [disabled]="busy()"
-                        [attr.aria-label]="
-                          t()('goodsReceiptNoteDrop').replace(
-                            '{name}',
-                            note.name
-                          )
-                        "
-                        (click)="dropNote(note)"
-                      >
-                        <nabs-action-icon action="cancel" />
-                      </button>
-                    </li>
-                  }
-                </ul>
-              }
-            </div>
+            <nabs-waiting-files
+              fieldId="receipt-note"
+              hint="goodsReceiptNoteHint"
+              action="goodsReceiptNoteChoose"
+              waits="goodsReceiptNoteWaits"
+              [disabled]="busy()"
+              [(files)]="notes"
+            />
           }
         </div>
       </section>

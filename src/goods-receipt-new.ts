@@ -27,9 +27,6 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import { ActionIcon } from './action-icon';
 import { ArticleApi, salesOrderRead } from './article-api';
 import { AssemblySetting } from './assembly-setting';
-import { DocumentDropZone } from './document-drop-zone';
-import { formatForFile } from './document-types';
-import { UploadTask } from './document-upload-task';
 import { documentGrants } from './documents-api';
 import { DocumentsContext } from './documents-context';
 import { FilterBar } from './filter-bar';
@@ -66,6 +63,7 @@ import {
   type Shelf,
 } from './shelf-api';
 import { Feedback, PageHeading, type Crumb } from './ui';
+import { fileAt, WaitingFiles } from './waiting-files';
 import { Values } from './values';
 
 type Row = ReceiptLine & {
@@ -100,7 +98,7 @@ const searchFrom = 11;
     CdkDragPlaceholder,
     CdkDropList,
     CdkDropListGroup,
-    DocumentDropZone,
+    WaitingFiles,
     Feedback,
     FilterBar,
     GoodsReceiptPlace,
@@ -475,43 +473,6 @@ export class GoodsReceiptNew {
     for (const row of this.open()) this.add(row, row.proposed, row.left);
   }
 
-  /** The supplier's delivery note waits for the booking: leaving files nothing. */
-  protected addNotes(files: readonly File[]) {
-    if (this.canFile() && !this.busy())
-      this.notes.update((notes) => [...notes, ...files]);
-  }
-
-  protected dropNote(note: File) {
-    this.notes.update((notes) => notes.filter((kept) => kept !== note));
-  }
-
-  /** Files the delivery notes at the purchase order; names those that failed. */
-  private async fileNotes(order: OrderPurchaseOrder) {
-    const { signal } = this.lifetime;
-    const filed = this.notes().map(async (file) => {
-      const task = new UploadTask(
-        {
-          headers: () => this.api.requestHeaders(),
-          current: () => !signal.aborted,
-          signal,
-        },
-        file,
-        formatForFile(file.name)?.mediaType ?? '',
-      );
-      await task.start({
-        document: {
-          title: this.t()('goodsReceiptNoteTitle').replace(
-            '{number}',
-            order.number ?? '',
-          ),
-          references: [{ kind: 'order-purchase-order', id: order.id }],
-        },
-      });
-      return task.state().kind === 'done' ? [] : [file.name];
-    });
-    return (await Promise.all(filed)).flat();
-  }
-
   protected async save() {
     const order = this.order();
     if (this.busy() || !order) return;
@@ -542,7 +503,17 @@ export class GoodsReceiptNew {
     if (signal.aborted) return;
     if (result.kind === 'ok') {
       this.retry = null;
-      const missing = await this.fileNotes(order);
+      const missing = await fileAt(
+        { kind: 'order-purchase-order', id: order.id },
+        this.notes(),
+        () =>
+          this.t()('goodsReceiptNoteTitle').replace(
+            '{number}',
+            order.number ?? '',
+          ),
+        this.api,
+        signal,
+      );
       if (signal.aborted) return;
       for (const name of missing)
         toast.error(this.t()('goodsReceiptNoteFailed').replace('{name}', name));

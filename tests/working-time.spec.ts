@@ -190,6 +190,10 @@ test('fixture: a lost answer and a second tab change nothing twice', async ({
   await expect(form).toContainText('8:00 h');
   await form.getByLabel('Duration').fill('10');
   await expect(form).toContainText('10 min');
+  // Four digits are a time without its colon, not 730 minutes.
+  await form.getByLabel('Duration').fill('0730');
+  await expect(form).toContainText('7:30 h');
+  await form.getByLabel('Duration').fill('10');
   // Another tab corrects the same entry first: its time stays.
   const entry = work.entries()[0];
   work.handle(

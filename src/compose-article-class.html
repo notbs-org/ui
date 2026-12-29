@@ -123,16 +123,22 @@
                   [search]="findDefinition"
                   [empty]="t()('classNoDefinitions')"
                   [disabled]="discovering()"
-                  (valueChange)="picked($event)"
+                  [creates]="creates()"
+                  (creating)="newAttribute($event)"
+                  (valueChange)="picked($event?.value ?? null)"
                 />
               }
               <small>
                 {{ t()('classFindDefinitionsHint') }}
-                <a
-                  [routerLink]="createAttributeRoute"
-                  [queryParams]="scopeQuery()"
-                  >{{ t()('attributeCreate') }}</a
+                <button
+                  hlmBtn
+                  variant="link"
+                  class="h-auto p-0 text-xs"
+                  type="button"
+                  (click)="newAttribute('')"
                 >
+                  {{ t()('attributeCreate') }}
+                </button>
               </small>
             </div>
             @if (discovery(); as message) {
@@ -279,6 +285,25 @@
     </form>
   }
 }
+
+<hlm-dialog (closed)="focusFind()">
+  <hlm-dialog-content
+    *hlmDialogPortal="let ctx"
+    class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
+    [closeLabel]="t()('shellClose')"
+  >
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>{{ t()('attributeCreate') }}</h2>
+      <p hlmDialogDescription>{{ t()('attributeCreateIntro') }}</p>
+    </hlm-dialog-header>
+    <nabs-create-article-attribute
+      [inClass]="true"
+      [startName]="attributeName()"
+      (created)="ctx.close(); picked($event)"
+      (cancelled)="ctx.close()"
+    />
+  </hlm-dialog-content>
+</hlm-dialog>
 
 <ng-template #slotText let-slot>
   <bdi class="block font-medium">{{ slot.label }}</bdi>

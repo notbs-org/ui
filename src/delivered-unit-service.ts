@@ -1,4 +1,7 @@
+import { toast } from '@spartan-ng/brain/sonner';
 import { DateField } from './date-field';
+import { DocumentsContext } from './documents-context';
+import { documentGrants } from './documents-api';
 import {
   Component,
   computed,
@@ -35,6 +38,7 @@ import type { ServiceCase } from './service-case-api';
 import { Feedback } from './ui';
 import { shownDecimal, typedDecimal } from './typed-number';
 import { UnitPipe } from './unit-pipe';
+import { fileAt, WaitingFiles } from './waiting-files';
 
 /** How a part reads in the form: `NM-DRIVE · Drive module v1.0 · S/N D-17`. */
 export type PartText = (part: UnitPart) => string;
@@ -143,6 +147,7 @@ interface Choice {
   selector: 'nabs-delivered-unit-service',
   imports: [
     UnitPipe,
+    WaitingFiles,
     DateField,
     RequiredFields,
     ActionIcon,
@@ -369,6 +374,16 @@ interface Choice {
               >
             </div>
           }
+          @if (canFile()) {
+            <nabs-waiting-files
+              fieldId="unit-service-files"
+              hint="unitServiceFilesHint"
+              action="unitServiceFilesAdd"
+              waits="unitServiceFilesWait"
+              [disabled]="busy()"
+              [(files)]="files"
+            />
+          }
           <nabs-feedback
             [message]="notice() ? t()(notice()!) : ''"
             [tone]="noticeTone()"
@@ -453,6 +468,14 @@ export class DeliveredUnitService {
   protected readonly serialValue = toSignal(this.serial.valueChanges, {
     initialValue: '',
   });
+  /** Photos and files of the work, filed with the product once it is recorded. */
+  protected readonly files = signal<readonly File[]>([]);
+  private readonly documents = inject(DocumentsContext);
+  protected readonly canFile = computed(
+    () =>
+      this.documents.can(documentGrants.upload, documentGrants.link) &&
+      this.documents.canAttach('delivered-unit'),
+  );
   protected readonly busy = signal(false);
   protected readonly notice = signal<Message | null>(null);
   protected readonly noticeTone = signal<'neutral' | 'error'>('neutral');
@@ -543,6 +566,7 @@ export class DeliveredUnitService {
     this.kind.setValue('maintenance');
     this.day.setValue('');
     this.reason.setValue('');
+    this.files.set([]);
     this.accepted.setValue(false);
     this.remove.setValue('');
     this.clearInstalled();
@@ -681,12 +705,16 @@ export class DeliveredUnitService {
         signal: AbortSignal.timeout(15_000),
       },
     );
-    this.busy.set(false);
     if (result.kind === 'ok') {
+      const missing = await this.fileWork(reason);
+      for (const name of missing)
+        toast.error(this.t()('unitServiceFileFailed').replace('{name}', name));
+      this.busy.set(false);
       this.changed.emit('recorded');
       this.dialog().close();
       return;
     }
+    this.busy.set(false);
     if (result.kind === 'unknown') return this.fail('unitServiceUnknown');
     // Anything else did not record: the next attempt is a new command.
     this.commandId = crypto.randomUUID();
@@ -702,6 +730,19 @@ export class DeliveredUnitService {
         : result.kind === 'missing'
           ? 'unitNotFound'
           : 'unitServiceInvalid',
+    );
+  }
+
+  /** The files are named after the work, so its history shows what they are of. */
+  private fileWork(reason: string) {
+    const line = reason.replace(/\s+/g, ' ');
+    const work = line.length > 100 ? `${line.slice(0, 99)}…` : line;
+    return fileAt(
+      { kind: 'delivered-unit', id: this.unitId() },
+      this.files(),
+      (file) => `${work} · ${file.name}`.slice(0, 200),
+      this.api,
+      AbortSignal.timeout(120_000),
     );
   }
 }

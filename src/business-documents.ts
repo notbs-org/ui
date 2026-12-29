@@ -207,6 +207,12 @@ export class BusinessDocuments {
     );
   }
 
+  /** The page filed something here itself. */
+  reload() {
+    const signal = this.controller?.signal;
+    if (signal) void this.load(this.selection(), signal);
+  }
+
   protected refresh(cursor?: string) {
     const signal = this.controller?.signal;
     if (!signal || this.view().kind === 'loading') return;

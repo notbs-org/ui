@@ -2,6 +2,7 @@ import { isMeasure, isUnit } from './part-quantity';
 import { bomExplorerRoute } from './bom-explorer-api';
 import { refusalOf, type Refusal } from './refusal';
 import { decodeInvitation, type Invitation } from './access-api';
+import { classificationRoute } from './article-classification-api';
 import { deliveredUnitsRoute } from './delivered-unit-api';
 import { usersManageGrant } from './access-api';
 import { isArticleId } from './article-api';
@@ -53,6 +54,7 @@ export type ProposalCommand =
   | 'article_registration'
   | 'partner_registration'
   | 'record_tagging'
+  | 'article_classes'
   | 'company_profile'
   | 'quotation_issue'
   | 'quotation_decision'
@@ -254,6 +256,7 @@ const commands: readonly ProposalCommand[] = [
   'article_registration',
   'partner_registration',
   'record_tagging',
+  'article_classes',
   'company_profile',
   'quotation_issue',
   'quotation_decision',
@@ -542,6 +545,25 @@ function tagging(details: Record<string, unknown>) {
   };
 }
 
+/** One line per new class: its attributes with what their values look like. */
+function classLines(value: unknown): ProposalLine[] | null {
+  if (!Array.isArray(value) || !value.length || value.length > 8) return null;
+  const shown: ProposalLine[] = [];
+  for (const entry of value) {
+    if (!record(entry) || !Array.isArray(entry['attributes'])) return null;
+    const name = text(entry['name'], 120);
+    const names = entry['attributes'].map((attribute) =>
+      record(attribute) ? text(attribute['name'], 120) : null,
+    );
+    if (!name || !names.length || names.includes(null)) return null;
+    shown.push([
+      { fact: 'class', value: name },
+      { fact: 'attributes', value: names.join(', ') },
+    ]);
+  }
+  return shown;
+}
+
 // The records a prepared mail is about, by their Workspace page.
 const mailRoutes: Partial<Record<ProposalCommand, string>> = {
   quotation_mail: '/sales/quotations',
@@ -738,6 +760,9 @@ export function decodeProposal(value: unknown): Proposal | null {
     command === 'supplier_confirmation' ? comparisons(details['lines']) : [];
   const tagged = command === 'record_tagging' ? tagging(details) : null;
   if (command === 'record_tagging' && !tagged) return null;
+  const defined =
+    command === 'article_classes' ? classLines(details['classes']) : [];
+  if (!defined) return null;
   const mailed = mailRoutes[command as ProposalCommand] ? mail(details) : [];
   if (!mailed) return null;
   const number = reference(details);
@@ -786,9 +811,11 @@ export function decodeProposal(value: unknown): Proposal | null {
                     ])
                   : command === 'article_registration'
                     ? lines([details['article']])
-                    : tagged
-                      ? tagged.records
-                      : lines(details['articles'] ?? details['lines']),
+                    : defined.length
+                      ? defined
+                      : tagged
+                        ? tagged.records
+                        : lines(details['articles'] ?? details['lines']),
           total: null,
           // The order date a delivery date proposal sets.
           expected:
@@ -955,6 +982,17 @@ function outcome(command: ProposalCommand, body: unknown): ProposalOutcome {
           typeof sku === 'string' && stockSku.test(sku)
             ? [stockCorrectionRoute, sku]
             : null,
+      };
+    }
+    case 'article_classes': {
+      const names = Array.isArray(value['classes'])
+        ? value['classes'].flatMap((entry) =>
+            record(entry) ? (text(entry['name'], 120) ?? []) : [],
+          )
+        : [];
+      return {
+        text: names.length ? names.join(', ') : null,
+        link: [classificationRoute],
       };
     }
     default:

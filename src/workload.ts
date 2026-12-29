@@ -36,6 +36,17 @@ import {
 type Loaded =
   { kind: 'busy' | 'failed' | 'denied' } | { kind: 'ok'; value: Workload };
 type Shown = 'all' | 'late' | 'missing';
+/** The same weeks as figures or as columns, as the person left them. */
+type View = 'figures' | 'columns';
+const viewKey = 'nabs.workload-view.v1';
+
+function savedView(): View {
+  try {
+    return localStorage.getItem(viewKey) === 'columns' ? 'columns' : 'figures';
+  } catch {
+    return 'figures';
+  }
+}
 
 /** How full the machine groups are per week, what fills them, and which
  * orders will not be done in time. A person decides what to do about it. */
@@ -76,6 +87,21 @@ export class WorkloadPage {
     null,
   );
   protected readonly shown = signal<Shown>('all');
+  protected readonly view = signal<View>(savedView());
+  /** The fullest week sets the height of all columns; at least a full week. */
+  private readonly peak = computed(() =>
+    Math.max(
+      100,
+      ...(this.work()?.groups ?? []).flatMap(({ weeks }) =>
+        weeks.map(({ percent = 0, percent_with_quotations: more = 0 }) =>
+          Math.max(percent, more),
+        ),
+      ),
+    ),
+  );
+  /** How high something stands in a column, in percent of its height. */
+  protected readonly height = (percent = 0, from = 0) =>
+    (Math.max(0, percent - from) / this.peak()) * 100;
   protected readonly opened = signal<string | null>(null);
 
   private readonly may = (grant: string) =>
@@ -228,6 +254,16 @@ export class WorkloadPage {
     this.chosen.set(
       now?.group === group && now.week === week ? null : { group, week },
     );
+  }
+
+  protected look(value: unknown) {
+    const view: View = value === 'columns' ? 'columns' : 'figures';
+    this.view.set(view);
+    try {
+      localStorage.setItem(viewKey, view);
+    } catch {
+      // Blocked storage: the choice stays for this page.
+    }
   }
 
   protected show(value: unknown) {

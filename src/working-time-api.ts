@@ -305,15 +305,19 @@ export const clock = (minutes: number) =>
 export const lasting = (minutes: number) =>
   minutes < 60 ? `${minutes} min` : `${clock(minutes)} h`;
 
-/** Minutes from `1:30`, `1,5`, `1.5 h`, `2 Std`, `90 min`; null when it is
+/** Minutes from `1:30`, `0130`, `1,5`, `1.5 h`, `2 Std`, `90 min`; null when it is
  * none of these or more than a day. A bare number means hours with one digit, `8`,
- * and minutes with more, `10` or `45`. */
+ * and minutes with two or three, `45` or `120`. */
 export function parseMinutes(said: string): number | null {
   const value = said.trim().toLowerCase();
-  const [, hours, rest] = /^(\d{1,2}):([0-5]\d)(?:\s*h)?$/.exec(value) ?? [];
+  // `0730` and `1230` are a clock without its colon, never minutes.
+  const [, hours, rest] =
+    /^(\d{1,2}):([0-5]\d)(?:\s*h)?$/.exec(value) ??
+    /^(\d\d|0)([0-5]\d)$/.exec(value) ??
+    [];
   if (hours && rest) return checked(+hours * 60 + +rest);
   const [, amount, unit] =
-    /^(\d{1,4}(?:[.,]\d{1,2})?)\s*(h|std\.?|stunden?|hours?|m|min\.?|minuten?|minutes?)?$/.exec(
+    /^(\d{1,3}(?:[.,]\d{1,2})?|\d{4}(?=\s*m))\s*(h|std\.?|stunden?|hours?|m|min\.?|minuten?|minutes?)?$/.exec(
       value,
     ) ?? [];
   if (!amount) return null;
