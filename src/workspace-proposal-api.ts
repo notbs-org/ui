@@ -76,6 +76,8 @@ export type ProposalFact =
   | 'salesPrice'
   | 'purchasePrice'
   | 'supplier'
+  | 'leadTime'
+  | 'supplierNumber'
   | 'class'
   | 'attributes'
   | 'tags'
@@ -121,7 +123,12 @@ export type ProposalDecision =
       refusal: Refusal | null;
     }
   | { kind: 'closed'; notice: Message };
-export type ProposalLine = { fact: ProposalFact; value: string }[];
+/** `before` is what an existing record says until the person confirms. */
+export type ProposalLine = {
+  fact: ProposalFact;
+  value: string;
+  before?: string;
+}[];
 type SupplierTerms = {
   date: string;
   quantity: string;
@@ -156,7 +163,7 @@ export type Proposal = {
   total: string | null;
   /** The total and the prices of the lines include VAT. */
   pricesIncludeVat: boolean;
-  /** A list of articles that all exist already: only attributes and tags. */
+  /** A list of articles that all exist already: only what changes on them. */
   changesOnly: boolean;
   details: { fact: ProposalDetail; value: string }[];
   // Existing records that look alike: the person checks them first.
@@ -364,6 +371,28 @@ function comparisons(lines: unknown): SupplierComparison[] | null {
   return rows;
 }
 
+// How an existing article is bought, before and after. What goes away is "–".
+function purchase(value: unknown): ProposalLine {
+  if (!record(value)) return [];
+  const supplier = (value: unknown) => party(value, 'supplier')?.text ?? null;
+  const days = (value: unknown) =>
+    typeof value === 'number' && Number.isInteger(value) ? `${value}` : null;
+  const shown: ProposalLine = [];
+  for (const [fact, change, read] of [
+    ['purchasePrice', value['price'], amount],
+    ['supplier', value['supplier'], supplier],
+    ['leadTime', value['lead_time_days'], days],
+    ['supplierNumber', value['supplier_article_number'], text],
+  ] as const) {
+    if (!record(change)) continue;
+    const before = read(change['before']);
+    const after = read(change['after']);
+    if (before || after)
+      shown.push({ fact, value: after ?? '–', ...(before ? { before } : {}) });
+  }
+  return shown;
+}
+
 function line(value: unknown): ProposalLine | null {
   if (!record(value)) return null;
   // A goods receipt: what comes in now, beside what was ordered and is here.
@@ -397,6 +426,7 @@ function line(value: unknown): ProposalLine | null {
   add('salesPrice', amount(value['sales_price']));
   add('purchasePrice', amount(value['purchase_price']));
   add('supplier', text(value['supplier']));
+  facts.push(...purchase(value['purchase']));
   add('class', text(value['class']));
   add(
     'attributes',

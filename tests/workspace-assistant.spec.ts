@@ -1563,6 +1563,14 @@ test('fixture: several new articles are shown as one list to apply once', async 
                 sku: 'MO-3',
                 name: 'Motor',
                 existing: true,
+                purchase: {
+                  price: { before: price('410'), after: price('398.5') },
+                  supplier: {
+                    before: { code: 'L-1', name: 'Beispiel GmbH' },
+                    after: { code: 'L-2', name: 'Muster AG' },
+                  },
+                  lead_time_days: { after: 9 },
+                },
                 attributes: [
                   { name: 'Power', before: '1.5 KW', after: '2 KW' },
                 ],
@@ -1587,6 +1595,12 @@ test('fixture: several new articles are shown as one list to apply once', async 
   await expect(rows.nth(1)).toContainText('Attributes: Length 40 MM');
   await expect(rows.nth(1)).toContainText('Tags: #steel');
   await expect(rows.last()).toContainText('Power 1.5 KW → 2 KW');
+  await expect(rows.last()).toContainText(
+    'Purchase price: EUR 410.00 → EUR 398.50',
+  );
+  await expect(rows.last()).toContainText(
+    'Supplier: Beispiel GmbH (L-1) → Muster AG (L-2)',
+  );
   if (process.env['SHOT'])
     await page.screenshot({ path: process.env['SHOT'] + '-card.png' });
 });

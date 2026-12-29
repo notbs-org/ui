@@ -70,6 +70,8 @@ const facts: Readonly<Record<ProposalFact, Message>> = {
   salesPrice: 'articleSalesPrice',
   purchasePrice: 'articlePurchasePrice',
   supplier: 'assistantDetailSupplier',
+  leadTime: 'assistantDetailLeadTime',
+  supplierNumber: 'assistantDetailSupplierNumber',
   class: 'assistantFactClass',
   attributes: 'assistantFactAttributes',
   tags: 'assistantFactTags',
@@ -341,7 +343,11 @@ const outcomeLinks: Readonly<Record<string, Message>> = {
                       fact.fact === 'net' && item.pricesIncludeVat
                         ? t()('quotationLineGross')
                         : t()(facts[fact.fact])
-                    }}: <bdi>{{ shown(fact.value) }}</bdi></span
+                    }}:
+                    @if (fact.before; as before) {
+                      <bdi>{{ shown(before) }}</bdi> →
+                    }
+                    <bdi>{{ shown(fact.value) }}</bdi></span
                   >
                 }
               </li>
