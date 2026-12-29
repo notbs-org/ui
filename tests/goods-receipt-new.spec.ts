@@ -118,7 +118,7 @@ test('Dragged onto two shelves, one line is booked in two parts', async ({
   await main
     .getByRole('button', { name: 'Put away the rest as proposed' })
     .click();
-  await expect(main).toContainText('Everything is put away.');
+  await expect(main).toContainText('Everything has a place and can be booked.');
   await main.getByRole('button', { name: 'Book 4 EA' }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0].lines).toEqual([
@@ -305,6 +305,14 @@ test('The delivery at the door is found by supplier or article', async ({
   await searchThisPage(page, 'SUP-701');
   await expect(main).toContainText('PO-00000033');
   // The hit names the article found, to tell alike orders apart.
+  await expect(main.locator('nabs-article-brief').first()).toBeVisible();
+  // Coming back from the delivery keeps the search.
+  await main.getByRole('link', { name: 'PO-00000033' }).click();
+  await expect(
+    main.getByRole('heading', { name: 'Goods receipt PO-00000033' }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/q=SUP-701/);
   await expect(main.locator('nabs-article-brief').first()).toBeVisible();
 });
 

@@ -14,6 +14,8 @@ export const quotationEn = {
     'Choose the customer now or later, and the lines. Sales takes prices from the catalog unless you enter one.',
   quotationNewTerms: 'Terms',
   quotationCreate: 'Create quotation',
+  quotationMailNotLinked:
+    'The quotation is saved, but the mail could not be linked to it. Link it in the inbox.',
   quotationNewCreated: 'Quotation draft “{name}” saved.',
   quotationFromMail: 'Filled in from the mail “{subject}”. Check it and save.',
   quotationFromMailPartly:
@@ -198,6 +200,8 @@ export const quotationDe: Record<keyof typeof quotationEn, string> = {
     'Wähle den Kunden jetzt oder später, dazu die Positionen. Ohne eigenen Preis nimmt der Verkauf den Katalogpreis.',
   quotationNewTerms: 'Konditionen',
   quotationCreate: 'Angebot anlegen',
+  quotationMailNotLinked:
+    'Das Angebot ist gespeichert, aber die Mail konnte nicht zugeordnet werden. Ordne sie im Posteingang zu.',
   quotationNewCreated: 'Angebotsentwurf „{name}“ gespeichert.',
   quotationFromMail:
     'Aus der E-Mail „{subject}“ übernommen. Bitte prüfen und speichern.',

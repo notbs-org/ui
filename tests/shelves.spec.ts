@@ -399,7 +399,7 @@ test('A goods receipt is booked with the open quantity onto the shelf where the 
   ).toBeVisible();
   await dialog.getByRole('button', { name: 'No shelf' }).click();
   await dialog.getByRole('button', { name: 'All: 3 EA' }).click();
-  await expect(main).toContainText('Everything is put away.');
+  await expect(main).toContainText('Everything has a place and can be booked.');
   // Cancel discards what was put away: reopening shows the proposal again.
   page.once('dialog', (asked) => void asked.accept());
   await main.getByRole('link', { name: 'Cancel' }).click();

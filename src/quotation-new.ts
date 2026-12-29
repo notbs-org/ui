@@ -248,13 +248,16 @@ export class QuotationNew {
     const quotation = result.quotation;
     // The mail belongs to the quotation from now on.
     const mail = this.sourceMail();
-    if (mail)
-      await assignMail(
+    if (mail) {
+      const linked = await assignMail(
         mail.id,
         { references: [{ kind: 'sales-quotation', id: quotation.id }] },
         this.api.requestHeaders(),
         controller.signal,
       );
+      if (linked.kind !== 'ok' && !controller.signal.aborted)
+        toast.error(this.t()('quotationMailNotLinked'));
+    }
     const open = () =>
       void this.router.navigate(
         [calculate ? calculationsRoute : salesQuotationsRoute, quotation.id],

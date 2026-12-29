@@ -173,6 +173,10 @@ const german: Readonly<Record<string, string>> = {
   'Whole need per piece': 'Gesamtbedarf je Stück',
   'Work done': 'Arbeit',
   Year: 'Jahr',
+  Event: 'Ereignis',
+  Record: 'Beleg',
+  Person: 'Person',
+  Day: 'Tag',
 };
 
 export const columnLabel = (label: string, inGerman: boolean) =>

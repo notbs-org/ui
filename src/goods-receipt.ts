@@ -5,10 +5,11 @@ import { BusinessDocuments } from './business-documents';
 import { isoDay } from './date-field';
 import { documentGrants } from './documents-api';
 import { MailNewBlock } from './mail-new-block';
-import { PageSearch } from './page-search';
+import { forgetClearedSearch, PageSearch } from './page-search';
 import { ActionIcon } from './action-icon';
 import { RecordLink } from './record-link';
 import { WorkspaceRecords } from './workspace-records';
+import { bookmarkSearchTerm } from './workspace-search-state';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -510,7 +511,8 @@ export class GoodsReceipt {
   protected readonly list = signal<OrderPurchaseOrder[] | null>(null);
   protected readonly today = isoDay(new Date());
   protected readonly query = signal('');
-  /** The delivery at the door: by supplier, article or order number. */
+  /** The delivery at the door: by supplier, article, order number or the
+   * supplier's confirmation number. */
   protected readonly found = computed(() => {
     const text = this.query().toLowerCase();
     return (
@@ -518,6 +520,7 @@ export class GoodsReceipt {
         [
           order.number,
           order.supplier.name,
+          order.confirmation?.supplierReference,
           ...order.lines.flatMap((line) => [
             line.name,
             line.sku,
@@ -721,11 +724,19 @@ export class GoodsReceipt {
     inject(PageSearch).register({
       label: 'goodsReceipts',
       placeholder: 'goodsReceiptsSearch',
-      url: 'memory',
+      url: 'shared',
       available: computed(() => !this.orderId()),
       query: this.query.asReadonly(),
       search: (text) => this.query.set(text.trim()),
       clear: () => this.query.set(''),
+    });
+    forgetClearedSearch(this.query);
+    const link = toSignal(inject(ActivatedRoute).queryParamMap, {
+      requireSync: true,
+    });
+    effect(() => {
+      const q = link().get('q');
+      if (q && bookmarkSearchTerm(q)) this.query.set(q);
     });
     inject(WorkspaceRecords).watch(() => {
       const saved = this.loaded()?.order;
