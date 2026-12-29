@@ -643,8 +643,14 @@ test('fixture: a change adds a new line from the catalog with an optional price 
     'aria-invalid',
     'true',
   );
-  await added.getByLabel('Article').fill('NM-3');
-  await page.getByRole('option', { name: /NM-3000/ }).click();
+  // A number typed in full counts as chosen, a part of it does not.
+  await added.getByLabel('Article').fill('nm-3');
+  await expect(page.getByRole('option', { name: /NM-3000/ })).toBeVisible();
+  await added.getByLabel('Article').press('Tab');
+  await expect(added.getByLabel('Article')).toHaveValue('');
+  await added.getByLabel('Article').fill('nm-3000');
+  await added.getByLabel('Article').press('Tab');
+  await expect(added.getByLabel('Article')).toHaveValue('NM-3000');
   await added.getByLabel('Pieces').fill('3');
   await added.getByLabel('Unit price in EUR (optional)').fill('950,5');
   await added.getByLabel('Line discount in % (optional)').fill('5');

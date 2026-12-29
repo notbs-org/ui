@@ -220,6 +220,8 @@ test('fixture: set up and edit a point, signal once, review both bins and read b
   await action('Edit replenishment point').click();
   // Lower case is fine; a wrong entry is named.
   await main.getByLabel('Article number').fill('nm-ferrule');
+  await main.getByLabel('Article number').press('Tab');
+  await expect(main.getByLabel('Article number')).toHaveValue('NM-FERRULE');
   await main.getByLabel('Container size').fill('1,5');
   await action('Review point settings').click();
   await expect(

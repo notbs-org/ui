@@ -19,8 +19,11 @@ import { suggestArticles } from './sales-quotation-api';
 @Component({
   selector: 'nabs-article-number-field',
   imports: [Lookup],
-  // The text itself is the number until a hit is chosen.
-  host: { '(input)': 'typed($event)' },
+  // The text itself is the number until a hit is chosen, and stays readable.
+  host: {
+    '(input)': 'typed($event)',
+    '(focusout)': 'chosen.set(control().value)',
+  },
   template: `
     <nabs-lookup
       [inputId]="inputId()"
@@ -43,7 +46,7 @@ export class ArticleNumberField implements OnInit {
   private readonly api = inject(ArticleApi);
   private readonly destroyed = inject(DestroyRef);
   private typing = false;
-  private readonly chosen = signal('');
+  protected readonly chosen = signal('');
   protected readonly shown = computed<LookupHit<string> | null>(() => {
     const sku = this.chosen();
     return sku ? { key: sku, label: sku, value: sku } : null;

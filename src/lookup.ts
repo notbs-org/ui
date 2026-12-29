@@ -1,6 +1,7 @@
 import {
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   inject,
   input,
@@ -39,8 +40,9 @@ export const lookupMinimum = 2;
 // location, user): hits come while typing from two characters on, after a
 // short pause; only the latest answer counts and a changed text drops the
 // earlier hits and the choice. Arrow keys, Enter and Escape work as in any
-// combobox; each hit shows a detail to compare. Free-entry fields stay
-// plain inputs.
+// combobox; each hit shows a detail to compare. A name or number typed in
+// full counts as chosen when the person leaves the field. Free-entry fields
+// stay plain inputs.
 @Component({
   selector: 'nabs-lookup',
   imports: [ActionIcon, HlmComboboxImports],
@@ -120,6 +122,9 @@ export class Lookup<T = unknown> {
   protected readonly searching = signal(false);
   private readonly typed = signal('');
   private readonly note = signal<string | null>(null);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** The person left the field before the search answered. */
+  private left = false;
   private timer?: number;
   private request?: AbortController;
   /** What the field shows: the choice, or the text something is created from. */
@@ -172,6 +177,13 @@ export class Lookup<T = unknown> {
   /** A changed text drops the earlier hits and the choice made from them. */
   protected type(text: string) {
     if (this.shown()?.label === text) return;
+    // Leaving the field empties the search while the text still stands in it.
+    this.left =
+      !text &&
+      !this.shown() &&
+      !!this.host.nativeElement.querySelector('input')?.value;
+    if (this.left && this.searching()) return;
+    if (this.left) this.chooseTyped();
     // Choosing a hit empties the search; the choice stays until new text.
     if (this.value() && text) this.value.set(null);
     if (text) this.edited.emit(text);
@@ -195,6 +207,16 @@ export class Lookup<T = unknown> {
         : (answer as LookupAnswer<T>);
       this.hits.set(hits ?? []);
       this.note.set(note ?? null);
+      if (!this.left) return;
+      this.chooseTyped();
+      this.typed.set('');
+      this.hits.set([]);
     }, lookupDelay);
+  }
+
+  private chooseTyped() {
+    const text = this.typed().trim().toLowerCase();
+    const same = this.hits().filter((hit) => hit.label.toLowerCase() === text);
+    if (same.length === 1) this.value.set(same[0]);
   }
 }
