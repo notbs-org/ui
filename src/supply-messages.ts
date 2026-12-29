@@ -5,7 +5,7 @@ export const supplyEn = {
     'Inventory has not reserved stock for this order line yet.',
   supplyUnavailable: 'The reservation could not be read. Try again later.',
   supplyReserved: 'Fully reserved',
-  supplyMissing: 'missing',
+  supplyMissing: 'not ready yet',
   supplyRequested: 'Still needed',
   supplyOrdered: 'Ordered by the customer',
   supplyShipped: 'Delivered',
@@ -27,7 +27,7 @@ export const supplyDe: Record<keyof typeof supplyEn, string> = {
   supplyUnavailable:
     'Die Reservierung konnte nicht gelesen werden. Versuche es später erneut.',
   supplyReserved: 'Vollständig reserviert',
-  supplyMissing: 'fehlen',
+  supplyMissing: 'noch nicht bereit',
   supplyRequested: 'Noch benötigt',
   supplyOrdered: 'Vom Kunden bestellt',
   supplyShipped: 'Geliefert',

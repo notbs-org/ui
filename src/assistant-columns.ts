@@ -137,6 +137,7 @@ const german: Readonly<Record<string, string>> = {
   'Recorded since': 'Erfasst seit',
   Reference: 'Referenz',
   'Reference quantity': 'Bezugsmenge',
+  'Cost in the reference': 'Kosten in der Referenz',
   'Reported by': 'Gemeldet von',
   Reserved: 'Reserviert',
   Revision: 'Revision',

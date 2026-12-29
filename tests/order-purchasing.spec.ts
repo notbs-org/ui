@@ -422,7 +422,9 @@ test('fixture: a purchase order later than the customer date is no all-clear', a
   await expect(main).toContainText(
     'Everything is ordered or in stock, but NM-1000 comes 6 days too late (Jan 12, 2027).',
   );
-  await expect(main).not.toContainText('Nothing is missing for this order.');
+  await expect(main).not.toContainText(
+    'Nothing has to be ordered for this order.',
+  );
   await expect(main).not.toContainText('Not ordered yet');
   await expect(
     main
@@ -883,7 +885,9 @@ test('fixture: drafted parts are not ordered yet', async ({
   const main = page.getByRole('main');
   await expect(main).toContainText('Not ordered yet, only drafted: 2');
   await expect(main).not.toContainText('Everything is ordered or in stock');
-  await expect(main).not.toContainText('Nothing is missing for this order.');
+  await expect(main).not.toContainText(
+    'Nothing has to be ordered for this order.',
+  );
 });
 
 test('fixture: an order that lies in stock shows no purchase steps', async ({
@@ -894,7 +898,7 @@ test('fixture: an order that lies in stock shows no purchase steps', async ({
   state.inStock = true;
   await visit(page, detail);
   const main = page.getByRole('main');
-  await expect(main).toContainText('Nothing is missing for this order.');
+  await expect(main).toContainText('Nothing has to be ordered for this order.');
   await expect(main).toContainText('No purchase orders were raised');
   await expect(
     main.getByRole('navigation', { name: 'Purchase order steps' }),

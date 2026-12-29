@@ -127,6 +127,8 @@ export const assemblyEn = {
     'The finished pieces are no longer in stock. Check the stock in the warehouse.',
   assemblyWhySerialUsed:
     'A serial number is already in use. Enter another one.',
+  assemblyWhySerialUnknown:
+    'A serial number is none of the finished pieces. Check it.',
   assemblyWhyFileStarted:
     'A product file is already started for this order. Finish it with its serial number.',
   assemblyNothingOpen:
@@ -287,6 +289,8 @@ export const assemblyDe: Record<keyof typeof assemblyEn, string> = {
     'Die fertigen Stück sind nicht mehr im Lager. Prüfe dort den Bestand.',
   assemblyWhySerialUsed:
     'Eine Seriennummer ist schon vergeben. Gib eine andere ein.',
+  assemblyWhySerialUnknown:
+    'Eine Seriennummer gehört zu keinem fertigen Stück. Prüfe sie.',
   assemblyWhyFileStarted:
     'Für diesen Auftrag ist schon eine Produktakte begonnen. Melde sie mit ihrer Seriennummer fertig.',
   assemblyNothingOpen:

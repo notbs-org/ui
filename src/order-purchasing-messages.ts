@@ -21,7 +21,7 @@ export const orderPurchasingEn = {
   orderPurchasingOrdered: 'Ordered',
   orderPurchasingMissing: 'Missing',
   orderPurchasingNotTracked: 'not tracked',
-  orderPurchasingNothingMissing: 'Nothing is missing for this order.',
+  orderPurchasingNothingMissing: 'Nothing has to be ordered for this order.',
   orderPurchasingAllLate: 'Everything is ordered or in stock, but {late}.',
   orderPurchasingOnlyDrafted:
     'Not ordered yet, only drafted: {parts}. Issue the purchase order and send it to the supplier.',
@@ -217,7 +217,8 @@ export const orderPurchasingDe: Record<keyof typeof orderPurchasingEn, string> =
     orderPurchasingOrdered: 'Bestellt',
     orderPurchasingMissing: 'Fehlt',
     orderPurchasingNotTracked: 'nicht geführt',
-    orderPurchasingNothingMissing: 'Für diesen Auftrag fehlt nichts.',
+    orderPurchasingNothingMissing:
+      'Für diesen Auftrag muss nichts bestellt werden.',
     orderPurchasingAllLate: 'Alles ist bestellt oder da, aber {late}.',
     orderPurchasingOnlyDrafted:
       'Noch nicht bestellt, nur im Entwurf: {parts}. Stelle die Bestellung aus und schicke sie an den Lieferanten.',

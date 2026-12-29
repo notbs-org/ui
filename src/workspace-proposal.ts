@@ -99,6 +99,7 @@ const commandTitles: Readonly<Record<Proposal['command'], Message>> = {
   assembly_completion: 'assistantProposalAssemblyCompletion',
   service_case: 'assistantProposalServiceCase',
   working_time: 'assistantProposalWorkingTime',
+  partner_note: 'assistantProposalNote',
   article_registration: 'assistantProposalArticle',
   partner_registration: 'assistantProposalPartner',
   record_tagging: 'assistantProposalTagging',
@@ -180,6 +181,10 @@ const decisionLabels: Partial<
   },
   service_case: {
     confirm: 'serviceCaseCreateFromMail',
+    cancel: 'assistantProposalCancel',
+  },
+  partner_note: {
+    confirm: 'assistantProposalNoteSave',
     cancel: 'assistantProposalCancel',
   },
   record_tagging: {

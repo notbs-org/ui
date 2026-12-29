@@ -2317,6 +2317,43 @@ test('fixture: prepared assembly commands render, confirm and open the assembly 
   expect(calls).toEqual([`POST ${confirmation}`]);
 });
 
+test('fixture: a prepared note with a reminder is saved with one click', async ({
+  page,
+}) => {
+  const prepared = (status = 'pending') => ({
+    ...quotationProposal(status),
+    command: 'partner_note',
+    summary: 'Note on Example GmbH, reminder on 2027-01-04: Clarify the length',
+    details: {
+      partner: { id: proposalId, name: 'Example GmbH', code: 'K-1' },
+      text: 'Clarify the length',
+      remind_on: '2027-01-04',
+    },
+    permission: 'master-data.partner.read',
+  });
+  await intercept(page, (route) =>
+    route.fulfill({
+      json: proposalAnswer({ answer: 'Prepared.', proposal: prepared() }),
+    }),
+  );
+  await routeProposal(page, (route) =>
+    route.fulfill({
+      status: 201,
+      json: {
+        proposal: prepared('confirmed'),
+        replayed: false,
+        result: { service: 'registry', status: 201, body: { id: proposalId } },
+      },
+    }),
+  );
+  const { prompt, panel } = await open(page, ['master-data.partner.read']);
+  await ask(prompt, 'Can you remind me of Example GmbH next Monday?');
+  const card = panel.getByRole('region', { name: 'Prepared: note' });
+  await expect(card).toContainText('reminder on 2027-01-04');
+  await card.getByRole('button', { name: 'Save note' }).click();
+  await expect(card.getByRole('status')).toBeVisible();
+});
+
 test('fixture: a prepared service case names the product and opens its file', async ({
   page,
 }) => {

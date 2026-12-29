@@ -49,6 +49,7 @@ export type ProposalCommand =
   | 'assembly_completion'
   | 'service_case'
   | 'working_time'
+  | 'partner_note'
   | 'article_registration'
   | 'partner_registration'
   | 'record_tagging'
@@ -242,6 +243,7 @@ const commands: readonly ProposalCommand[] = [
   'assembly_completion',
   'service_case',
   'working_time',
+  'partner_note',
   'article_registration',
   'partner_registration',
   'record_tagging',

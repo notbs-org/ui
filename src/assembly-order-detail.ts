@@ -87,6 +87,7 @@ const assemblyRefusals: Record<string, Message | undefined> = {
   already_installed: 'assemblyWhyInstalled',
   not_in_stock: 'assemblyWhyNotInStock',
   serial_number_used: 'assemblyWhySerialUsed',
+  serial_number_unknown: 'assemblyWhySerialUnknown',
   serial_number_count: 'assemblySerialsCount',
   product_file_started: 'assemblyWhyFileStarted',
 };
