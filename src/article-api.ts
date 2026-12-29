@@ -610,6 +610,34 @@ export class ArticleApi {
     return this.request('/v1/articles:register', article);
   }
 
+  /** The next free number of a series, such as MB-012 for MB-. Nothing is
+   * reserved. */
+  async nextSku(prefix: string): Promise<string | null> {
+    if (!this.credential()) return null;
+    try {
+      const response = await fetch(
+        `/v1/articles:next-sku?${new URLSearchParams({ prefix })}`,
+        {
+          headers: this.requestHeaders(),
+          redirect: 'error',
+          cache: 'no-store',
+          signal: AbortSignal.timeout(15000),
+        },
+      );
+      if (response.status !== 200) return null;
+      const value: unknown = await response.json();
+      return value &&
+        typeof value === 'object' &&
+        'sku' in value &&
+        typeof value.sku === 'string' &&
+        /^[A-Z0-9-]{1,32}$/.test(value.sku)
+        ? value.sku
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
   rename(article: Article, name: string): Promise<Result> {
     if (!this.canRenameArticles() || !this.credentialStillCurrent())
       return Promise.resolve({ error: 'denied' });

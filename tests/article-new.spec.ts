@@ -139,6 +139,22 @@ test('a new article is created with its stock unit and a purchase unit with conv
   await expect(vat).toHaveValue('7');
   await expect(page.getByText('A book: the reduced rate')).toBeVisible();
   await vat.selectOption('0');
+  // The next free number of the series that was begun.
+  await page.route('**/v1/articles:next-sku?prefix=*', (route) =>
+    route.fulfill({
+      json: {
+        sku: `${new URL(route.request().url()).searchParams.get('prefix')}012`,
+      },
+    }),
+  );
+  const number = page.getByLabel('Article no.');
+  const next = page.getByRole('button', { name: /^Next free number/ });
+  await number.fill('');
+  await expect(next).toBeDisabled();
+  await number.fill('MB-003');
+  await next.click();
+  await expect(number).toHaveValue('MB-012');
+  await expect(number).toBeFocused();
   await page.getByLabel('Article no.').fill('CABLE-TIE');
   await expect(vat).toHaveValue('0');
   await vat.selectOption('7');

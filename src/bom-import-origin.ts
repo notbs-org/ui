@@ -12,6 +12,7 @@ const filledText: Readonly<Record<string, Message>> = {
   kind: 'bomImportFilledKind',
   purchase_price: 'bomImportFilledPrice',
   preferred_supplier: 'bomImportFilledSupplier',
+  net_weight_kg: 'bomImportFilledWeight',
 };
 
 const fieldText: Readonly<Record<string, Message>> = {
@@ -19,6 +20,7 @@ const fieldText: Readonly<Record<string, Message>> = {
   kind: 'bomImportFieldKind',
   purchase_price: 'bomImportFieldPrice',
   preferred_supplier: 'bomImportFieldSupplier',
+  net_weight_kg: 'bomImportFieldWeight',
   commercial: 'bomImportFieldCommercial',
   structure: 'bomImportFieldStructure',
 };

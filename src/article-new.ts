@@ -272,21 +272,38 @@ type ClassChoice = { id: string; revision: number; name: string };
               </div>
               <div class="field">
                 <label hlmLabel for="sku">{{ t()('sku') }}</label>
-                <input
-                  hlmInput
-                  #sku
-                  id="sku"
-                  formControlName="sku"
-                  maxlength="32"
-                  required
-                  spellcheck="false"
-                  autocomplete="off"
-                  [attr.aria-invalid]="skuInvalid() || !!skuError()"
-                  [aria-describedby]="
-                    skuError() ? 'sku-error sku-hint' : 'sku-hint'
-                  "
-                  (input)="skuTyped = true"
-                />
+                <hlm-input-group>
+                  <input
+                    hlmInputGroupInput
+                    #sku
+                    id="sku"
+                    formControlName="sku"
+                    maxlength="32"
+                    required
+                    spellcheck="false"
+                    autocomplete="off"
+                    [attr.aria-invalid]="skuInvalid() || !!skuError()"
+                    [aria-describedby]="
+                      skuError() ? 'sku-error sku-hint' : 'sku-hint'
+                    "
+                    (input)="skuTyped = true"
+                  />
+                  @if (canProposeSku()) {
+                    <hlm-input-group-addon align="inline-end">
+                      <button
+                        hlmInputGroupButton
+                        size="icon-xs"
+                        type="button"
+                        [disabled]="busy() || series() === null"
+                        [hlmTooltip]="t()('articleNewNextSku')"
+                        [attr.aria-label]="t()('articleNewNextSku')"
+                        (click)="proposeSku()"
+                      >
+                        <nabs-action-icon action="nextNumber" />
+                      </button>
+                    </hlm-input-group-addon>
+                  }
+                </hlm-input-group>
                 @if (skuError(); as error) {
                   <small id="sku-error" class="error">{{ t()(error) }}</small>
                 }
@@ -1095,6 +1112,13 @@ export class ProductRegistration {
     return this.form.valid && !blank(this.form.controls.name.value);
   });
   /** A number that cannot be saved is named at the field while typing. */
+  protected readonly canProposeSku = this.api.canSearchArticles;
+  /** What the numbers of a series begin with: "MB-" of "MB-011", nothing for
+   * numbers of digits only. */
+  protected readonly series = computed(() => {
+    const typed = (this.values().sku ?? '').trim().toUpperCase();
+    return typed && !skuProblem(typed) ? typed.replace(/\d+$/, '') : null;
+  });
   protected readonly skuError = toSignal(
     this.form.controls.sku.valueChanges.pipe(map(skuProblem)),
     { initialValue: null },
@@ -1379,6 +1403,27 @@ export class ProductRegistration {
     );
   }
 
+  protected async proposeSku() {
+    const series = this.series();
+    if (series === null) return;
+    const before = this.form.controls.sku.value;
+    const context = this.api.scopedContext();
+    const sku = await this.api.nextSku(series);
+    // Typed on meanwhile, or another company: the proposal is out of date.
+    if (
+      context !== this.api.scopedContext() ||
+      before !== this.form.controls.sku.value
+    )
+      return;
+    if (!sku) {
+      this.status.set('unavailable');
+      return;
+    }
+    this.status.set(null);
+    this.skuTyped = true;
+    this.form.controls.sku.setValue(sku);
+    this.skuField()?.nativeElement.focus();
+  }
   protected skuInvalid() {
     return (
       this.status() === 'duplicate' ||

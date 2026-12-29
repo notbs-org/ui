@@ -1773,6 +1773,17 @@ export function createSimulation(origin = 'http://127.0.0.1:4200') {
       return scoped(['master-data.unit.read'], () =>
         reply(unitList(prefersGerman(request.headers['accept-language']))),
       );
+    if (get && path === '/v1/articles:next-sku')
+      return scoped(['master-data.article.read'], () => {
+        const prefix = url.searchParams.get('prefix') ?? '';
+        const digits = records
+          .filter((found) => found.sku.startsWith(prefix))
+          .map((found) => found.sku.slice(prefix.length))
+          .filter((rest) => /^\d{1,15}$/.test(rest))
+          .sort((a, b) => Number(b) - Number(a))[0];
+        const next = String(Number(digits ?? 0) + 1);
+        reply({ sku: prefix + next.padStart(digits?.length ?? 3, '0') });
+      });
     if (method === 'POST' && path === '/v1/articles:register')
       return scoped(['master-data.article.register'], async () => {
         const body = await json(request);
