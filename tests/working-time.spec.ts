@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { workingTime } from '../scripts/mock/working-time.mjs';
+import { workloadScenario } from '../scripts/mock/workload.mjs';
 import { twoLineOrder } from '../scripts/mock/two-line-order.mjs';
 import { openFixtureWorkspace, scope } from './support/fixture';
 
@@ -17,16 +18,18 @@ async function open(
   origin: string | undefined,
   permissions: string[],
   work = workingTime([order]),
+  plan?: ReturnType<typeof workloadScenario>,
 ) {
   await openFixtureWorkspace(page, origin, permissions, (route, url) => {
     const request = route.request();
-    const answer = work.handle(
+    const [method, body] = [
       request.method(),
-      url.pathname,
-      url.searchParams,
       request.postDataJSON() as unknown,
-      { permissions },
-    );
+    ];
+    const answer =
+      work.handle(method, url.pathname, url.searchParams, body, {
+        permissions,
+      }) ?? plan?.handle(method, url.pathname, body, { permissions });
     return answer
       ? route.fulfill({ status: answer.status, json: answer.json })
       : undefined;
@@ -428,4 +431,45 @@ test('fixture: an assembly built beforehand is found by its name like an order',
   await expect(
     header.getByRole('button', { name: /^Working on/ }),
   ).toContainText('BG-4002');
+});
+
+test('fixture: a time is recorded on a work step, and corrected to the whole order', async ({
+  page,
+  baseURL,
+}) => {
+  const plan = workloadScenario([{ ...order, customer: order.label }]);
+  const work = workingTime([order], null, plan.jobs);
+  work.book(order, 0, 60);
+  await open(
+    page,
+    baseURL,
+    [record, 'manufacturing.workload.read'],
+    work,
+    plan,
+  );
+  await page
+    .getByRole('navigation', { name: 'Modules' })
+    .getByRole('link', { name: 'Working time' })
+    .click();
+  const main = page.getByRole('main');
+  await main
+    .getByRole('button', { name: /^SO-12.*Record on/ })
+    .first()
+    .click();
+  const box = page.getByRole('dialog');
+  await box.getByLabel(/^Work step/).selectOption('Turning');
+  await box.getByRole('button', { name: '2 h', exact: true }).click();
+  await expect(main).toContainText('Total 3:00 h');
+  const booked = main.getByRole('button', {
+    name: /Turning.*2:00 h.*Correct$/,
+  });
+  await booked.click();
+  await expect(box.getByLabel(/^Work step/)).toHaveValue(
+    plan.jobs()[0].steps[0].id,
+  );
+  await box.getByLabel(/^Work step/).selectOption('The whole order');
+  await box.getByRole('button', { name: 'Save' }).click();
+  await expect(box).toHaveCount(0);
+  await expect(booked).toHaveCount(0);
+  await expect(main).toContainText('Total 3:00 h');
 });

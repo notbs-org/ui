@@ -23,6 +23,7 @@ import { RecordLink } from './record-link';
 import { Feedback, StatusLabel } from './ui';
 import { Values } from './values';
 import {
+  readOrderSteps,
   readWorkload,
   reportStep,
   stepAssemblies,
@@ -37,6 +38,8 @@ import {
   type Workload,
 } from './workload-api';
 import { WorkStepsDialog } from './work-steps-dialog';
+import { WorkingTime } from './working-time';
+import { clock, readWorkOnRecord, type WorkOnRecord } from './working-time-api';
 
 /** The work steps of one order in their order, each reported as begun and as
  * done with one click. */
@@ -78,6 +81,15 @@ import { WorkStepsDialog } from './work-steps-dialog';
                 @if (step.built; as built) {
                   <span class="tabular-nums">{{ progress(built) }}</span>
                 }
+                @if (booked(step); as own) {
+                  @if (own.over) {
+                    <nabs-status-label tone="warning">{{
+                      own.text
+                    }}</nabs-status-label>
+                  } @else {
+                    <span class="tabular-nums">{{ own.text }}</span>
+                  }
+                }
                 @for (own of assemblies(step); track own.id) {
                   <nabs-record-link kind="assembly-order" [ref]="own.id">{{
                     own.number
@@ -87,7 +99,44 @@ import { WorkStepsDialog } from './work-steps-dialog';
             </div>
             <span class="tabular-nums">{{ amount(step) }}</span>
             <span class="min-w-44 text-sm tabular-nums">{{ when(step) }}</span>
-            <span class="flex min-w-36 flex-wrap justify-end gap-2">
+            <span
+              class="flex min-w-36 flex-wrap justify-end gap-2 max-sm:justify-start"
+            >
+              @if (here(step)) {
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  class="tabular-nums"
+                  [disabled]="busy()"
+                  [title]="t()('workingTimeStopHint')"
+                  [attr.aria-label]="
+                    t()('workingTimeStopHint') +
+                    ' · ' +
+                    clock(work.minutes()) +
+                    ' · ' +
+                    step.title
+                  "
+                  (click)="stop()"
+                >
+                  <nabs-action-icon action="pause" />
+                  {{ clock(work.minutes()) }}
+                </button>
+              } @else if (records() && !step.external_days && !finished(step)) {
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  [disabled]="busy()"
+                  [title]="t()('workingTimeNow')"
+                  [attr.aria-label]="t()('workingTimeNow') + ': ' + step.title"
+                  (click)="start(step)"
+                >
+                  <nabs-action-icon action="timer" />
+                </button>
+              }
               @if (step.done) {
                 @if (mayReport()) {
                   <button
@@ -226,6 +275,9 @@ import { WorkStepsDialog } from './work-steps-dialog';
     } @else {
       <p class="m-0 text-muted-foreground">{{ t()('workStepsNone') }}</p>
     }
+    @if (rest(); as text) {
+      <p class="m-0 text-sm text-muted-foreground tabular-nums">{{ text }}</p>
+    }
     <nabs-feedback tone="error" [message]="problem() ? t()(problem()!) : ''" />
     @if (mayWrite()) {
       <button
@@ -269,12 +321,68 @@ export class WorkSteps {
   protected readonly wrongDay = signal(false);
   protected readonly today = isoDay(new Date());
   private readonly closed = new AbortController();
+  protected readonly work = inject(WorkingTime);
+  protected readonly clock = clock;
+  /** Hours are recorded for orders only, by whoever records their time. */
+  protected readonly records = computed(
+    () => this.job().kind === 'order' && this.work.available(),
+  );
+  private readonly hours = workedOn(() =>
+    this.records() ? this.job().id : null,
+  );
+  /** Hours on the order that belong to none of these steps. */
+  protected readonly rest = computed(() => {
+    const read = this.hours();
+    const own = new Set(this.job().steps.map(({ id }) => id));
+    const minutes = (read?.steps ?? [])
+      .filter(({ id }) => own.has(id))
+      .reduce((left, step) => left - step.minutes, read?.minutes ?? 0);
+    return own.size && minutes
+      ? this.t()('workStepHoursElse').replace('{time}', clock(minutes))
+      : '';
+  });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.closed.abort());
     this.day.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.wrongDay.set(false));
+  }
+
+  protected booked(step: PlannedStep) {
+    return bookedText(step, this.hours(), this.t(), this.format());
+  }
+
+  protected here({ id }: PlannedStep) {
+    const subject = this.work.running()?.subject;
+    return subject?.id === this.job().id && subject.step?.id === id;
+  }
+
+  /** Whoever works on a step has begun it. */
+  protected async start(step: PlannedStep) {
+    const { id } = this.job();
+    if (
+      (await this.clocked(
+        this.work.start({ kind: 'sales_order', id, number: null, step }),
+      )) &&
+      this.mayReport() &&
+      !step.begun
+    )
+      await this.report(step, { begun: true });
+  }
+
+  protected stop() {
+    return this.clocked(this.work.stop());
+  }
+
+  private async clocked(write: Promise<Message | null>) {
+    this.busy.set(true);
+    this.problem.set(null);
+    const problem = await write;
+    if (this.closed.signal.aborted) return false;
+    this.busy.set(false);
+    this.problem.set(problem);
+    return !problem;
   }
 
   protected readonly startIcon = ({ external_days }: PlannedStep) =>
@@ -367,10 +475,54 @@ export class WorkSteps {
   }
 }
 
+/** The hours recorded for a step beside those planned for it. */
+function bookedText(
+  step: PlannedStep,
+  read: WorkOnRecord | null,
+  t: (message: Message) => string,
+  format: ReturnType<Values['format']>,
+) {
+  const minutes = read?.steps.find(({ id }) => id === step.id)?.minutes;
+  if (!minutes) return null;
+  const planned = Number(step.total_hours ?? step.hours ?? 0);
+  const time = clock(minutes);
+  return planned
+    ? {
+        text: t('workStepBooked')
+          .replace('{time}', time)
+          .replace('{planned}', format.quantity(String(planned), 'H')),
+        over: minutes > planned * 60,
+      }
+    : { text: t('workingTimeBooked').replace('{time}', time), over: false };
+}
+
+/** The hours recorded for an order, read again with every change. */
+function workedOn(order: () => string | null) {
+  const api = inject(ArticleApi);
+  const work = inject(WorkingTime);
+  const hours = signal<WorkOnRecord | null>(null);
+  const id = computed(order);
+  effect((onCleanup) => {
+    work.changed();
+    const own = id();
+    if (!own) return hours.set(null);
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
+    void readWorkOnRecord('sales_order', own, {
+      headers: api.requestHeaders(),
+      signal: controller.signal,
+    }).then((read) => {
+      if (!controller.signal.aborted)
+        hours.set(read.kind === 'ok' ? read.value : null);
+    });
+  });
+  return hours;
+}
+
 /** The work steps on the order's own page. */
 @Component({
   selector: 'nabs-order-work-steps',
-  imports: [ActionIcon, Feedback, HlmButton, WorkSteps],
+  imports: [ActionIcon, Feedback, HlmButton, StatusLabel, WorkSteps],
   template: `
     @let read = loaded();
     @if (read === 'busy') {
@@ -397,6 +549,22 @@ export class WorkSteps {
       />
     } @else {
       <nabs-feedback [message]="t()('workStepsClosed')" />
+      @if (past().length) {
+        <ul class="m-0 mt-3 grid list-none gap-2 p-0">
+          @for (own of past(); track own.id) {
+            <li class="flex flex-wrap items-center gap-x-4">
+              <span class="font-semibold">{{ own.title }}</span>
+              @if (own.over) {
+                <nabs-status-label tone="warning">{{
+                  own.text
+                }}</nabs-status-label>
+              } @else {
+                <span class="tabular-nums">{{ own.text }}</span>
+              }
+            </li>
+          }
+        </ul>
+      }
     }
   `,
 })
@@ -413,8 +581,39 @@ export class OrderWorkSteps {
       ? read.jobs.find(({ id }) => id === this.orderId())
       : undefined;
   });
+  private readonly format = inject(Values).format;
+  private readonly work = inject(WorkingTime);
+  /** Nothing is left to do: what remains is how long it took. */
+  private readonly closedOrder = computed(() =>
+    typeof this.loaded() === 'object' && !this.job() && this.work.available()
+      ? this.orderId()
+      : null,
+  );
+  private readonly hours = workedOn(this.closedOrder);
+  private readonly planned = signal<readonly PlannedStep[]>([]);
+  protected readonly past = computed(() =>
+    (this.hours()?.steps ?? []).flatMap(({ id, title }) => {
+      const step = this.planned().find((own) => own.id === id) ?? { id, title };
+      const own = bookedText(step, this.hours(), this.t(), this.format());
+      return own ? [{ id, title, ...own }] : [];
+    }),
+  );
 
   constructor() {
+    effect((onCleanup) => {
+      const id = this.closedOrder();
+      this.planned.set([]);
+      if (!id) return;
+      const controller = new AbortController();
+      onCleanup(() => controller.abort());
+      void readOrderSteps(id, {
+        headers: this.api.requestHeaders(),
+        signal: controller.signal,
+      }).then((read) => {
+        if (!controller.signal.aborted && read.kind === 'ok')
+          this.planned.set(read.value);
+      });
+    });
     effect((onCleanup) => {
       this.orderId();
       this.attempt();

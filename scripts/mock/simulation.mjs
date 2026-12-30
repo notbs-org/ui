@@ -530,6 +530,16 @@ function initialScenario(mode) {
     session.actor_id,
     session.display_name,
   );
+  const workload = workloadScenario(
+    [
+      [orderNumber, salesOrder],
+      ['SO-00000002', multiLineOrder],
+    ].map(([number, order]) => ({
+      id: order.id,
+      number,
+      customer: customer.name,
+    })),
+  );
   return {
     mode,
     catalog,
@@ -589,16 +599,7 @@ function initialScenario(mode) {
     ),
     ranking: searchRanking(),
     mcp: mcpAccess(),
-    workload: workloadScenario(
-      [
-        [orderNumber, salesOrder],
-        ['SO-00000002', multiLineOrder],
-      ].map(([number, order]) => ({
-        id: order.id,
-        number,
-        customer: customer.name,
-      })),
-    ),
+    workload,
     workingTime: workingTime(
       [
         [orderNumber, salesOrder],
@@ -610,6 +611,7 @@ function initialScenario(mode) {
         label: customer.name,
       })),
       { id: session.actor_id, name: session.display_name },
+      workload.jobs,
     ),
     modelPolicy: initialModelPolicy(mode),
     documents,

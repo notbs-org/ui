@@ -88,6 +88,8 @@ export const workingTimeEn = {
   workingTimeDays: 'Days of the week',
   workingTimeDragHint: 'Drag it onto a day, or click it for the chosen day.',
   workingTimeTapHint: 'Choose the day above, then tap your work.',
+  workingTimeStep: 'Work step (optional)',
+  workingTimeStepNone: 'The whole order',
   workingTimeOther: 'Other duration, e.g. 1:30',
   workingTimeFromNow: 'I am working on it from now on',
   workingTimeView: 'View',
@@ -188,6 +190,8 @@ export const workingTimeDe: Record<keyof typeof workingTimeEn, string> = {
   workingTimeDragHint:
     'Zieh es auf einen Tag oder klick es an für den gewählten Tag.',
   workingTimeTapHint: 'Wähl oben den Tag und tipp dann deine Arbeit an.',
+  workingTimeStep: 'Arbeitsschritt (freiwillig)',
+  workingTimeStepNone: 'Der ganze Auftrag',
   workingTimeOther: 'Andere Dauer, z. B. 1:30',
   workingTimeFromNow: 'Ab jetzt arbeite ich daran',
   workingTimeView: 'Ansicht',

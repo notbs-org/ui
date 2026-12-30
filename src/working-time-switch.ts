@@ -21,6 +21,7 @@ import { Feedback } from './ui';
 import { WorkingTime } from './working-time';
 import {
   clock,
+  workAbout,
   workKey,
   workLink,
   workName,
@@ -58,8 +59,8 @@ import { workFound } from './working-time-orders';
             } @else {
               <span class="font-semibold">{{ name(now.subject) }}</span>
             }
-            @if (now.subject.number) {
-              <span class="block text-sm">{{ now.subject.label }}</span>
+            @if (about(now.subject); as text) {
+              <span class="block text-sm">{{ text }}</span>
             }
             <span class="block text-sm text-muted-foreground">{{
               since()
@@ -152,9 +153,9 @@ import { workFound } from './working-time-orders';
             <nabs-action-icon action="play" />
             <span class="min-w-0 [overflow-wrap:anywhere]"
               >{{ name(subject) }}
-              @if (subject.number && subject.label) {
+              @if (about(subject); as text) {
                 <span class="font-normal text-muted-foreground">{{
-                  subject.label
+                  text
                 }}</span>
               }
             </span>
@@ -173,6 +174,7 @@ export class WorkingTimeSwitch {
   protected readonly t = this.preferences.t;
   protected readonly clock = clock;
   protected readonly name = workName;
+  protected readonly about = workAbout;
   protected readonly key = workKey;
   protected readonly link = workLink;
   protected readonly busy = signal(false);

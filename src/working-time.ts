@@ -28,6 +28,7 @@ import {
   type RunningWork,
   type WorkEntry,
   type WorkLeft,
+  type WorkNamed,
   type WorkSubject,
   sameWork,
 } from './working-time-api';
@@ -151,7 +152,7 @@ export class WorkingTime {
   }
 
   /** Null when it worked, else what to tell the person. */
-  start(work: Pick<WorkSubject, 'kind' | 'id' | 'number'>) {
+  start(work: WorkNamed) {
     const subject = sameWork(work);
     if (!subject) return Promise.resolve('workingTimeUnknown' as const);
     return this.once(

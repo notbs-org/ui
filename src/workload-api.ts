@@ -358,6 +358,17 @@ export const stepInputs = (job: Job): StepInput[] =>
     return input;
   });
 
+/** The steps of one order, also of one with nothing left to do. */
+export const readOrderSteps = (order: string, call: OwnerCall) =>
+  ownerRead(
+    `${path}/orders/${encodeURIComponent(order)}/steps`,
+    call,
+    (value) =>
+      object(value) && list(value['steps'], step)
+        ? (value['steps'] as unknown as PlannedStep[])
+        : null,
+  );
+
 export const saveSteps = (
   { id, revision }: Pick<Job, 'id' | 'revision'>,
   steps: StepInput[],

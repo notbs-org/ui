@@ -32,6 +32,7 @@ import { Preferences } from './preferences';
 import { WorkingTime } from './working-time';
 import {
   clock,
+  workAbout,
   workKey,
   workName,
   workNameShort,
@@ -87,6 +88,7 @@ export class WorkingTimeWeek {
   protected readonly t = this.preferences.t;
   protected readonly clock = clock;
   protected readonly name = workNameShort;
+  protected readonly about = workAbout;
   protected readonly key = workKey;
   protected readonly color = workColor;
   private readonly book = viewChild.required(WorkingTimeBook);

@@ -101,6 +101,7 @@ ul {
 .day {
   display: grid;
   grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.4rem;
   min-block-size: 24rem;
   padding: 0.35rem;
@@ -142,11 +143,13 @@ ul {
 }
 .blocks {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.4rem;
   align-content: start;
 }
 .entry {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.4rem;
   align-content: start;
   padding: 0.4rem 0.5rem;

@@ -34,6 +34,9 @@
             <div class="entry running" [style.--work]="color[now.subject.kind]">
               <button type="button" class="face" (click)="change(now)">
                 <strong>{{ name(now.subject) }}</strong>
+                @if (now.subject.step; as step) {
+                  <span class="about">{{ step.title }}</span>
+                }
                 <span class="tabular-nums"
                   >{{ clock(work.minutes()) }} h …</span
                 >
@@ -42,6 +45,7 @@
                 hlmBtn
                 type="button"
                 size="sm"
+                class="min-w-0 px-1"
                 [title]="t()('workingTimeStopHint')"
                 (click)="stop()"
               >
@@ -63,8 +67,8 @@
             >
               <button type="button" class="face" (click)="correct.emit(entry)">
                 <strong>{{ name(entry.subject) }}</strong>
-                @if (entry.subject.number && entry.subject.label) {
-                  <span class="about">{{ entry.subject.label }}</span>
+                @if (about(entry.subject); as text) {
+                  <span class="about">{{ text }}</span>
                 }
                 @if (entry.note) {
                   <span class="about">{{ entry.note }}</span>
@@ -129,8 +133,8 @@
               <div class="text">
                 <button type="button" class="pick" (click)="ask(subject)">
                   <strong>{{ name(subject) }}</strong>
-                  @if (subject.number && subject.label) {
-                    <span class="about">{{ subject.label }}</span>
+                  @if (about(subject); as text) {
+                    <span class="about">{{ text }}</span>
                   }
                   <span class="sr-only">{{ cardHint() }}</span>
                 </button>

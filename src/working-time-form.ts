@@ -1,4 +1,11 @@
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -23,6 +30,7 @@ import {
   type WorkSubject,
 } from './working-time-api';
 import { WorkFinder } from './working-time-orders';
+import { WorkStepSelect } from './working-time-step';
 
 const hit = (value: WorkSubject): LookupHit<WorkSubject> => ({
   key: workKey(value),
@@ -54,6 +62,7 @@ export interface WorkToCorrect {
     HlmLabel,
     Lookup,
     ReactiveFormsModule,
+    WorkStepSelect,
   ],
   template: `
     <hlm-dialog>
@@ -88,6 +97,13 @@ export interface WorkToCorrect {
               [(value)]="what"
             />
           </div>
+          @if (what()?.value; as order) {
+            <nabs-work-step-select
+              inputId="working-time-step"
+              [order]="order"
+              [(step)]="step"
+            />
+          }
           <div class="grid gap-3 sm:grid-cols-2">
             <div class="grid content-start gap-1.5">
               <label hlmLabel for="working-time-duration">{{
@@ -173,6 +189,8 @@ export class WorkingTimeForm {
   protected readonly busy = signal(false);
   protected readonly problem = signal<Message | null>(null);
   protected readonly what = signal<LookupHit<WorkSubject> | null>(null);
+  /** Another order has other steps. */
+  protected readonly step = linkedSignal(() => this.what()?.value.step);
   private readonly finder = inject(WorkFinder);
   protected readonly search = async (text: string, signal: AbortSignal) =>
     (await this.finder.find(text, signal)).map(hit);
@@ -211,7 +229,9 @@ export class WorkingTimeForm {
       return this.wrong('day', 'workingTimeInvalid');
     if (day !== item.day && day > isoDay(new Date()))
       return this.wrong('day', 'workingTimeFuture');
-    const subject = what === item.subject ? null : sameWork(what);
+    const now = { ...what, step: this.step() };
+    const subject =
+      workKey(now) === workKey(item.subject) ? null : sameWork(now);
     const change = {
       ...(subject ? { subject } : {}),
       ...(day === item.day ? {} : { day }),

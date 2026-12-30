@@ -23,10 +23,12 @@ import {
   lasting,
   parseMinutes,
   workName,
+  type WorkStep,
   type WorkSubject,
 } from './working-time-api';
 import { WorkBadge } from './working-time-badge';
 import { WorkFacts } from './working-time-facts';
+import { WorkStepSelect } from './working-time-step';
 
 /** How long on this day? One click records it. */
 @Component({
@@ -41,6 +43,7 @@ import { WorkFacts } from './working-time-facts';
     ReactiveFormsModule,
     WorkBadge,
     WorkFacts,
+    WorkStepSelect,
   ],
   template: `
     <hlm-dialog>
@@ -62,6 +65,11 @@ import { WorkFacts } from './working-time-facts';
               <p hlmDialogDescription>{{ dayName() }}</p>
             </div>
           </div>
+          <nabs-work-step-select
+            inputId="working-time-book-step"
+            [order]="work"
+            [(step)]="step"
+          />
           <div class="grid grid-cols-3 gap-2">
             @for (hours of offered; track hours) {
               <button
@@ -132,6 +140,7 @@ export class WorkingTimeBook {
   protected readonly name = workName;
   protected readonly offered = [2, 4, 8];
   protected readonly subject = signal<WorkSubject | null>(null);
+  protected readonly step = signal<WorkStep | undefined>(undefined);
   private readonly day = signal('');
   protected readonly today = computed(() => this.day() === isoDay(new Date()));
   protected readonly dayName = computed(() =>
@@ -156,6 +165,7 @@ export class WorkingTimeBook {
   open(subject: WorkSubject, day: string) {
     this.id = crypto.randomUUID();
     this.subject.set(subject);
+    this.step.set(subject.step);
     this.day.set(day);
     this.duration.setValue('');
     this.problem.set(null);
@@ -172,7 +182,7 @@ export class WorkingTimeBook {
     void this.send(
       this.work.add({
         id: this.id,
-        subject: subject,
+        subject: { ...subject, step: this.step() },
         day: this.day(),
         minutes,
       }),
@@ -181,7 +191,8 @@ export class WorkingTimeBook {
 
   protected start() {
     const subject = this.subject();
-    if (subject && !this.busy()) void this.send(this.work.start(subject));
+    if (subject && !this.busy())
+      void this.send(this.work.start({ ...subject, step: this.step() }));
   }
 
   private async send(write: Promise<Message | null>) {

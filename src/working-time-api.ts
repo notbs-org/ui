@@ -18,17 +18,23 @@ export type WorkRecordKind =
   | 'service_case'
   /** An article with a bill of materials, built beforehand. */
   | 'assembly';
+/** A work step of an order, as it was called when the work was recorded. */
+export interface WorkStep {
+  id: string;
+  title: string;
+}
 export interface WorkSubject {
   /** `other`: one's own words, recorded before that ended. */
   kind: WorkRecordKind | 'other';
   id: string | null;
   number: string | null;
   label: string;
+  step?: WorkStep;
 }
 /** A record by its id or number. */
-export type WorkOn =
-  | { kind: WorkRecordKind; id: string }
-  | { kind: WorkRecordKind; number: string };
+export type WorkOn = { kind: WorkRecordKind; step?: string } & (
+  { id: string } | { number: string }
+);
 
 export interface RunningWork {
   id: string;
@@ -66,6 +72,8 @@ export interface WorkList {
 export interface WorkOnRecord {
   minutes: number;
   people: { name: string; minutes: number }[];
+  /** The hours by work step; those without one are only in the sum. */
+  steps: (WorkStep & { minutes: number })[];
 }
 
 type Fields = Record<string, unknown>;
@@ -84,13 +92,21 @@ const kinds = [
   'other',
 ];
 
+function decodeStep(value: unknown): WorkStep | null {
+  if (!object(value)) return null;
+  const [id, title] = [text(value['id']), text(value['title'])];
+  return id && title ? { id, title } : null;
+}
+
 function decodeSubject(value: unknown): WorkSubject | null {
   if (!object(value) || !kinds.includes(value['kind'] as string)) return null;
+  const step = decodeStep(value['step']);
   return {
     kind: value['kind'] as WorkSubject['kind'],
     id: text(value['id']),
     number: text(value['number']),
     label: text(value['label']) ?? '',
+    ...(step ? { step } : {}),
   };
 }
 
@@ -235,6 +251,12 @@ export const readWorkOnRecord = (
                 name: text(person['name']) ?? '–',
                 minutes: count(person['minutes']) ? person['minutes'] : 0,
               })),
+            steps: (Array.isArray(value['steps']) ? value['steps'] : [])
+              .filter(object)
+              .flatMap((own) => {
+                const [step, minutes] = [decodeStep(own), own['minutes']];
+                return step && count(minutes) ? [{ ...step, minutes }] : [];
+              }),
           }
         : null,
   );
@@ -264,21 +286,23 @@ export function workNumbers(
   });
 }
 
+export type WorkNamed = Pick<WorkSubject, 'kind' | 'id' | 'number' | 'step'>;
 /** The same work again; null for one's own words from before. */
-export function sameWork({
-  kind,
-  id,
-  number,
-}: Pick<WorkSubject, 'kind' | 'id' | 'number'>): WorkOn | null {
+export function sameWork({ kind, id, number, step }: WorkNamed): WorkOn | null {
   if (kind === 'other') return null;
-  if (id) return { kind, id };
-  return number ? { kind, number } : null;
+  const on = step ? { kind, step: step.id } : { kind };
+  if (id) return { ...on, id };
+  return number ? { ...on, number } : null;
 }
 
-export const workKey = ({ kind, id, number, label }: WorkSubject) =>
-  `${kind}:${id ?? number ?? label.toLowerCase()}`;
+export const workKey = ({ kind, id, number, label, step }: WorkSubject) =>
+  `${kind}:${id ?? number ?? label.toLowerCase()}${step ? `:${step.id}` : ''}`;
 
 export const workName = ({ number, label }: WorkSubject) => number ?? label;
+
+/** What stands beside the number: the work step, then whom or what it is for. */
+export const workAbout = ({ number, label, step }: WorkSubject) =>
+  number ? [step?.title, label].filter(Boolean).join(' · ') : '';
 
 /** `SO-12`, where there is little room. */
 export const workNameShort = (subject: WorkSubject) =>

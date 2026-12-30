@@ -7,8 +7,8 @@ const day = (offset = 0) =>
   new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
 /** `records` names orders, assembly orders and service cases:
- * `{kind, id, number, label}`. */
-export function workingTime(records = [], person = null) {
+ * `{kind, id, number, label}`; `jobs` are those of the workload. */
+export function workingTime(records = [], person = null, jobs = () => []) {
   const functions = {
     revision: 1,
     warehouse: true,
@@ -30,13 +30,18 @@ export function workingTime(records = [], person = null) {
       ...entries.filter(({ id, day }) => id !== entry.id && day === entry.day),
       entry,
     ]);
-  const named = ({ kind, id, number, label }) =>
-    kind === 'other'
-      ? { kind, label }
-      : records.find(
-          (known) =>
-            known.kind === kind && (known.id === id || known.number === number),
-        );
+  const named = ({ kind, id, number, label, step: wanted }) => {
+    if (kind === 'other') return { kind, label };
+    const found = records.find(
+      (known) =>
+        known.kind === kind && (known.id === id || known.number === number),
+    );
+    if (!found || !wanted) return found;
+    const step = jobs()
+      .find((job) => job.id === found.id)
+      ?.steps.find((own) => own.id === wanted);
+    return step && { ...found, step: { id: step.id, title: step.title } };
+  };
   const end = () => {
     if (!running) return null;
     const minutes = minutesOf(running);
@@ -115,6 +120,12 @@ export function workingTime(records = [], person = null) {
             minutes: sum(on),
             own_minutes: sum(on),
             running: running?.subject.id === record[2] ? 1 : 0,
+            steps: [
+              ...Map.groupBy(
+                on.filter(({ subject }) => subject.step),
+                ({ subject }) => subject.step.id,
+              ).values(),
+            ].map((own) => ({ ...own[0].subject.step, minutes: sum(own) })),
           },
         };
       }
@@ -143,7 +154,10 @@ export function workingTime(records = [], person = null) {
       if (body?.subject && !subject) return { status: 404 };
       if (requested === `${path}:favourite`) {
         favourites = favourites.filter(
-          ({ id, label }) => id !== subject.id || label !== subject.label,
+          ({ id, label, step }) =>
+            id !== subject.id ||
+            label !== subject.label ||
+            step?.id !== subject.step?.id,
         );
         if (body.favourite) favourites.push(subject);
         return { status: 200, json: { favourites } };

@@ -25,6 +25,7 @@ import { WorkingTimeForm } from './working-time-form';
 import {
   clock,
   readWork,
+  workAbout,
   workLink,
   workName,
   type WorkEntry,
@@ -286,7 +287,7 @@ export class WorkingTimePage {
           key: 'about',
           label: t('workingTimeAbout'),
           value: (row) =>
-            [row.subject.number ? row.subject.label : '', row.note ?? '']
+            [workAbout(row.subject), row.note ?? '']
               .filter(Boolean)
               .join(' · ') || '–',
           summary: 'title',

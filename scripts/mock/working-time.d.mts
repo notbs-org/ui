@@ -3,10 +3,12 @@ export interface WorkRecord {
   id?: string;
   number?: string;
   label: string;
+  step?: { id: string; title: string };
 }
 export function workingTime(
   records?: WorkRecord[],
   person?: { id: string; name: string } | null,
+  jobs?: () => { id: string; steps: { id: string; title: string }[] }[],
 ): {
   begin(subject: WorkRecord, minutes?: number): void;
   book(

@@ -384,6 +384,11 @@ export function workloadScenario(orders = [], now = Date.now()) {
         /^\/v1\/manufacturing\/workload\/orders\/([^/]+)\/steps(\/([^/]+)\/(done|begun))?$/.exec(
           path,
         ) ?? [];
+      if (order && !stepId && method === 'GET') {
+        const own = jobs.find(({ id }) => id === order);
+        if (!may('workload.read')) return { status: 403 };
+        return own ? { status: 200, json: view(own) } : { status: 404 };
+      }
       if (!order || method !== 'PUT') return null;
       if (!may('workload.write') && !(stepId && may('workload.report')))
         return { status: 403 };

@@ -9,7 +9,7 @@ export function workloadScenario(
     id: string;
     number?: string;
     revision: number;
-    steps: Record<string, unknown>[];
+    steps: ({ id: string; title: string } & Record<string, unknown>)[];
   }[];
   plant(): { revision: number; groups: Record<string, unknown>[] };
   handle(

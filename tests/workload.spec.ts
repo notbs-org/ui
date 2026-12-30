@@ -19,14 +19,25 @@ async function open(
 ) {
   await page.clock.install({ time: now });
   const plan = workloadScenario([], now.getTime());
-  const company = workingTime();
+  const company = workingTime(
+    plan.jobs().map(({ id, number }) => ({
+      kind: 'sales_order',
+      id,
+      number,
+      label: '',
+    })),
+    null,
+    plan.jobs,
+  );
   await openFixtureWorkspace(page, origin, permissions, (route, url) => {
     const request = route.request();
     const body = request.postDataJSON() as unknown;
     const grant = { permissions };
     const answer =
       plan.handle(request.method(), url.pathname, body, grant) ??
-      (url.pathname === '/v1/registry/functions'
+      (/^\/v1\/(registry\/functions$|workspace\/working-time)/.test(
+        url.pathname,
+      )
         ? company.handle(
             request.method(),
             url.pathname,
@@ -73,7 +84,7 @@ test('fixture: the week that is too full names its orders, and a step is reporte
   });
   await steps.click();
   await page
-    .getByRole('button', { name: 'Report “5-axis milling” as done' })
+    .getByRole('button', { name: 'Report as done: 5-axis milling' })
     .click();
   await expect(
     page.getByRole('button', { name: '5-axis milling, week 52: 37% planned' }),
@@ -96,7 +107,7 @@ test('fixture: whoever may only report leaves the plan as it is', async ({
     .click();
   await expect(page.getByRole('button', { name: 'Edit steps' })).toHaveCount(0);
   await page
-    .getByRole('button', { name: 'Report “5-axis milling” as done' })
+    .getByRole('button', { name: 'Report as done: 5-axis milling' })
     .click();
   await expect(
     page.getByRole('button', { name: 'Done: undo “5-axis milling”' }),
@@ -183,7 +194,7 @@ test('fixture: the order file shows its new status when a step is reported', asy
   await expect(main).toContainText('The work steps end on 2027-02-16');
   ends = '2027-01-28';
   await main
-    .getByRole('button', { name: /^Report “.*” as done$/ })
+    .getByRole('button', { name: /^Report as done: .*$/ })
     .first()
     .click();
   await expect(main).toContainText('The work steps end on 2027-01-28');
@@ -470,6 +481,45 @@ test('fixture: a step begins, on an earlier day too, and has a time per piece', 
     setup_minutes: '90',
     begun: { day: '2026-12-14' },
   });
+});
+
+test('fixture: hours are recorded on a step and stand beside the planned ones', async ({
+  page,
+  baseURL,
+}) => {
+  const time = 'registry.working-time.record';
+  const { plan, company } = await open(page, baseURL, [read, report, time]);
+  const { id, steps } = plan.jobs()[0];
+  const subject = { kind: 'sales_order', id, number: 'SO-00000021', label: '' };
+  company.book({ ...subject, step: steps[0] }, 0, 19 * 60);
+  company.book(subject, 0, 30);
+  await page
+    .getByRole('button', { name: 'Show the steps of SO-00000021' })
+    .click();
+  const main = page.getByRole('main');
+  // Turning took longer than planned; nobody said what the half hour was for.
+  await expect(main).toContainText(/19:00 h worked of 18\sh planned/);
+  await expect(main).toContainText('Other hours on the order: 0:30 h');
+
+  // Whoever works on a step has begun it.
+  await main
+    .getByRole('button', { name: 'I am working on this: 5-axis milling' })
+    .click();
+  const stop = main.getByRole('button', {
+    name: /^Break or end of the day · 0:0/,
+  });
+  await expect(stop).toBeVisible();
+  await expect(
+    main.getByRole('button', { name: /^Started .* · 5-axis milling$/ }),
+  ).toBeVisible();
+  expect(
+    (await new AxeBuilder({ page }).include('main').analyze()).violations,
+  ).toEqual([]);
+  await stop.click();
+  await expect(stop).toHaveCount(0);
+  await expect(
+    main.getByRole('button', { name: 'I am working on this: 5-axis milling' }),
+  ).toBeVisible();
 });
 
 test('fixture: a machine stands still, its hours are missing until it runs again', async ({
