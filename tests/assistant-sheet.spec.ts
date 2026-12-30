@@ -321,6 +321,7 @@ test('Edit opens the new article page filled from the proposal and discards the 
   ).toBeVisible();
   await expect(page.locator('#sku')).toHaveValue('MV-24-2');
   await expect(page.locator('#name')).toHaveValue('Magnetventil 24 V DC');
+  await page.getByRole('tab', { name: 'Prices and supplier' }).click();
   await expect(page.locator('#new-article-supplier')).toHaveValue(
     'Beispielwerk Ventile GmbH',
   );
