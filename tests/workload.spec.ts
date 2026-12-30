@@ -74,7 +74,7 @@ test('fixture: the week that is too full names its orders, and a step is reporte
   await expect(
     page.getByRole('button', { name: '5-axis milling, week 52: 37% planned' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Undo “5-axis milling”' }).click();
+  await page.getByRole('button', { name: 'Done: undo “5-axis milling”' }).click();
   await expect(full).toBeVisible();
   await week.getByRole('link', { name: 'SO-00000021' }).click();
   await expect(page).toHaveURL(/#work-steps$/);
