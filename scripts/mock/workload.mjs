@@ -360,7 +360,8 @@ export function workloadScenario(orders = [], now = Date.now()) {
           path,
         ) ?? [];
       if (group && method === 'PUT') {
-        if (!may('workload.write')) return { status: 403 };
+        if (!may('workload.write') && !may('workload.report'))
+          return { status: 403 };
         const saved = {
           id: still,
           group,
@@ -384,7 +385,8 @@ export function workloadScenario(orders = [], now = Date.now()) {
           path,
         ) ?? [];
       if (!order || method !== 'PUT') return null;
-      if (!may('workload.write')) return { status: 403 };
+      if (!may('workload.write') && !(stepId && may('workload.report')))
+        return { status: 403 };
       const job = jobs.find((own) => own.id === order);
       if (!job) return { status: 404 };
       if (!stepId && body?.expected_revision !== job.revision)

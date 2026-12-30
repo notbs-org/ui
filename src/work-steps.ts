@@ -29,6 +29,7 @@ import {
   stepDone,
   stepHours,
   workProblem,
+  mayReportWork,
   workloadGrants,
   type Job,
   type PlannedStep,
@@ -88,7 +89,7 @@ import { WorkStepsDialog } from './work-steps-dialog';
             <span class="min-w-44 text-sm tabular-nums">{{ when(step) }}</span>
             <span class="flex min-w-36 flex-wrap justify-end gap-2">
               @if (step.done) {
-                @if (mayWrite()) {
+                @if (mayReport()) {
                   <button
                     hlmBtn
                     type="button"
@@ -110,7 +111,7 @@ import { WorkStepsDialog } from './work-steps-dialog';
                 <nabs-status-label tone="success">{{
                   t()('workStepDone')
                 }}</nabs-status-label>
-              } @else if (mayWrite()) {
+              } @else if (mayReport()) {
                 @if (step.begun; as begun) {
                   <hlm-popover align="end" sideOffset="6">
                     <button
@@ -257,6 +258,11 @@ export class WorkSteps {
     () =>
       this.job().kind === 'order' &&
       !!this.api.grant()?.permissions.includes(workloadGrants.write),
+  );
+  protected readonly mayReport = computed(
+    () =>
+      this.job().kind === 'order' &&
+      mayReportWork(this.api.grant()?.permissions),
   );
   /** The day a step began, while a person corrects it. */
   protected readonly day = new FormControl('', { nonNullable: true });

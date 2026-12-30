@@ -8,6 +8,7 @@ import {
   ElementRef,
   HostListener,
   inject,
+  Injector,
   linkedSignal,
   signal,
   untracked,
@@ -21,7 +22,13 @@ import {
   Validators,
 } from '@angular/forms';
 import { type CanDeactivateFn, Router, RouterLink } from '@angular/router';
-import { LucideImage, LucideSparkles } from '@lucide/angular';
+import {
+  LucideBanknote,
+  LucideImage,
+  LucideListChecks,
+  LucidePackage,
+  LucideSparkles,
+} from '@lucide/angular';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -29,6 +36,7 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { HlmStepperImports } from '@spartan-ng/helm/stepper';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { debounceTime, map } from 'rxjs';
 import { RecordIcon } from './record-icon';
@@ -134,8 +142,9 @@ const crumbs = [
 type Picture = { file: File; url: string };
 type ClassChoice = { id: string; revision: number; name: string };
 
-/** Creating an article on one page: only article no. and name are needed;
- * prices, attributes, tags, images and files follow in the same save. */
+/** Creating an article in steps: article no. and name are enough to create it
+ * from any step; prices, attributes, tags, images and files are optional and
+ * follow in the same save. */
 @Component({
   imports: [
     RecordIcon,
@@ -151,6 +160,7 @@ type ClassChoice = { id: string; revision: number; name: string };
     HlmInputGroupImports,
     HlmLabel,
     HlmNativeSelectImports,
+    HlmStepperImports,
     HlmToggleGroupImports,
     LucideImage,
     LucideSparkles,
@@ -167,47 +177,6 @@ type ClassChoice = { id: string; revision: number; name: string };
       [description]="t()('articleNewIntro')"
       [crumbs]="crumbs"
     />
-    @if (canPrepare()) {
-      <div
-        class="assist-drop"
-        [class.dragging]="dragging() === 'assist'"
-        (dragover)="dragOver($event, 'assist')"
-        (dragleave)="dragging.set(null)"
-        (drop)="dropAssist($event)"
-      >
-        <svg lucideSparkles class="assist-icon" aria-hidden="true"></svg>
-        <div>
-          <strong>{{ t()('articleNewDropTitle') }}</strong>
-          <span>{{
-            filing()
-              ? t()('articleNewUploading').replace('{name}', filing()!)
-              : t()('articleNewDropText')
-          }}</span>
-        </div>
-        <input
-          #assistFile
-          class="sr-only"
-          type="file"
-          tabindex="-1"
-          aria-hidden="true"
-          [accept]="uploadAccept"
-          (change)="prepareFrom(assistFile.files?.[0]); assistFile.value = ''"
-        />
-        <button
-          hlmBtn
-          variant="outline"
-          type="button"
-          [disabled]="!!filing()"
-          (click)="assistFile.click()"
-        >
-          <nabs-action-icon action="upload" />
-          {{ t()('articleNewChooseFile') }}
-        </button>
-      </div>
-      @if (assistNotice(); as notice) {
-        <nabs-feedback tone="error" [message]="t()(notice)" />
-      }
-    }
     @if (prefilled()) {
       <nabs-feedback [message]="t()('articleNewFromAssistant')" />
     }
@@ -221,239 +190,249 @@ type ClassChoice = { id: string; revision: number; name: string };
         [attr.aria-busy]="busy()"
         (ngSubmit)="save()"
       >
-        <div class="main-column">
-          <section hlmCard aria-labelledby="article-new-basics">
-            <div hlmCardHeader>
-              <h2 hlmCardTitle id="article-new-basics">
-                {{ t()('articleNewBasics') }}
-              </h2>
-            </div>
-            <div hlmCardContent class="fields">
-              <div class="field wide">
-                <label hlmLabel for="name">{{ t()('name') }}</label>
-                <input
-                  hlmInput
-                  #name
-                  id="name"
-                  formControlName="name"
-                  maxlength="120"
-                  required
-                  autocomplete="off"
-                  [attr.aria-invalid]="nameInvalid()"
-                  [aria-describedby]="
-                    similar().length
-                      ? 'product-name-hint article-new-similar'
-                      : 'product-name-hint'
-                  "
-                />
-                <small id="product-name-hint">{{
-                  t()('articleNameHint')
-                }}</small>
-                @if (similar().length) {
-                  <p id="article-new-similar" class="similar" role="status">
-                    {{ t()('articleNewSimilar') }}
-                    @for (
-                      match of similar();
-                      track match.id;
-                      let last = $last
-                    ) {
-                      <a
-                        [routerLink]="['/products', match.id]"
-                        [queryParams]="scopeQuery()"
-                        ><nabs-record-icon
-                          class="me-1.5 align-[-0.15em]"
-                          kind="article"
-                        /><bdi>{{ match.sku }} · {{ match.name }}</bdi></a
-                      >{{ last ? '' : ',' }}
-                    }
-                    – {{ t()('articleNewSimilarHint') }}
-                  </p>
-                }
-              </div>
-              <div class="field">
-                <label hlmLabel for="sku">{{ t()('sku') }}</label>
-                <hlm-input-group>
-                  <input
-                    hlmInputGroupInput
-                    #sku
-                    id="sku"
-                    formControlName="sku"
-                    maxlength="32"
-                    required
-                    spellcheck="false"
-                    autocomplete="off"
-                    [attr.aria-invalid]="skuInvalid() || !!skuError()"
-                    [aria-describedby]="
-                      skuError() ? 'sku-error sku-hint' : 'sku-hint'
-                    "
-                    (input)="skuTyped = true"
-                  />
-                  @if (canProposeSku()) {
-                    <hlm-input-group-addon align="inline-end">
-                      <button
-                        hlmInputGroupButton
-                        size="icon-xs"
-                        type="button"
-                        [disabled]="busy() || series() === null"
-                        [hlmTooltip]="t()('articleNewNextSku')"
-                        [attr.aria-label]="t()('articleNewNextSku')"
-                        (click)="proposeSku()"
+        <hlm-stepper
+          [label]="t()('articleNewSteps')"
+          [step]="step()"
+          (selectedIndexChange)="step.set($event)"
+        >
+          <hlm-step
+            [label]="t()('articleNewBasics')"
+            [icon]="icons.basics"
+            [completed]="complete()"
+          >
+            <div class="columns">
+              <div class="column">
+                <section hlmCard aria-labelledby="article-new-basics">
+                  <div hlmCardHeader>
+                    <h2 hlmCardTitle id="article-new-basics">
+                      {{ t()('articleNewBasics') }}
+                    </h2>
+                  </div>
+                  <div hlmCardContent class="fields">
+                    <div class="field wide">
+                      <label hlmLabel for="name">{{ t()('name') }}</label>
+                      <input
+                        hlmInput
+                        #name
+                        id="name"
+                        formControlName="name"
+                        maxlength="120"
+                        required
+                        autocomplete="off"
+                        [attr.aria-invalid]="nameInvalid()"
+                        [aria-describedby]="
+                          similar().length
+                            ? 'product-name-hint article-new-similar'
+                            : 'product-name-hint'
+                        "
+                      />
+                      <small id="product-name-hint">{{
+                        t()('articleNameHint')
+                      }}</small>
+                      @if (similar().length) {
+                        <p
+                          id="article-new-similar"
+                          class="similar"
+                          role="status"
+                        >
+                          {{ t()('articleNewSimilar') }}
+                          @for (
+                            match of similar();
+                            track match.id;
+                            let last = $last
+                          ) {
+                            <a
+                              [routerLink]="['/products', match.id]"
+                              [queryParams]="scopeQuery()"
+                              ><nabs-record-icon
+                                class="me-1.5 align-[-0.15em]"
+                                kind="article"
+                              /><bdi>{{ match.sku }} · {{ match.name }}</bdi></a
+                            >{{ last ? '' : ',' }}
+                          }
+                          – {{ t()('articleNewSimilarHint') }}
+                        </p>
+                      }
+                    </div>
+                    <div class="field">
+                      <label hlmLabel for="sku">{{ t()('sku') }}</label>
+                      <hlm-input-group>
+                        <input
+                          hlmInputGroupInput
+                          #sku
+                          id="sku"
+                          formControlName="sku"
+                          maxlength="32"
+                          required
+                          spellcheck="false"
+                          autocomplete="off"
+                          [attr.aria-invalid]="skuInvalid() || !!skuError()"
+                          [aria-describedby]="
+                            skuError() ? 'sku-error sku-hint' : 'sku-hint'
+                          "
+                          (input)="skuTyped = true"
+                        />
+                        @if (canProposeSku()) {
+                          <hlm-input-group-addon align="inline-end">
+                            <button
+                              hlmInputGroupButton
+                              size="icon-xs"
+                              type="button"
+                              [disabled]="busy() || series() === null"
+                              [hlmTooltip]="t()('articleNewNextSku')"
+                              [attr.aria-label]="t()('articleNewNextSku')"
+                              (click)="proposeSku()"
+                            >
+                              <nabs-action-icon action="nextNumber" />
+                            </button>
+                          </hlm-input-group-addon>
+                        }
+                      </hlm-input-group>
+                      @if (skuError(); as error) {
+                        <small id="sku-error" class="error">{{
+                          t()(error)
+                        }}</small>
+                      }
+                      <small id="sku-hint">
+                        @if (!skuTyped) {
+                          {{ t()('articleNewSkuSuggested') }}
+                        }
+                        {{ t()('skuMeaning') }} {{ t()('skuExample') }}
+                        {{ t()('skuHint') }}
+                      </small>
+                    </div>
+                    @if (canSetCommercial()) {
+                      <div
+                        class="field wide"
+                        role="group"
+                        aria-labelledby="kind-label"
                       >
-                        <nabs-action-icon action="nextNumber" />
-                      </button>
-                    </hlm-input-group-addon>
-                  }
-                </hlm-input-group>
-                @if (skuError(); as error) {
-                  <small id="sku-error" class="error">{{ t()(error) }}</small>
-                }
-                <small id="sku-hint">
-                  @if (!skuTyped) {
-                    {{ t()('articleNewSkuSuggested') }}
-                  }
-                  {{ t()('skuMeaning') }} {{ t()('skuExample') }}
-                  {{ t()('skuHint') }}
-                </small>
-              </div>
-              @if (canSetCommercial()) {
-                <div
-                  class="field wide"
-                  role="group"
-                  aria-labelledby="kind-label"
-                >
-                  <span hlmLabel id="kind-label">{{ t()('articleKind') }}</span>
-                  <div
-                    hlmToggleGroup
-                    type="single"
-                    variant="outline"
-                    [nullable]="false"
-                    class="kinds"
-                    [value]="kind()"
-                    (valueChange)="setKind($any($event))"
-                  >
-                    @for (choice of kinds; track choice) {
-                      <button
-                        hlmToggleGroupItem
-                        type="button"
-                        class="data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
-                        [value]="choice"
-                      >
-                        {{ t()(kindLabels[choice]) }}
-                      </button>
+                        <span hlmLabel id="kind-label">{{
+                          t()('articleKind')
+                        }}</span>
+                        <div
+                          hlmToggleGroup
+                          type="single"
+                          variant="outline"
+                          [nullable]="false"
+                          class="kinds"
+                          [value]="kind()"
+                          (valueChange)="setKind($any($event))"
+                        >
+                          @for (choice of kinds; track choice) {
+                            <button
+                              hlmToggleGroupItem
+                              type="button"
+                              class="data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
+                              [value]="choice"
+                            >
+                              {{ t()(kindLabels[choice]) }}
+                            </button>
+                          }
+                        </div>
+                      </div>
                     }
                   </div>
-                </div>
-              }
-            </div>
-          </section>
-
-          <nabs-article-new-units [service]="service()" />
-
-          @if (canClassify()) {
-            <section hlmCard aria-labelledby="article-new-attributes">
-              <div hlmCardHeader class="card-head">
-                <h2 hlmCardTitle id="article-new-attributes">
-                  {{ t()('articleNewAttributes') }}
-                </h2>
-                <small>{{ t()('articleNewFromClass') }}</small>
+                </section>
+                <nabs-article-new-units [service]="service()" />
               </div>
-              <div hlmCardContent class="fields">
-                <div class="field wide">
-                  <label hlmLabel for="article-new-class">{{
-                    t()('articleNewClass')
-                  }}</label>
-                  <hlm-native-select
-                    selectId="article-new-class"
-                    [value]="classKey()"
-                    (valueChange)="chooseClass($event ?? '')"
-                  >
-                    <option hlmNativeSelectOption value="">
-                      {{ t()('articleNewNoClass') }}
-                    </option>
-                    @for (choice of classes(); track choice.id) {
-                      <option
-                        hlmNativeSelectOption
-                        [value]="choice.id + '@' + choice.revision"
-                      >
-                        {{ choice.name }}
-                      </option>
-                    }
-                  </hlm-native-select>
-                </div>
-                @if (classNotice(); as notice) {
-                  <nabs-feedback class="wide" [message]="t()(notice)" />
-                }
-                @if (attributes(); as fields) {
-                  <nabs-assignment-fields class="wide" [fields]="fields" />
-                }
-              </div>
-            </section>
-          }
-
-          @if (canSetCommercial()) {
-            <section
-              hlmCard
-              aria-labelledby="article-new-prices"
-              [formGroup]="commercial"
-            >
-              <div hlmCardHeader>
-                <h2 hlmCardTitle id="article-new-prices">
-                  {{ t()('articleNewPrices') }}
-                </h2>
-              </div>
-              <div hlmCardContent class="fields">
-                <div class="field">
-                  <label hlmLabel for="new-article-sales-price">{{
-                    format().priceLabel(
-                      'articleNewSalesPrice',
-                      companyPrices.includeVat()
-                    )
-                  }}</label>
-                  <hlm-input-group>
+              @if (canPrepare()) {
+                <section
+                  hlmCard
+                  class="assist-drop"
+                  aria-labelledby="article-new-assist"
+                  [class.dragging]="dragging() === 'assist'"
+                  (dragover)="dragOver($event, 'assist')"
+                  (dragleave)="dragging.set(null)"
+                  (drop)="dropAssist($event)"
+                >
+                  <div hlmCardHeader>
+                    <h2 hlmCardTitle id="article-new-assist">
+                      <svg
+                        lucideSparkles
+                        class="assist-icon"
+                        aria-hidden="true"
+                      ></svg>
+                      {{ t()('articleNewDropTitle') }}
+                    </h2>
+                  </div>
+                  <div hlmCardContent class="files">
+                    <small>{{
+                      filing()
+                        ? t()('articleNewUploading').replace(
+                            '{name}',
+                            filing()!
+                          )
+                        : t()('articleNewDropText')
+                    }}</small>
                     <input
-                      hlmInputGroupInput
-                      id="new-article-sales-price"
-                      formControlName="salesPrice"
-                      inputmode="decimal"
-                      autocomplete="off"
-                      [attr.aria-invalid]="wrongPrice()?.field === 'sales'"
-                      [attr.aria-describedby]="
-                        wrongPrice()?.field === 'sales'
-                          ? 'new-article-sales-price-error'
-                          : null
+                      #assistFile
+                      class="sr-only"
+                      type="file"
+                      tabindex="-1"
+                      aria-hidden="true"
+                      [accept]="uploadAccept"
+                      (change)="
+                        prepareFrom(assistFile.files?.[0]);
+                        assistFile.value = ''
                       "
                     />
-                    <hlm-input-group-addon align="inline-end">
-                      <span hlmInputGroupText>{{ perUnit() }}</span>
-                    </hlm-input-group-addon>
-                  </hlm-input-group>
-                  @if (wrongPrice(); as wrong) {
-                    @if (wrong.field === 'sales') {
-                      <small id="new-article-sales-price-error" class="error">{{
-                        wrong.text
-                      }}</small>
+                    <button
+                      hlmBtn
+                      variant="outline"
+                      size="sm"
+                      type="button"
+                      [disabled]="!!filing()"
+                      (click)="assistFile.click()"
+                    >
+                      <nabs-action-icon action="upload" />
+                      {{ t()('articleNewChooseFile') }}
+                    </button>
+                    @if (assistNotice(); as notice) {
+                      <nabs-feedback tone="error" [message]="t()(notice)" />
                     }
-                  }
+                  </div>
+                </section>
+              }
+            </div>
+          </hlm-step>
+          @if (canSetCommercial()) {
+            <hlm-step
+              [label]="t()('articleNewPrices')"
+              [icon]="icons.prices"
+              [completed]="pricesEntered()"
+              [optional]="true"
+            >
+              <section
+                hlmCard
+                aria-labelledby="article-new-prices"
+                [formGroup]="commercial"
+              >
+                <div hlmCardHeader>
+                  <h2 hlmCardTitle id="article-new-prices">
+                    {{ t()('articleNewPrices') }}
+                  </h2>
                 </div>
-                @if (!service() && api.canSeePurchasePrices()) {
+                <div hlmCardContent class="fields">
                   <div class="field">
-                    <label hlmLabel for="new-article-purchase-price">{{
-                      t()('articleNewPurchasePrice')
+                    <label hlmLabel for="new-article-sales-price">{{
+                      format().priceLabel(
+                        'articleNewSalesPrice',
+                        companyPrices.includeVat()
+                      )
                     }}</label>
                     <hlm-input-group>
                       <input
                         hlmInputGroupInput
-                        id="new-article-purchase-price"
-                        formControlName="purchasePrice"
+                        id="new-article-sales-price"
+                        formControlName="salesPrice"
                         inputmode="decimal"
                         autocomplete="off"
-                        [attr.aria-invalid]="wrongPrice()?.field === 'purchase'"
+                        [attr.aria-invalid]="wrongPrice()?.field === 'sales'"
                         [attr.aria-describedby]="
-                          wrongPrice()?.field === 'purchase'
-                            ? 'new-article-purchase-price-error'
-                            : margin()
-                              ? 'new-article-margin'
-                              : null
+                          wrongPrice()?.field === 'sales'
+                            ? 'new-article-sales-price-error'
+                            : null
                         "
                       />
                       <hlm-input-group-addon align="inline-end">
@@ -461,280 +440,399 @@ type ClassChoice = { id: string; revision: number; name: string };
                       </hlm-input-group-addon>
                     </hlm-input-group>
                     @if (wrongPrice(); as wrong) {
-                      @if (wrong.field === 'purchase') {
+                      @if (wrong.field === 'sales') {
                         <small
-                          id="new-article-purchase-price-error"
+                          id="new-article-sales-price-error"
                           class="error"
                           >{{ wrong.text }}</small
                         >
                       }
                     }
-                    @if (margin(); as value) {
-                      <small id="new-article-margin">{{
-                        t()('articleNewMargin').replace('{value}', value)
-                      }}</small>
-                    }
                   </div>
-                }
-                @if (!service()) {
-                  <div class="field">
-                    <label hlmLabel for="new-article-vat">{{
-                      t()('articleVat')
-                    }}</label>
-                    <hlm-native-select
-                      selectId="new-article-vat"
-                      formControlName="vatPercent"
-                      [aria-describedby]="
-                        vatProposed() ? 'new-article-vat-book' : null
-                      "
-                      (change)="vatChosen.set(true)"
-                    >
-                      @for (rate of vatPercents; track rate) {
-                        <option hlmNativeSelectOption [value]="rate">
-                          {{ t()(vatLabels[rate]) }}
-                        </option>
-                      }
-                    </hlm-native-select>
-                    @if (vatProposed()) {
-                      <small id="new-article-vat-book">{{
-                        t()('articleVatBook')
-                      }}</small>
-                    }
-                  </div>
-                  <div class="supplier wide">
-                    <nabs-sales-customer-search
-                      fieldId="new-article-supplier"
-                      [role]="'supplier'"
-                      [label]="t()('articlePreferredSupplier')"
-                      [disabled]="busy()"
-                      [initial]="draftSupplier"
-                      (selected)="supplier.set($event)"
-                    />
-                    @if (supplier()) {
-                      <div class="field">
-                        <label hlmLabel for="new-article-supplier-number">{{
-                          t()('articleSupplierArticleNumberInput')
-                        }}</label>
+                  @if (!service() && api.canSeePurchasePrices()) {
+                    <div class="field">
+                      <label hlmLabel for="new-article-purchase-price">{{
+                        t()('articleNewPurchasePrice')
+                      }}</label>
+                      <hlm-input-group>
                         <input
-                          hlmInput
-                          id="new-article-supplier-number"
-                          formControlName="supplierNumber"
-                          maxlength="64"
+                          hlmInputGroupInput
+                          id="new-article-purchase-price"
+                          formControlName="purchasePrice"
+                          inputmode="decimal"
                           autocomplete="off"
+                          [attr.aria-invalid]="
+                            wrongPrice()?.field === 'purchase'
+                          "
+                          [attr.aria-describedby]="
+                            wrongPrice()?.field === 'purchase'
+                              ? 'new-article-purchase-price-error'
+                              : margin()
+                                ? 'new-article-margin'
+                                : null
+                          "
                         />
-                      </div>
-                      <div class="field">
-                        <label hlmLabel for="new-article-lead-time">{{
-                          t()('articleNewLeadTime')
-                        }}</label>
-                        <hlm-input-group>
-                          <input
-                            hlmInputGroupInput
-                            id="new-article-lead-time"
-                            formControlName="leadTime"
-                            inputmode="numeric"
-                            autocomplete="off"
-                            required
-                          />
-                          <hlm-input-group-addon align="inline-end">
-                            <span hlmInputGroupText>{{
-                              t()('articleNewDays')
-                            }}</span>
-                          </hlm-input-group-addon>
-                        </hlm-input-group>
-                      </div>
-                    }
-                  </div>
-                }
-                <nabs-document-text-editor
-                  class="wide"
-                  [control]="salesText"
-                  inputId="new-article-sales-text"
-                  label="articleSalesText"
-                  [suffix]="': ' + t()('articleSalesText')"
-                />
-              </div>
-            </section>
-          }
-        </div>
-
-        <div class="side-column">
-          @if (canAddImages()) {
-            <section hlmCard aria-labelledby="article-new-images">
-              <div hlmCardHeader class="card-head">
-                <h2 hlmCardTitle id="article-new-images">
-                  {{ t()('articleNewImages') }}
-                </h2>
-                <small>{{ t()('articleNewImagesHow') }}</small>
-              </div>
-              <div hlmCardContent class="images">
-                <div
-                  class="image-drop"
-                  [class.dragging]="dragging() === 'images'"
-                  (dragover)="dragOver($event, 'images')"
-                  (dragleave)="dragging.set(null)"
-                  (drop)="dropImages($event)"
-                >
-                  <svg lucideImage aria-hidden="true"></svg>
-                  <strong>{{ t()('articleNewImageDrop') }}</strong>
-                  <span>{{ t()('articleNewImageOr') }}</span>
-                  <input
-                    #imageFiles
-                    class="sr-only"
-                    type="file"
-                    multiple
-                    tabindex="-1"
-                    aria-hidden="true"
-                    [accept]="imageAccept"
-                    (change)="
-                      addImages(imageFiles.files); imageFiles.value = ''
-                    "
-                  />
-                  <button
-                    hlmBtn
-                    variant="outline"
-                    size="sm"
-                    type="button"
-                    (click)="imageFiles.click()"
-                  >
-                    <nabs-action-icon action="upload" />
-                    {{ t()('articleNewImageChoose') }}
-                  </button>
-                </div>
-                @if (pictures().length) {
-                  <ul class="thumbs">
-                    @for (
-                      picture of pictures();
-                      track picture.url;
-                      let first = $first
-                    ) {
-                      <li [class.main]="first">
-                        <img [src]="picture.url" [alt]="picture.file.name" />
-                        @if (first) {
-                          <span class="main-label">{{
-                            t()('articleNewImageMain')
-                          }}</span>
-                        } @else {
-                          <button
-                            hlmBtn
-                            variant="secondary"
-                            size="icon-sm"
-                            type="button"
-                            class="thumb-action start"
-                            [hlmTooltip]="t()('articleNewImageMakeMain')"
-                            [attr.aria-label]="
-                              t()('articleNewImageMakeMain') +
-                              ' ' +
-                              picture.file.name
-                            "
-                            (click)="makeMain(picture)"
+                        <hlm-input-group-addon align="inline-end">
+                          <span hlmInputGroupText>{{ perUnit() }}</span>
+                        </hlm-input-group-addon>
+                      </hlm-input-group>
+                      @if (wrongPrice(); as wrong) {
+                        @if (wrong.field === 'purchase') {
+                          <small
+                            id="new-article-purchase-price-error"
+                            class="error"
+                            >{{ wrong.text }}</small
                           >
-                            <nabs-action-icon action="star" />
-                          </button>
                         }
+                      }
+                      @if (margin(); as value) {
+                        <small id="new-article-margin">{{
+                          t()('articleNewMargin').replace('{value}', value)
+                        }}</small>
+                      }
+                    </div>
+                  }
+                  @if (!service()) {
+                    <div class="field">
+                      <label hlmLabel for="new-article-vat">{{
+                        t()('articleVat')
+                      }}</label>
+                      <hlm-native-select
+                        selectId="new-article-vat"
+                        formControlName="vatPercent"
+                        [aria-describedby]="
+                          vatProposed() ? 'new-article-vat-book' : null
+                        "
+                        (change)="vatChosen.set(true)"
+                      >
+                        @for (rate of vatPercents; track rate) {
+                          <option hlmNativeSelectOption [value]="rate">
+                            {{ t()(vatLabels[rate]) }}
+                          </option>
+                        }
+                      </hlm-native-select>
+                      @if (vatProposed()) {
+                        <small id="new-article-vat-book">{{
+                          t()('articleVatBook')
+                        }}</small>
+                      }
+                    </div>
+                    <div class="supplier wide">
+                      <nabs-sales-customer-search
+                        fieldId="new-article-supplier"
+                        [role]="'supplier'"
+                        [label]="t()('articlePreferredSupplier')"
+                        [disabled]="busy()"
+                        [initial]="draftSupplier"
+                        (selected)="supplier.set($event)"
+                      />
+                      @if (supplier()) {
+                        <div class="field">
+                          <label hlmLabel for="new-article-supplier-number">{{
+                            t()('articleSupplierArticleNumberInput')
+                          }}</label>
+                          <input
+                            hlmInput
+                            id="new-article-supplier-number"
+                            formControlName="supplierNumber"
+                            maxlength="64"
+                            autocomplete="off"
+                          />
+                        </div>
+                        <div class="field">
+                          <label hlmLabel for="new-article-lead-time">{{
+                            t()('articleNewLeadTime')
+                          }}</label>
+                          <hlm-input-group>
+                            <input
+                              hlmInputGroupInput
+                              id="new-article-lead-time"
+                              formControlName="leadTime"
+                              inputmode="numeric"
+                              autocomplete="off"
+                              required
+                            />
+                            <hlm-input-group-addon align="inline-end">
+                              <span hlmInputGroupText>{{
+                                t()('articleNewDays')
+                              }}</span>
+                            </hlm-input-group-addon>
+                          </hlm-input-group>
+                        </div>
+                      }
+                    </div>
+                  }
+                  <nabs-document-text-editor
+                    class="wide"
+                    [control]="salesText"
+                    inputId="new-article-sales-text"
+                    label="articleSalesText"
+                    [suffix]="': ' + t()('articleSalesText')"
+                  />
+                </div>
+              </section>
+            </hlm-step>
+          }
+          @if (canClassify() || canTag()) {
+            <hlm-step
+              [label]="t()('articleNewStepAttributes')"
+              [icon]="icons.attributes"
+              [completed]="!!attributes() || !!tags().length"
+              [optional]="true"
+            >
+              <div class="columns">
+                @if (canClassify()) {
+                  <section hlmCard aria-labelledby="article-new-attributes">
+                    <div hlmCardHeader class="card-head">
+                      <h2 hlmCardTitle id="article-new-attributes">
+                        {{ t()('articleNewAttributes') }}
+                      </h2>
+                      <small>{{ t()('articleNewFromClass') }}</small>
+                    </div>
+                    <div hlmCardContent class="fields">
+                      <div class="field wide">
+                        <label hlmLabel for="article-new-class">{{
+                          t()('articleNewClass')
+                        }}</label>
+                        <hlm-native-select
+                          selectId="article-new-class"
+                          [value]="classKey()"
+                          (valueChange)="chooseClass($event ?? '')"
+                        >
+                          <option hlmNativeSelectOption value="">
+                            {{ t()('articleNewNoClass') }}
+                          </option>
+                          @for (choice of classes(); track choice.id) {
+                            <option
+                              hlmNativeSelectOption
+                              [value]="choice.id + '@' + choice.revision"
+                            >
+                              {{ choice.name }}
+                            </option>
+                          }
+                        </hlm-native-select>
+                      </div>
+                      @if (classNotice(); as notice) {
+                        <nabs-feedback class="wide" [message]="t()(notice)" />
+                      }
+                      @if (attributes(); as fields) {
+                        <nabs-assignment-fields
+                          class="wide"
+                          [fields]="fields"
+                        />
+                      }
+                    </div>
+                  </section>
+                }
+                @if (canTag()) {
+                  <section hlmCard aria-labelledby="article-new-tags">
+                    <div hlmCardHeader>
+                      <h2 hlmCardTitle id="article-new-tags">
+                        {{ t()('tags') }}
+                      </h2>
+                    </div>
+                    <div hlmCardContent>
+                      <nabs-record-tags
+                        kind="article"
+                        [id]="''"
+                        [local]="true"
+                        [tags]="tags()"
+                        (tagsChange)="tags.set($event)"
+                      />
+                    </div>
+                  </section>
+                }
+              </div>
+            </hlm-step>
+          }
+          @if (canAddImages() || canFile()) {
+            <hlm-step
+              [label]="t()('articleNewMedia')"
+              [icon]="icons.media"
+              [completed]="!!pictures().length || !!files().length"
+              [optional]="true"
+            >
+              <div class="columns">
+                @if (canAddImages()) {
+                  <section hlmCard aria-labelledby="article-new-images">
+                    <div hlmCardHeader class="card-head">
+                      <h2 hlmCardTitle id="article-new-images">
+                        {{ t()('articleNewImages') }}
+                      </h2>
+                      <small>{{ t()('articleNewImagesHow') }}</small>
+                    </div>
+                    <div hlmCardContent class="images">
+                      <div
+                        class="image-drop"
+                        [class.dragging]="dragging() === 'images'"
+                        (dragover)="dragOver($event, 'images')"
+                        (dragleave)="dragging.set(null)"
+                        (drop)="dropImages($event)"
+                      >
+                        <svg lucideImage aria-hidden="true"></svg>
+                        <strong>{{ t()('articleNewImageDrop') }}</strong>
+                        <span>{{ t()('articleNewImageOr') }}</span>
+                        <input
+                          #imageFiles
+                          class="sr-only"
+                          type="file"
+                          multiple
+                          tabindex="-1"
+                          aria-hidden="true"
+                          [accept]="imageAccept"
+                          (change)="
+                            addImages(imageFiles.files); imageFiles.value = ''
+                          "
+                        />
                         <button
                           hlmBtn
-                          variant="secondary"
-                          size="icon-sm"
+                          variant="outline"
+                          size="sm"
                           type="button"
-                          class="thumb-action end"
-                          [hlmTooltip]="t()('articleNewImageRemove')"
-                          [attr.aria-label]="
-                            t()('articleNewImageRemove') +
-                            ' ' +
-                            picture.file.name
-                          "
-                          (click)="removePicture(picture)"
+                          (click)="imageFiles.click()"
                         >
-                          <nabs-action-icon action="remove" />
+                          <nabs-action-icon action="upload" />
+                          {{ t()('articleNewImageChoose') }}
                         </button>
-                      </li>
-                    }
-                  </ul>
+                      </div>
+                      @if (pictures().length) {
+                        <ul class="thumbs">
+                          @for (
+                            picture of pictures();
+                            track picture.url;
+                            let first = $first
+                          ) {
+                            <li [class.main]="first">
+                              <img
+                                [src]="picture.url"
+                                [alt]="picture.file.name"
+                              />
+                              @if (first) {
+                                <span class="main-label">{{
+                                  t()('articleNewImageMain')
+                                }}</span>
+                              } @else {
+                                <button
+                                  hlmBtn
+                                  variant="secondary"
+                                  size="icon-sm"
+                                  type="button"
+                                  class="thumb-action start"
+                                  [hlmTooltip]="t()('articleNewImageMakeMain')"
+                                  [attr.aria-label]="
+                                    t()('articleNewImageMakeMain') +
+                                    ' ' +
+                                    picture.file.name
+                                  "
+                                  (click)="makeMain(picture)"
+                                >
+                                  <nabs-action-icon action="star" />
+                                </button>
+                              }
+                              <button
+                                hlmBtn
+                                variant="secondary"
+                                size="icon-sm"
+                                type="button"
+                                class="thumb-action end"
+                                [hlmTooltip]="t()('articleNewImageRemove')"
+                                [attr.aria-label]="
+                                  t()('articleNewImageRemove') +
+                                  ' ' +
+                                  picture.file.name
+                                "
+                                (click)="removePicture(picture)"
+                              >
+                                <nabs-action-icon action="remove" />
+                              </button>
+                            </li>
+                          }
+                        </ul>
+                      }
+                      <small>{{ t()('articleNewImageFirst') }}</small>
+                    </div>
+                  </section>
                 }
-                <small>{{ t()('articleNewImageFirst') }}</small>
-              </div>
-            </section>
-          }
-
-          @if (canTag()) {
-            <section hlmCard aria-labelledby="article-new-tags">
-              <div hlmCardHeader>
-                <h2 hlmCardTitle id="article-new-tags">
-                  {{ t()('tags') }}
-                </h2>
-              </div>
-              <div hlmCardContent>
-                <nabs-record-tags
-                  kind="article"
-                  [id]="''"
-                  [local]="true"
-                  [tags]="tags()"
-                  (tagsChange)="tags.set($event)"
-                />
-              </div>
-            </section>
-          }
-
-          @if (canFile()) {
-            <section hlmCard aria-labelledby="article-new-files">
-              <div hlmCardHeader>
-                <h2 hlmCardTitle id="article-new-files">
-                  {{ t()('articleNewFiles') }}
-                </h2>
-              </div>
-              <div hlmCardContent class="files">
-                @if (files().length) {
-                  <ul>
-                    @for (file of files(); track file) {
-                      <li>
-                        <bdi>{{ file.name }}</bdi>
-                        <button
-                          hlmBtn
-                          variant="ghost"
-                          size="icon-sm"
-                          type="button"
-                          [hlmTooltip]="t()('articleNewFileRemove')"
-                          [attr.aria-label]="
-                            t()('articleNewFileRemove') + ' ' + file.name
-                          "
-                          (click)="removeFile(file)"
-                        >
-                          <nabs-action-icon action="remove" />
-                        </button>
-                      </li>
-                    }
-                  </ul>
+                @if (canFile()) {
+                  <section hlmCard aria-labelledby="article-new-files">
+                    <div hlmCardHeader>
+                      <h2 hlmCardTitle id="article-new-files">
+                        {{ t()('articleNewFiles') }}
+                      </h2>
+                    </div>
+                    <div hlmCardContent class="files">
+                      @if (files().length) {
+                        <ul>
+                          @for (file of files(); track file) {
+                            <li>
+                              <bdi>{{ file.name }}</bdi>
+                              <button
+                                hlmBtn
+                                variant="ghost"
+                                size="icon-sm"
+                                type="button"
+                                [hlmTooltip]="t()('articleNewFileRemove')"
+                                [attr.aria-label]="
+                                  t()('articleNewFileRemove') + ' ' + file.name
+                                "
+                                (click)="removeFile(file)"
+                              >
+                                <nabs-action-icon action="remove" />
+                              </button>
+                            </li>
+                          }
+                        </ul>
+                      }
+                      <small>{{ t()('articleNewFilesHint') }}</small>
+                      <input
+                        #documentFiles
+                        class="sr-only"
+                        type="file"
+                        multiple
+                        tabindex="-1"
+                        aria-hidden="true"
+                        [accept]="uploadAccept"
+                        (change)="
+                          addFiles(documentFiles.files);
+                          documentFiles.value = ''
+                        "
+                      />
+                      <button
+                        hlmBtn
+                        variant="outline"
+                        size="sm"
+                        type="button"
+                        (click)="documentFiles.click()"
+                      >
+                        <nabs-action-icon action="file" />
+                        {{ t()('articleNewFilesChoose') }}
+                      </button>
+                    </div>
+                  </section>
                 }
-                <small>{{ t()('articleNewFilesHint') }}</small>
-                <input
-                  #documentFiles
-                  class="sr-only"
-                  type="file"
-                  multiple
-                  tabindex="-1"
-                  aria-hidden="true"
-                  [accept]="uploadAccept"
-                  (change)="
-                    addFiles(documentFiles.files); documentFiles.value = ''
-                  "
-                />
-                <button
-                  hlmBtn
-                  variant="outline"
-                  size="sm"
-                  type="button"
-                  (click)="documentFiles.click()"
-                >
-                  <nabs-action-icon action="file" />
-                  {{ t()('articleNewFilesChoose') }}
-                </button>
               </div>
-            </section>
+            </hlm-step>
           }
-        </div>
+        </hlm-stepper>
 
-        <div class="action-bar wide">
+        <div class="action-bar">
+          @if (step() > 0) {
+            <button
+              hlmBtn
+              variant="outline"
+              type="button"
+              (click)="step.set(step() - 1)"
+            >
+              <nabs-action-icon action="back" />
+              {{ t()('flowBack') }}
+            </button>
+          }
+          @if (steps().at(step() + 1); as next) {
+            <button hlmBtn variant="outline" type="button" (click)="goOn()">
+              <nabs-action-icon action="next" />
+              {{ t()('articleNewNext').replace('{step}', t()(next)) }}
+            </button>
+          }
           <button
             hlmBtn
             type="submit"
@@ -765,11 +863,6 @@ type ClassChoice = { id: string; revision: number; name: string };
             ) {
               <a routerLink="/local-access">{{ t()('access') }}</a>
             }
-          } @else if (complete()) {
-            <span class="ready"
-              ><strong>{{ t()('articleNewReady') }}</strong>
-              {{ t()('articleNewReadyMore') }}</span
-            >
           }
           <a hlmBtn variant="outline" class="cancel" routerLink="/products"
             ><nabs-action-icon action="cancel" />{{ t()('cancel') }}</a
@@ -783,44 +876,40 @@ type ClassChoice = { id: string; revision: number; name: string };
       display: block;
     }
     .assist-drop {
+      border-style: dashed;
+    }
+    .assist-drop h2 {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: var(--space-3);
-      margin-block-end: var(--section-gap);
-      padding: var(--space-3) var(--space-4);
-      border: 1.5px dashed var(--accent);
-      border-radius: var(--radius-lg);
-      background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+      gap: var(--space-2);
     }
-    .assist-drop > div {
-      display: grid;
-      flex: 1 1 20rem;
-    }
-    .assist-drop span,
     .image-drop span,
     small {
       color: var(--muted);
     }
     .assist-icon {
-      inline-size: 1.75rem;
-      block-size: 1.75rem;
+      flex: none;
+      inline-size: 1.25rem;
+      block-size: 1.25rem;
       color: var(--accent);
     }
     .dragging {
       background: color-mix(in srgb, var(--accent) 15%, var(--surface));
     }
-    .new-article {
+    .new-article,
+    .column {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--section-gap);
+    }
+    .columns {
       display: grid;
       grid-template-columns: minmax(0, 2.2fr) minmax(16rem, 1fr);
       gap: var(--section-gap);
       align-items: start;
     }
-    .main-column,
-    .side-column {
-      display: grid;
-      gap: var(--section-gap);
-      min-inline-size: 0;
+    .columns > :only-child {
+      grid-column: 1 / -1;
     }
     .card-head {
       display: flex;
@@ -969,21 +1058,16 @@ type ClassChoice = { id: string; revision: number; name: string };
     .action-bar .cancel {
       margin-inline-start: auto;
     }
-    .ready {
-      color: var(--muted);
-    }
-    .ready strong {
-      color: var(--ink);
-    }
     /* As wide as the page's own margin on a phone. */
     @media (max-width: 760px) {
       .action-bar {
+        position: static;
         margin-inline: calc(-1 * var(--space-1));
         padding-inline: var(--space-1);
       }
     }
     @media (max-width: 960px) {
-      .new-article,
+      .columns,
       .fields,
       .supplier {
         grid-template-columns: minmax(0, 1fr);
@@ -1000,9 +1084,18 @@ export class ProductRegistration {
   private readonly skuField = viewChild<ElementRef<HTMLInputElement>>('sku');
   private readonly nameField =
     viewChild.required<ElementRef<HTMLInputElement>>('name');
+  private readonly required = viewChild(RequiredFields);
+  protected readonly icons = {
+    basics: LucidePackage,
+    prices: LucideBanknote,
+    attributes: LucideListChecks,
+    media: LucideImage,
+  };
+  protected readonly step = signal(0);
   protected readonly api = inject(ArticleApi);
   private readonly unitsPart = viewChild(ArticleNewUnits);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
   private readonly identity = inject(BrowserIdentity);
   private readonly searchCenter = inject(SearchCenter);
   private readonly vocabulary = inject(TagVocabulary);
@@ -1141,6 +1234,21 @@ export class ProductRegistration {
     }).format(value);
   });
 
+  protected readonly steps = computed(() => [
+    'articleNewBasics' as const,
+    ...(this.canSetCommercial() ? ['articleNewPrices' as const] : []),
+    ...(this.canClassify() || this.canTag()
+      ? ['articleNewStepAttributes' as const]
+      : []),
+    ...(this.canAddImages() || this.canFile()
+      ? ['articleNewMedia' as const]
+      : []),
+  ]);
+  protected readonly pricesEntered = computed(() => {
+    const { salesPrice, purchasePrice } = this.prices();
+    return !!(salesPrice || purchasePrice || this.supplier());
+  });
+
   protected readonly vatPercents = vatPercents;
   protected readonly vatLabels = vatLabels;
   protected readonly vatChosen = signal(false);
@@ -1265,6 +1373,22 @@ export class ProductRegistration {
     this.prefilled.set(true);
   }
 
+  /** Shows a step, then goes to what is asked for there. */
+  private show(step: ReturnType<typeof this.steps>[number], then = () => {}) {
+    this.step.set(Math.max(0, this.steps().indexOf(step)));
+    // Only then are its fields on the page.
+    afterNextRender(() => requestAnimationFrame(then), {
+      injector: this.injector,
+    });
+  }
+
+  /** The other steps only make sense for an article with number and name. */
+  protected goOn() {
+    if (this.complete()) this.step.update((step) => step + 1);
+    else if (this.skuError()) this.skuField()?.nativeElement.focus();
+    else this.required()?.focusFirst();
+  }
+
   protected setKind(kind: ArticleKind | null) {
     if (kind) this.kind.set(kind);
   }
@@ -1357,6 +1481,7 @@ export class ProductRegistration {
     if (!files.length) return;
     event.preventDefault();
     this.addImages(files);
+    this.show('articleNewMedia');
   }
 
   protected addImages(list: FileList | File[] | null) {
@@ -1454,7 +1579,9 @@ export class ProductRegistration {
         typed,
       ),
     });
-    focusField(`new-article-${field}-price`);
+    this.show('articleNewPrices', () =>
+      focusField(`new-article-${field}-price`),
+    );
   }
 
   /** Prices and supplier to save with the article; null for none, or why
@@ -1518,10 +1645,12 @@ export class ProductRegistration {
           ? null
           : 'invalid',
       );
-      (blank(name) || this.form.controls.name.invalid
-        ? this.nameField()
-        : this.skuField()
-      )?.nativeElement.focus();
+      this.show('articleNewBasics', () =>
+        (blank(name) || this.form.controls.name.invalid
+          ? this.nameField()
+          : this.skuField()
+        )?.nativeElement.focus(),
+      );
       return;
     }
     const commercial = this.commercialInput();
@@ -1531,15 +1660,18 @@ export class ProductRegistration {
     }
     if (typeof commercial === 'string') {
       this.status.set(commercial);
+      this.show('articleNewPrices', () => focusField('new-article-lead-time'));
       return;
     }
     if (textProblem(this.salesText.value)) {
       this.status.set('articleSalesTextInvalid');
+      this.show('articleNewPrices');
       return;
     }
     const units = this.unitsPart()?.value() ?? null;
     if (units === 'invalid') {
       this.status.set('articleNewUnitsInvalid');
+      this.show('articleNewBasics');
       return;
     }
     // Wrong values stop the save; empty required attributes do not, since
@@ -1550,6 +1682,7 @@ export class ProductRegistration {
     if (wrong) {
       wrong.control.markAsTouched();
       this.status.set('assignmentInvalid');
+      this.show('articleNewStepAttributes');
       return;
     }
     this.status.set('busy');
@@ -1567,8 +1700,9 @@ export class ProductRegistration {
       this.busy.set(false);
       this.status.set(result.error);
       if (result.error === 'duplicate')
-        // The button unlocks on Angular's next render; focus after that.
-        requestAnimationFrame(() => this.skuField()?.nativeElement.focus());
+        this.show('articleNewBasics', () =>
+          this.skuField()?.nativeElement.focus(),
+        );
       return;
     }
     // The article exists; everything else follows in turn. What Master Data
@@ -1599,7 +1733,9 @@ export class ProductRegistration {
       });
     this.reset();
     if (this.andNext) {
-      requestAnimationFrame(() => this.nameField().nativeElement.focus());
+      this.show('articleNewBasics', () =>
+        this.nameField().nativeElement.focus(),
+      );
       return;
     }
     await this.router.navigate(['/products', result.article.id], {

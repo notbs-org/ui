@@ -206,6 +206,7 @@ async function connect(page: Page, permissions: string[]) {
     .getByRole('link', { name: 'Return to the requested view' })
     .click();
   await expect(page).toHaveURL(bookmark);
+  await page.getByRole('link', { name: 'Stock counts', exact: true }).click();
   return page.getByRole('region', { name: 'Stock counts' });
 }
 

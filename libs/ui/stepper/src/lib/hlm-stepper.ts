@@ -13,7 +13,7 @@ import { HlmStep } from './hlm-step';
 
 /** The spartan stepper block on Angular's CdkStepper: headers above, the
  * selected step below. The page sets `step`; a header leads only to a step
- * that is done or current and never runs a command. */
+ * with nothing left to do before it and never runs a command. */
 @Component({
   selector: 'hlm-stepper',
   imports: [CdkStepperModule, LucideCheck, NgComponentOutlet, NgTemplateOutlet],
@@ -126,7 +126,9 @@ export class HlmStepper extends CdkStepper {
     return (
       index === this.selectedIndex ||
       (steps[index].editable &&
-        steps.slice(0, index).every(({ completed }) => completed))
+        steps
+          .slice(0, index)
+          .every(({ completed, optional }) => completed || optional))
     );
   }
 

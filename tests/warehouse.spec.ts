@@ -431,6 +431,10 @@ test('fixture: page the warehouse catalog and read a scoped journal and unknown 
       exact: true,
     }),
   ).toBeVisible();
+  // One view at a time; the journal is the next tab.
+  await expect(journal).toBeHidden();
+  await tabs.getByRole('link', { name: 'Movement journal' }).click();
+  await expect(stock).toBeHidden();
   await expect(journal.getByText('PO-00000001')).toBeVisible();
   await expect(journal.getByText('Rita Receiver')).toBeVisible();
   await expect(
@@ -443,6 +447,7 @@ test('fixture: page the warehouse catalog and read a scoped journal and unknown 
   expect(journalAfter).toEqual([null, null, cursor]);
   // The central search narrows the stock list; the page has no own search.
   await searchPage(page, 'absent');
+  await expect(stockTab).toHaveAttribute('aria-current', 'location');
   await expect(
     stock.getByText('No stock in this warehouse matches the search.'),
   ).toBeVisible();
@@ -460,6 +465,7 @@ test('fixture: page the warehouse catalog and read a scoped journal and unknown 
   await expect(main.getByRole('button', { name: 'Move stock' })).toHaveCount(0);
 
   await setWorkspaceLanguage(page, 'de');
+  await main.getByRole('link', { name: 'Bewegungsjournal' }).click();
   await expect(
     main.getByRole('heading', { name: 'Bewegungsjournal' }),
   ).toBeVisible();

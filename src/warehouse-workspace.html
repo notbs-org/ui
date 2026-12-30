@@ -165,7 +165,7 @@
       [route]="[warehouseRoute, warehouseId() ?? '']"
       [queryParams]="scopeQuery()"
       [sections]="sectionLinks()"
-      [current]="section()"
+      [current]="view() ?? null"
     />
     @if (sectionDenied()) {
       <nabs-feedback [message]="t()('stockDenied')" />
@@ -175,6 +175,7 @@
         hlmCard
         class="warehouse-section"
         id="warehouse-layout"
+        [hidden]="view() !== 'warehouse-layout'"
         aria-labelledby="layout-heading"
         tabindex="-1"
       >
@@ -295,6 +296,7 @@
         hlmCard
         class="warehouse-section"
         id="warehouse-stock"
+        [hidden]="view() !== 'warehouse-stock'"
         aria-labelledby="stock-heading"
         tabindex="-1"
       >
@@ -715,6 +717,7 @@
         hlmCard
         class="warehouse-section"
         id="warehouse-journal"
+        [hidden]="view() !== 'warehouse-journal'"
         aria-labelledby="journal-heading"
         tabindex="-1"
       >
@@ -805,6 +808,7 @@
         hlmCard
         class="warehouse-section"
         id="warehouse-counts"
+        [hidden]="view() !== 'warehouse-counts'"
         aria-labelledby="counts-heading"
         tabindex="-1"
       >

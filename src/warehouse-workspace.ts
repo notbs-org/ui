@@ -92,11 +92,6 @@ import { UnitPipe } from './unit-pipe';
 
 type Permission = keyof typeof warehouseGrants;
 const warehouseSections = [
-  {
-    permission: 'layout',
-    fragment: 'warehouse-layout',
-    label: 'warehouseLayout',
-  },
   { permission: 'stock', fragment: 'warehouse-stock', label: 'warehouseStock' },
   {
     permission: 'journal',
@@ -104,6 +99,11 @@ const warehouseSections = [
     label: 'warehouseJournal',
   },
   { permission: 'count', fragment: 'warehouse-counts', label: 'stockCounts' },
+  {
+    permission: 'layout',
+    fragment: 'warehouse-layout',
+    label: 'warehouseLayout',
+  },
 ] as const satisfies readonly {
   permission: Permission;
   fragment: string;
@@ -249,6 +249,13 @@ export class WarehouseWorkspace {
       .filter(({ permission }) => this.can(permission))
       .map(({ fragment, label }) => ({ fragment, label: this.t()(label) })),
   );
+  /** The one view shown: the linked one, else the stock. */
+  protected readonly view = computed(() => {
+    const links = this.sectionLinks();
+    return (
+      links.find(({ fragment }) => fragment === this.section()) ?? links.at(0)
+    )?.fragment;
+  });
   protected readonly sectionDenied = computed(() =>
     warehouseSections.some(
       ({ fragment, permission }) =>
@@ -681,7 +688,6 @@ export class WarehouseWorkspace {
         `#${fragment}`,
       );
       section?.focus({ preventScroll: true });
-      section?.scrollIntoView({ block: 'start' });
     });
     effect(() => {
       const context = this.context();
@@ -942,6 +948,8 @@ export class WarehouseWorkspace {
   }
 
   private filterStock(text: string) {
+    // The search narrows the stock, so its result has to be in view.
+    if (text && this.view() !== 'warehouse-stock') void this.showStock();
     const prefix = text.trim().toUpperCase().slice(0, 32);
     if (prefix === this.stockPrefix()) return;
     this.stockPrefix.set(prefix);
@@ -1306,6 +1314,13 @@ export class WarehouseWorkspace {
     return formatInstant(this.locale(), value);
   }
 
+  private showStock() {
+    return this.router.navigate([], {
+      fragment: 'warehouse-stock',
+      queryParamsHandling: 'preserve',
+    });
+  }
+
   protected async startReversal(row: Movement) {
     if (
       this.command() ||
@@ -1319,6 +1334,8 @@ export class WarehouseWorkspace {
       revision: row.item.revision,
       location_id: null,
     };
+    // The form is part of the stock view.
+    await this.showStock();
     await this.run(async (signal) => {
       this.moveNotice.set(null);
       this.reversal.set(row);

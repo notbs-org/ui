@@ -32,6 +32,7 @@ import {
   readMachineGroups,
   readWorkload,
   stepDone,
+  mayReportWork,
   workloadGrants,
   workloadTryRoute,
   type GroupWeek,
@@ -123,7 +124,9 @@ export class WorkloadPage {
   private readonly may = (grant: string) =>
     !!this.api.grant()?.permissions.includes(grant);
   protected readonly mayRead = computed(() => this.may(workloadGrants.read));
-  protected readonly mayReport = computed(() => this.may(workloadGrants.write));
+  protected readonly mayReport = computed(() =>
+    mayReportWork(this.api.grant()?.permissions),
+  );
   protected readonly maySetUp = computed(() => this.may(workloadGrants.groups));
   /** A calculation that is still written, to see where it would fit. */
   private readonly asked = computed(() => {

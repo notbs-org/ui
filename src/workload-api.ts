@@ -14,8 +14,13 @@ export const workloadTryRoute = `${workloadRoute}/try`;
 export const workloadGrants = {
   read: 'manufacturing.workload.read',
   write: 'manufacturing.workload.write',
+  report: 'manufacturing.workload.report',
   groups: 'manufacturing.settings.write',
 } as const;
+/** Begun, done and "machine stands still": also for whoever may change the plan. */
+export const mayReportWork = (permissions: readonly string[] = []) =>
+  permissions.includes(workloadGrants.report) ||
+  permissions.includes(workloadGrants.write);
 const path = '/v1/manufacturing/workload';
 const groupsPath = '/v1/manufacturing/machine-groups';
 

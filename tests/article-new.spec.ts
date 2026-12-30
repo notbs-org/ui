@@ -85,6 +85,8 @@ test('a new article is created with its stock unit and a purchase unit with conv
       texts.push(route.request().postDataJSON());
     return route.fulfill({ json: { article_id: id, revision: 2 } });
   });
+  const steps = page.getByRole('tablist', { name: 'Steps to the new article' });
+  const step = (name: string) => steps.getByRole('tab', { name });
   await page.goto('/local-access');
   await page.getByLabel('Demo token').fill('article-new-browser-fixture');
   await page.getByRole('button', { name: 'Use for this session' }).click();
@@ -94,6 +96,13 @@ test('a new article is created with its stock unit and a purchase unit with conv
     dispatchEvent(new PopStateEvent('popstate'));
   });
 
+  // Number and name come first: the next step waits for them.
+  await page.getByRole('button', { name: 'Next: Prices and supplier' }).click();
+  await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
+  await expect(step('Prices and supplier')).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   const stock = page.getByLabel('Stock unit');
   await expect(stock).toHaveValue('EA');
   await expect(stock.locator('option', { hasText: 'Piece (EA)' })).toHaveCount(
@@ -113,7 +122,6 @@ test('a new article is created with its stock unit and a purchase unit with conv
     page.getByRole('checkbox', { name: 'Buy in another unit' }),
   ).toHaveCount(0);
   await page.getByLabel('Unit', { exact: true }).selectOption('LS');
-  await expect(page.getByText('EUR flat rate').first()).toBeVisible();
   await page.getByRole('button', { name: 'Trading goods' }).click();
   await expect(stock).toHaveValue('EA');
   await page.getByLabel('Name', { exact: true }).fill('Cable tie');
@@ -128,6 +136,7 @@ test('a new article is created with its stock unit and a purchase unit with conv
 
   await page.getByLabel('Conversion').fill('12');
   await expect(page.getByText('1 Case =', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Next: Prices and supplier' }).click();
   await page.getByRole('button', { name: /^Add text/ }).click();
   await page
     .getByLabel('Sales text', { exact: true })
@@ -135,7 +144,9 @@ test('a new article is created with its stock unit and a purchase unit with conv
   // An ISBN as the number proposes the reduced VAT rate; the person decides.
   const vat = page.getByLabel('VAT rate');
   await expect(vat).toHaveValue('19');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByLabel('Article no.').fill('978-3-000001-23-4');
+  await step('Prices and supplier').click();
   await expect(vat).toHaveValue('7');
   await expect(page.getByText('A book: the reduced rate')).toBeVisible();
   await vat.selectOption('0');
@@ -147,6 +158,9 @@ test('a new article is created with its stock unit and a purchase unit with conv
       },
     }),
   );
+  await step('Basics').click();
+  // What was entered in a step is still there.
+  await expect(page.getByLabel('Conversion')).toHaveValue('12');
   const number = page.getByLabel('Article no.');
   const next = page.getByRole('button', { name: /^Next free number/ });
   await number.fill('');
@@ -156,11 +170,14 @@ test('a new article is created with its stock unit and a purchase unit with conv
   await expect(number).toHaveValue('MB-012');
   await expect(number).toBeFocused();
   await page.getByLabel('Article no.').fill('CABLE-TIE');
+  await step('Prices and supplier').click();
   await expect(vat).toHaveValue('0');
   await vat.selectOption('7');
   // A price that is no number is named at its field.
   const price = page.getByLabel('Sales price');
   await price.fill('three');
+  // The step with the wrong entry opens by itself.
+  await step('Basics').click();
   await page.getByRole('button', { name: 'Create article' }).click();
   await expect(price).toBeFocused();
   await expect(price).toHaveAttribute('aria-invalid', 'true');
@@ -168,6 +185,7 @@ test('a new article is created with its stock unit and a purchase unit with conv
   expect(sent).toEqual([]);
   await price.fill('');
   await expect(price).toHaveAttribute('aria-invalid', 'false');
+  await step('Attributes and tags').click();
   await page.getByRole('button', { name: 'Add tag' }).click();
   await expect(page.locator('#tag-input-new')).toBeFocused();
   await page.keyboard.type('Ersatzteil');

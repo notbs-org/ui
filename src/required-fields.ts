@@ -64,7 +64,7 @@ export class RequiredFields {
   }
 
   /** Mark the attempt and put the cursor in the first missing field. */
-  protected focusFirst() {
+  focusFirst() {
     this.attempt();
     const [first] = this.missing;
     first?.focus();

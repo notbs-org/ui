@@ -7,6 +7,7 @@ import { openFixtureWorkspace } from './support/fixture';
 const now = new Date('2026-12-16T09:00:00Z');
 const read = 'manufacturing.workload.read';
 const write = 'manufacturing.workload.write';
+const report = 'manufacturing.workload.report';
 const setUp = 'manufacturing.settings.write';
 const orderLine = '00000000-0000-4000-8000-000000000921';
 
@@ -83,6 +84,23 @@ test('fixture: the week that is too full names its orders, and a step is reporte
   await expect(full).toBeVisible();
   await week.getByRole('link', { name: 'SO-00000021' }).click();
   await expect(page).toHaveURL(/#work-steps$/);
+});
+
+test('fixture: whoever may only report leaves the plan as it is', async ({
+  page,
+  baseURL,
+}) => {
+  await open(page, baseURL, [read, report]);
+  await page
+    .getByRole('button', { name: 'Show the steps of SO-00000021' })
+    .click();
+  await expect(page.getByRole('button', { name: 'Edit steps' })).toHaveCount(0);
+  await page
+    .getByRole('button', { name: 'Report “5-axis milling” as done' })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'Done: undo “5-axis milling”' }),
+  ).toBeVisible();
 });
 
 test('fixture: the order file shows its new status when a step is reported', async ({

@@ -3,12 +3,16 @@ export const articleNewEn = {
   articleNewTitle: 'New article',
   articleNewIntro:
     'Only the article no. and name are required. You can add everything else later.',
-  articleNewDropTitle: 'Drop a data sheet or supplier quote here',
+  articleNewDropTitle: 'From a data sheet',
   articleNewDropText:
-    'The assistant reads the file and proposes the article; you check it and create it. The file is then filed at the article.',
+    'Drop a data sheet or supplier quote here. The assistant proposes the article, you check it.',
   articleNewChooseFile: 'Choose file',
   articleNewUploading: 'Uploading {name} …',
   articleNewBasics: 'Basics',
+  articleNewSteps: 'Steps to the new article',
+  articleNewNext: 'Next: {step}',
+  articleNewStepAttributes: 'Attributes and tags',
+  articleNewMedia: 'Images and files',
   articleNewSimilar: 'Similar:',
   articleNewSimilarHint: 'open it or create a new one anyway.',
   articleNewNextSku: 'Next free number with this beginning',
@@ -56,9 +60,6 @@ export const articleNewEn = {
   articleNewFileRemove: 'Remove file',
   articleNewCreate: 'Create article',
   articleNewCreateNext: 'Create and next',
-  articleNewReady: 'All set.',
-  articleNewReadyMore:
-    'Stock and bill of materials can be maintained after creating.',
   articleNewCreated: '{sku} created.',
   articleNewOpen: 'Open',
   articleNewPartial:
@@ -73,12 +74,16 @@ export const articleNewDe: Record<keyof typeof articleNewEn, string> = {
   articleNewTitle: 'Neuer Artikel',
   articleNewIntro:
     'Pflicht sind nur Artikelnummer und Bezeichnung. Alles andere kannst du später ergänzen.',
-  articleNewDropTitle: 'Datenblatt oder Lieferantenangebot hier ablegen',
+  articleNewDropTitle: 'Aus Datenblatt übernehmen',
   articleNewDropText:
-    'Der Assistent liest die Datei und schlägt den Artikel vor; du prüfst und legst ihn an. Die Datei hängt danach am Artikel.',
+    'Datenblatt oder Lieferantenangebot hier ablegen. Der Assistent schlägt den Artikel vor, du prüfst ihn.',
   articleNewChooseFile: 'Datei wählen',
   articleNewUploading: 'Lade {name} hoch …',
   articleNewBasics: 'Grunddaten',
+  articleNewSteps: 'Schritte zum neuen Artikel',
+  articleNewNext: 'Weiter: {step}',
+  articleNewStepAttributes: 'Merkmale und Tags',
+  articleNewMedia: 'Bilder und Dateien',
   articleNewSimilar: 'Ähnlich:',
   articleNewSimilarHint: 'öffnen oder trotzdem neu anlegen.',
   articleNewNextSku: 'Nächste freie Nummer mit diesem Anfang',
@@ -126,9 +131,6 @@ export const articleNewDe: Record<keyof typeof articleNewEn, string> = {
   articleNewFileRemove: 'Datei entfernen',
   articleNewCreate: 'Artikel anlegen',
   articleNewCreateNext: 'Anlegen und nächsten',
-  articleNewReady: 'Alles da.',
-  articleNewReadyMore:
-    'Lager und Stückliste kannst du nach dem Anlegen pflegen.',
   articleNewCreated: '{sku} angelegt.',
   articleNewOpen: 'Öffnen',
   articleNewPartial:
