@@ -98,6 +98,7 @@ export function workloadScenario(orders = [], now = Date.now()) {
       full_week: true,
       steps_from: 'person',
       revision: 2,
+      pieces: 20,
       steps: [
         step(73011, '5-axis milling', ids.milling, at(1, 2), at(2, 4), {
           [week(1)]: '14',
@@ -107,7 +108,8 @@ export function workloadScenario(orders = [], now = Date.now()) {
           id: id(73012),
           title: 'Hardening by a supplier',
           external_days: 5,
-          from: at(3, 1),
+          begun: { day: at(-1, 1), by: id(1), by_name: 'Synthetic Person' },
+          from: at(-1, 1),
           to: at(4, 0),
         },
         step(73013, 'Turning', ids.turning, at(4, 3), at(5, 2), {
@@ -259,7 +261,8 @@ export function workloadScenario(orders = [], now = Date.now()) {
     steps: job.steps.map((own) =>
       Object.fromEntries(
         Object.entries(own).filter(
-          ([key]) => !['from', 'to', 'weeks'].includes(key),
+          ([key]) =>
+            !['from', 'to', 'weeks', 'total_hours', 'open_hours'].includes(key),
         ),
       ),
     ),
@@ -290,8 +293,8 @@ export function workloadScenario(orders = [], now = Date.now()) {
         return may('workload.read')
           ? { status: 200, json: load() }
           : { status: 403 };
-      const [, order, , stepId] =
-        /^\/v1\/manufacturing\/workload\/orders\/([^/]+)\/steps(\/([^/]+)\/done)?$/.exec(
+      const [, order, , stepId, reported] =
+        /^\/v1\/manufacturing\/workload\/orders\/([^/]+)\/steps(\/([^/]+)\/(done|begun))?$/.exec(
           path,
         ) ?? [];
       if (!order || method !== 'PUT') return null;
@@ -302,19 +305,46 @@ export function workloadScenario(orders = [], now = Date.now()) {
         return { status: 409 };
       const steps = stepId
         ? job.steps.map((own) =>
-            own.id === stepId
-              ? {
-                  ...own,
-                  done: body.done
-                    ? { at: new Date().toISOString(), by: id(1), by_name: name }
-                    : undefined,
-                }
-              : own,
+            own.id !== stepId
+              ? own
+              : reported === 'begun'
+                ? {
+                    ...own,
+                    begun: body.begun
+                      ? {
+                          day: body.day ?? iso(Date.now()),
+                          by: id(1),
+                          by_name: name,
+                        }
+                      : undefined,
+                  }
+                : {
+                    ...own,
+                    done: body.done
+                      ? {
+                          at: new Date().toISOString(),
+                          by: id(1),
+                          by_name: name,
+                        }
+                      : undefined,
+                  },
           )
-        : body.steps.map((own) => ({
-            ...job.steps.find((known) => known.id === own.id),
-            ...own,
-          }));
+        : body.steps.map((own) => {
+            const known = job.steps.find(({ id }) => id === own.id);
+            const sum =
+              Number(own.setup_minutes ?? 0) +
+              Number(own.piece_minutes ?? 0) * (job.pieces ?? 0);
+            return {
+              ...known,
+              hours: undefined,
+              piece_minutes: undefined,
+              setup_minutes: undefined,
+              total_hours: own.piece_minutes
+                ? String(Math.ceil((sum * 100) / 60) / 100)
+                : undefined,
+              ...own,
+            };
+          });
       const saved = {
         ...job,
         revision: job.revision + 1,

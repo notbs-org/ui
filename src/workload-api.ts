@@ -53,6 +53,10 @@ export interface StepInput {
   title: string;
   group_id?: string;
   hours?: string;
+  /** Instead of the hours: they follow the quantity. */
+  piece_minutes?: string;
+  /** To set up, once for all pieces. */
+  setup_minutes?: string;
   external_days?: number;
   start?: string;
   /** Finished with this assembly order; else with all the order has. */
@@ -61,6 +65,8 @@ export interface StepInput {
   by_hand?: boolean;
 }
 export interface PlannedStep extends StepInput {
+  /** Somebody works on it, or it was sent away, since that day. */
+  begun?: { day: string; by_name?: string };
   done?: { at: string; by_name?: string };
   from?: string;
   to?: string;
@@ -68,7 +74,9 @@ export interface PlannedStep extends StepInput {
   impossible?: boolean;
   /** The pieces that say how much of it is finished. */
   built?: { finished: number; total: number };
-  /** What the open pieces need, once some are finished. */
+  /** Setting up and all pieces, with a time per piece. */
+  total_hours?: string;
+  /** What is still to do, once it began or some pieces are finished. */
   open_hours?: string;
 }
 export interface JobAssembly {
@@ -92,6 +100,8 @@ export interface Job {
   steps_from: 'calculation' | 'person' | 'missing' | 'none';
   revision: number;
   steps: PlannedStep[];
+  /** What a step makes that names no assembly order. */
+  pieces?: number;
   assembly_orders?: JobAssembly[];
 }
 export interface Workload {
@@ -130,7 +140,11 @@ const step = (row: Fields) =>
   ) &&
   (row['weeks'] === undefined ||
     (object(row['weeks']) && Object.values(row['weeks']).every(hours))) &&
-  (row['open_hours'] === undefined || hours(row['open_hours'])) &&
+  ['open_hours', 'total_hours', 'piece_minutes', 'setup_minutes'].every(
+    (key) => row[key] === undefined || hours(row[key]),
+  ) &&
+  (row['begun'] === undefined ||
+    (object(row['begun']) && day(row['begun']['day']))) &&
   (row['built'] === undefined ||
     (object(row['built']) &&
       count(row['built']['finished']) &&
@@ -158,6 +172,7 @@ const job = (row: Fields) =>
         count(own['quantity']) &&
         count(own['completed']),
     )) &&
+  (row['pieces'] === undefined || count(row['pieces'])) &&
   count(row['revision']) &&
   list(row['steps'], step);
 
@@ -209,9 +224,12 @@ const decodeSaved = (value: unknown) =>
 export const stepDone = ({ done, built }: PlannedStep) =>
   !!done || (!!built && built.finished >= built.total);
 
-/** The hours still to do. */
+/** The hours still to do, as they are shown. */
+export const stepHours = (step: PlannedStep) =>
+  step.open_hours ?? step.total_hours ?? step.hours;
+
 export const openHours = (step: PlannedStep) =>
-  stepDone(step) ? 0 : Number(step.open_hours ?? step.hours ?? 0);
+  stepDone(step) ? 0 : Number(stepHours(step) ?? 0);
 
 /** The assembly orders a step is finished with. */
 export const stepAssemblies = (job: Job, step: PlannedStep) =>
@@ -253,15 +271,18 @@ export const saveSteps = (
     decodeSaved,
   );
 
+/** Began on a day, today without one, or done; `false` takes it back. */
+export type StepReport = { done: boolean } | { begun: boolean; day?: string };
+
 export const reportStep = (
   order: string,
   stepId: string,
-  done: boolean,
+  report: StepReport,
   call: OwnerCall,
 ) =>
   ownerWrite(
-    `${path}/orders/${encodeURIComponent(order)}/steps/${encodeURIComponent(stepId)}/done`,
-    { done },
+    `${path}/orders/${encodeURIComponent(order)}/steps/${encodeURIComponent(stepId)}/${'done' in report ? 'done' : 'begun'}`,
+    report,
     { ...call, method: 'PUT' },
     decodeSaved,
   );

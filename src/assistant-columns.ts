@@ -177,6 +177,7 @@ const german: Readonly<Record<string, string>> = {
   Record: 'Beleg',
   Person: 'Person',
   Day: 'Tag',
+  Begun: 'Begonnen',
 };
 
 export const columnLabel = (label: string, inGerman: boolean) =>

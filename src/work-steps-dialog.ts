@@ -14,6 +14,7 @@ import {
   ReactiveFormsModule,
 } from '@angular/forms';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
@@ -47,13 +48,16 @@ const row = (
   amount: string,
   start = '',
   follows = '',
+  setup?: string,
 ) =>
   new FormGroup({
     id: text(id),
     title: text(title),
     where: text(where),
-    /** Hours, or working days for work outside. */
+    /** Hours, minutes for one piece, or working days for work outside. */
     amount: text(amount),
+    perPiece: new FormControl(setup !== undefined, { nonNullable: true }),
+    setup: text(setup),
     start: text(start),
     /** The assembly order it is finished with, `person`, or empty for all. */
     follows: text(follows),
@@ -67,6 +71,7 @@ const row = (
     DateField,
     Feedback,
     HlmButton,
+    HlmCheckbox,
     HlmDialogImports,
     HlmInput,
     HlmLabel,
@@ -94,7 +99,7 @@ const row = (
             <div
               role="group"
               [attr.aria-label]="t()('workStep') + ' ' + ($index + 1)"
-              class="grid min-w-0 gap-x-3 gap-y-2 rounded-lg border p-3 sm:grid-cols-2 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.3fr)_6.5rem_11rem_auto]"
+              class="grid min-w-0 gap-x-3 gap-y-2 rounded-lg border p-3 sm:grid-cols-2 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.3fr)_8rem_11rem_auto]"
               [formGroup]="step"
             >
               <div class="grid content-start gap-1.5">
@@ -133,11 +138,7 @@ const row = (
               </div>
               <div class="grid content-start gap-1.5">
                 <label hlmLabel [for]="'work-step-amount-' + $index">{{
-                  t()(
-                    step.controls.where.value === outside
-                      ? 'workStepDays'
-                      : 'workStepHours'
-                  )
+                  t()(amountLabel(step))
                 }}</label>
                 <input
                   hlmInput
@@ -200,31 +201,62 @@ const row = (
                   <nabs-action-icon action="delete" />
                 </button>
               </div>
-              @if (assemblies().length) {
-                <div
-                  class="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:col-span-full"
-                >
-                  <label hlmLabel [for]="'work-step-follows-' + $index">{{
-                    t()('workStepFollows')
-                  }}</label>
-                  <hlm-native-select
-                    [selectId]="'work-step-follows-' + $index"
-                    formControlName="follows"
-                  >
-                    <option hlmNativeSelectOption value="">
-                      {{ t()('workStepFollowsAll') }}
-                    </option>
-                    @for (own of assemblies(); track own.id) {
-                      <option hlmNativeSelectOption [value]="own.id">
-                        {{ own.number }} · {{ own.article }}
-                      </option>
+              <div
+                class="flex flex-wrap items-center gap-x-6 gap-y-2 empty:hidden sm:col-span-full"
+              >
+                @if (step.controls.where.value !== outside) {
+                  <label hlmLabel [for]="'work-step-per-piece-' + $index">
+                    <hlm-checkbox
+                      [inputId]="'work-step-per-piece-' + $index"
+                      formControlName="perPiece"
+                    />
+                    {{ t()('workStepPerPiece') }}
+                  </label>
+                  @if (step.controls.perPiece.value) {
+                    <span class="flex items-center gap-2">
+                      <label hlmLabel [for]="'work-step-setup-' + $index">{{
+                        t()('workStepSetup')
+                      }}</label>
+                      <input
+                        hlmInput
+                        class="w-20"
+                        [id]="'work-step-setup-' + $index"
+                        formControlName="setup"
+                        inputmode="decimal"
+                        autocomplete="off"
+                      />
+                    </span>
+                    @if (sum(step); as hours) {
+                      <span class="text-sm tabular-nums" aria-live="polite">{{
+                        hours
+                      }}</span>
                     }
-                    <option hlmNativeSelectOption [value]="person">
-                      {{ t()('workStepFollowsPerson') }}
-                    </option>
-                  </hlm-native-select>
-                </div>
-              }
+                  }
+                }
+                @if (assemblies().length) {
+                  <span class="flex flex-wrap items-center gap-2">
+                    <label hlmLabel [for]="'work-step-follows-' + $index">{{
+                      t()('workStepFollows')
+                    }}</label>
+                    <hlm-native-select
+                      [selectId]="'work-step-follows-' + $index"
+                      formControlName="follows"
+                    >
+                      <option hlmNativeSelectOption value="">
+                        {{ t()('workStepFollowsAll') }}
+                      </option>
+                      @for (own of assemblies(); track own.id) {
+                        <option hlmNativeSelectOption [value]="own.id">
+                          {{ own.number }} · {{ own.article }}
+                        </option>
+                      }
+                      <option hlmNativeSelectOption [value]="person">
+                        {{ t()('workStepFollowsPerson') }}
+                      </option>
+                    </hlm-native-select>
+                  </span>
+                }
+              </div>
             </div>
           }
           <button
@@ -297,9 +329,10 @@ export class WorkStepsDialog {
           step.external_days ? outside : (step.group_id ?? ''),
           step.external_days
             ? String(step.external_days)
-            : shownDecimal(step.hours, this.german()),
+            : shownDecimal(step.piece_minutes ?? step.hours, this.german()),
           step.start,
           step.by_hand ? person : step.assembly_order_id,
+          step.piece_minutes && shownDecimal(step.setup_minutes, this.german()),
         ),
       );
     if (!job.steps.length) this.add();
@@ -316,6 +349,32 @@ export class WorkStepsDialog {
     this.steps.insert(from + by, step);
   }
 
+  protected amountLabel({ value }: ReturnType<typeof row>): Message {
+    return value.where === outside
+      ? 'workStepDays'
+      : value.perPiece
+        ? 'workStepPiece'
+        : 'workStepHours';
+  }
+
+  /** "11.5 h for 100 pieces", as the server will work it out. */
+  protected sum({ value }: ReturnType<typeof row>) {
+    const minutes = (typed = '') =>
+      Number(typedDecimal(typed || '0', this.german(), 2) ?? NaN);
+    const [setup, piece] = [minutes(value.setup), minutes(value.amount)];
+    const pieces =
+      this.assemblies().find(({ id }) => id === value.follows)?.quantity ??
+      this.job?.pieces ??
+      0;
+    if (!piece || !Number.isFinite(setup + piece) || !pieces) return '';
+    const hundredths = Math.ceil(
+      Math.round((setup + piece * pieces) * 100) / 60,
+    );
+    return this.t()('workStepSum')
+      .replace('{hours}', this.format().quantity(String(hundredths / 100), 'H'))
+      .replace('{count}', String(pieces));
+  }
+
   /** Null while a step is not complete; the form marks what is empty. */
   private typed(): StepInput[] | null {
     const steps: StepInput[] = [];
@@ -323,26 +382,52 @@ export class WorkStepsDialog {
       const { id = '', where = '', start = '', follows = '' } = value;
       const title = (value.title ?? '').trim();
       const away = where === outside;
+      const perPiece = !away && !!value.perPiece;
       const amount = typedDecimal(
         value.amount ?? '',
         this.german(),
         away ? 0 : 2,
       );
       if (!title || blank(value.amount ?? '')) return null;
-      if (!amount || !Number(amount) || (away && Number(amount) > 250)) {
+      const wrong = (
+        field: string,
+        label: Message,
+        allowed: Message,
+        typed = '',
+      ) => {
         this.problem.set(
           entryProblem(
             this.t(),
             this.german(),
             this.format(),
-            `${this.t()('workStep')} ${index + 1} · ${this.t()(away ? 'workStepDays' : 'workStepHours')}`,
-            this.t()(away ? 'workStepDaysAllowed' : 'workStepHoursAllowed'),
-            value.amount ?? '',
+            `${this.t()('workStep')} ${index + 1} · ${this.t()(label)}`,
+            this.t()(allowed),
+            typed,
           ),
         );
-        focusField(`work-step-amount-${index}`);
+        focusField(`work-step-${field}-${index}`);
         return null;
-      }
+      };
+      const most = away ? 250 : perPiece ? 60000 : 10000;
+      if (!amount || !Number(amount) || Number(amount) > most)
+        return wrong(
+          'amount',
+          this.amountLabel(this.steps.at(index)),
+          away
+            ? 'workStepDaysAllowed'
+            : perPiece
+              ? 'workStepMinutesAllowed'
+              : 'workStepHoursAllowed',
+          value.amount,
+        );
+      const setup = typedDecimal(value.setup?.trim() || '0', this.german(), 2);
+      if (perPiece && (!setup || Number(setup) > 60000))
+        return wrong(
+          'setup',
+          'workStepSetup',
+          'workStepSetupAllowed',
+          value.setup,
+        );
       // The field says itself what it cannot read.
       if (controls.start.invalid) {
         focusField(`work-step-start-${index}`);
@@ -353,7 +438,15 @@ export class WorkStepsDialog {
         title,
         ...(away
           ? { external_days: Number(amount) }
-          : { hours: amount, ...(where ? { group_id: where } : {}) }),
+          : {
+              ...(perPiece
+                ? {
+                    piece_minutes: amount,
+                    ...(Number(setup) ? { setup_minutes: setup ?? '0' } : {}),
+                  }
+                : { hours: amount }),
+              ...(where ? { group_id: where } : {}),
+            }),
         ...(start ? { start } : {}),
         ...(follows === person
           ? { by_hand: true }

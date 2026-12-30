@@ -291,3 +291,67 @@ test('fixture: the weeks can be seen as a chart, and the choice stays', async ({
     page.getByRole('button', { name: 'Chart', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('fixture: a step begins, on an earlier day too, and has a time per piece', async ({
+  page,
+  baseURL,
+}) => {
+  const { plan } = await open(page, baseURL, [read, write]);
+  const steps = () =>
+    plan.jobs().find(({ number }) => number === 'SO-00000022')?.steps ?? [];
+  await page
+    .getByRole('button', { name: 'Show the steps of SO-00000022' })
+    .click();
+  // Without another day it began today; a click on the day corrects it.
+  await page.getByRole('button', { name: 'Start “5-axis milling”' }).click();
+  const begun = page.getByRole('button', {
+    name: /^Started .+ · 5-axis milling$/,
+  });
+  await begun.click();
+  const day = page.getByRole('textbox', { name: 'Started on' });
+  await expect(day).not.toHaveValue('');
+  await day.fill('01/02/2030');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Choose today or an earlier day.')).toBeVisible();
+  await day.fill('12/14/2026');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(begun).toContainText('14');
+  expect(steps()[0]).toMatchObject({ begun: { day: '2026-12-14' } });
+  if (process.env['SHOT'])
+    await page.screenshot({
+      path: `${process.env['SHOT']}begun.png`,
+      fullPage: true,
+    });
+  // Work outside was sent away; a mistake is taken back.
+  await page
+    .getByRole('button', { name: /^Sent away .+ · Hardening by a supplier$/ })
+    .click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Send away “Hardening by a supplier”' }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit steps' }).click();
+  const box = page.getByRole('dialog', { name: 'Work steps' });
+  const milling = box.getByRole('group', { name: 'Work step 1' });
+  await milling.getByLabel('Time per piece').click();
+  await milling.getByLabel('Min. per piece').fill('6');
+  await milling.getByLabel('Set up once').fill('90');
+  await expect(milling).toContainText('3.5 h for 20 pieces');
+  if (process.env['SHOT'])
+    await page.screenshot({ path: `${process.env['SHOT']}piece.png` });
+  await milling.getByLabel('Set up once').fill('90.555');
+  await box.getByRole('button', { name: 'Save steps' }).click();
+  await expect(box).toContainText('Work step 1 · Set up once (min.): 0 to');
+  await milling.getByLabel('Set up once').fill('90');
+  await box.getByRole('button', { name: 'Save steps' }).click();
+  await expect(box).toBeHidden();
+  await expect(page.getByRole('main')).toContainText(
+    '90 min. to set up · 20 × 6 min.',
+  );
+  expect(steps()[0]).toMatchObject({
+    piece_minutes: '6',
+    setup_minutes: '90',
+    begun: { day: '2026-12-14' },
+  });
+});
