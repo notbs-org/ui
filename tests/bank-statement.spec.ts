@@ -125,10 +125,17 @@ async function serve(
     dispatchEvent(new PopStateEvent('popstate'));
   }, `/finance/bank-statement?${query}`);
   const main = page.getByRole('main');
-  const table = main.getByRole('table', { name: 'Incoming payments' });
+  const table = (name: string) => main.getByRole('table', { name });
   const row = (n: number) =>
-    table.getByRole('row', { name: new RegExp(`Example Payer ${n}\\b`) });
-  return { payments, main, table, row };
+    main.getByRole('row', { name: new RegExp(`Example Payer ${n}\\b`) });
+  const pick = (n: number, label = /^Record/) =>
+    row(n).getByRole('checkbox', { name: label });
+  /** On to the last step and record what is chosen. */
+  const book = async () => {
+    await main.getByRole('button', { name: /^Next with/ }).click();
+    await main.getByRole('button', { name: /^Record \d+ payment/ }).click();
+  };
+  return { payments, main, table, row, pick, book };
 }
 
 test('fixture: all payments that name their invoice are recorded with one click', async ({
@@ -167,10 +174,15 @@ test('fixture: all payments that name their invoice are recorded with one click'
       return problem('sales-payment-exceeds-balance');
     },
   };
-  const { payments, main, table, row } = await serve(page, baseURL, sales);
+  const { payments, main, table, row, pick, book } = await serve(
+    page,
+    baseURL,
+    sales,
+  );
   await expect(main).toContainText('the file is not kept');
   await main.locator('input[type=file]').setInputFiles(file);
-  await expect(table.getByRole('row')).toHaveCount(8);
+  await expect(table('Please check').getByRole('row')).toHaveCount(4);
+  await expect(table('Clear matches').getByRole('row')).toHaveCount(4);
   await expect(row(1)).toContainText('EUR 500.00 open');
   await expect(row(4)).toContainText('Recorded');
   await expect(row(5)).toContainText('Several invoices');
@@ -180,13 +192,17 @@ test('fixture: all payments that name their invoice are recorded with one click'
   await expect(row(6)).toContainText('ask the customer about the rest');
   await expect(row(7)).toContainText('No invoice named');
   for (const n of [4, 5, 6])
-    await expect(row(n).getByRole('button')).toHaveCount(0);
-  await expect(row(7).getByRole('button', { name: /^Record/ })).toBeDisabled();
+    await expect(row(n).getByRole('checkbox')).toHaveCount(0);
+  await expect(pick(7)).toBeDisabled();
+  for (const n of [1, 2, 3]) await expect(pick(n)).toBeChecked();
   expect(
     (await new AxeBuilder({ page }).include('main').analyze()).violations,
   ).toEqual([]);
 
-  await main.getByRole('button', { name: 'Record 3 clear payments' }).click();
+  await expect(
+    main.getByRole('button', { name: /^Next with 3 payments/ }),
+  ).toContainText('EUR 590.00');
+  await book();
   await expect(main).toContainText('2 of 3 payments recorded.');
   expect(payments).toEqual([
     { path: `/v1/sales/invoices/${uuid(7)}/payments`, body: first.payment },
@@ -196,9 +212,12 @@ test('fixture: all payments that name their invoice are recorded with one click'
   await expect(row(1)).toContainText('Recorded');
   await expect(row(2)).toContainText('The payment is more than the open');
   await expect(row(3)).toContainText('Recorded');
-  await expect(main.getByRole('button', { name: /clear payment/ })).toHaveCount(
-    0,
-  );
+  // What was refused waits for another decision with the others.
+  await main.getByRole('button', { name: 'Back to the open ones (4)' }).click();
+  await expect(table('Please check').getByRole('row')).toHaveCount(5);
+  await expect(
+    main.getByRole('button', { name: /^Next with 0 payments/ }),
+  ).toBeDisabled();
 });
 
 test('fixture: a payment without a number shows a proposal, and another invoice can be chosen', async ({
@@ -218,30 +237,29 @@ test('fixture: a payment without a number shows a proposal, and another invoice 
     pay: ({ body }) =>
       body.second_payment ? undefined : problem('sales-payment-repeated'),
   };
-  const { payments, main, row } = await serve(page, baseURL, sales);
+  const { payments, main, row, pick, book } = await serve(page, baseURL, sales);
   await main.locator('input[type=file]').setInputFiles(file);
   await expect(row(1)).toContainText('Amount matches');
   await expect(row(1)).toContainText('Only a proposal');
   await expect(row(1).getByRole('combobox')).toHaveValue('INV-00000020');
-  // A proposal is never among the clear ones.
-  await expect(main.getByRole('button', { name: /clear payment/ })).toHaveCount(
-    0,
-  );
-  const record = row(2).getByRole('button', { name: /^Record/ });
-  await expect(record).toBeDisabled();
+  // A proposal is never chosen by itself.
+  await expect(pick(1)).not.toBeChecked();
+  await expect(pick(2)).toBeDisabled();
   await row(2).getByRole('combobox').fill('trading 80');
   await page.getByRole('option', { name: /INV-00000021/ }).click();
   await expect(row(2)).toContainText('Example Trading GmbH · EUR 80.00 open');
-  await record.click();
+  await expect(pick(2)).toBeChecked();
+  await book();
   await expect(row(2)).toContainText('is already on the invoice');
+  await main.getByRole('button', { name: /^Back to the open ones/ }).click();
+  await expect(pick(2)).not.toBeChecked();
   sales.read = {
     json: {
       items: [proposed, recorded(bare, invoice(21, '0.00', 'paid'))],
     },
   };
-  await row(2)
-    .getByRole('button', { name: /^Record anyway/ })
-    .click();
+  await pick(2, /^Record anyway/).click();
+  await book();
   await expect(row(2)).toContainText('Recorded');
   await expect(row(2).getByRole('link')).toHaveText('INV-00000021');
   await expect(page.getByText('Payment recorded.')).toBeVisible();
@@ -308,7 +326,7 @@ test('fixture: a payment typed in by hand before is not recorded with the clear 
   const typed = entry(1, '300.00', 'probably_recorded', {
     invoices: [invoice(7, '200.00', 'partly_paid')],
   });
-  const { payments, main, row } = await serve(page, baseURL, {
+  const { payments, main, row, pick, book } = await serve(page, baseURL, {
     read: {
       json: {
         items: [
@@ -322,17 +340,12 @@ test('fixture: a payment typed in by hand before is not recorded with the clear 
   });
   await main.locator('input[type=file]').setInputFiles(file);
   await expect(row(1)).toContainText('Probably recorded');
-  await expect(main.getByRole('button', { name: /clear payment/ })).toHaveCount(
-    0,
-  );
+  await expect(pick(1, /^Record anyway/)).not.toBeChecked();
   // Nothing is open on the paid one: a second payment needs another invoice.
-  await expect(
-    row(2).getByRole('button', { name: /^Record anyway/ }),
-  ).toBeDisabled();
+  await expect(pick(2, /^Record anyway/)).toBeDisabled();
   await expect(row(2).getByRole('combobox')).toBeVisible();
-  await row(1)
-    .getByRole('button', { name: /^Record anyway/ })
-    .click();
+  await pick(1, /^Record anyway/).click();
+  await book();
   await expect.poll(() => payments.length).toBe(1);
   expect(payments[0].body).toEqual({ ...typed.payment, second_payment: true });
 });
@@ -422,27 +435,25 @@ test('fixture: a doubtful payment says why and waits for a person', async ({
       },
     },
   };
-  const { payments, main, row } = await serve(page, baseURL, sales);
+  const { payments, main, row, pick, book } = await serve(page, baseURL, sales);
   await main.locator('input[type=file]').setInputFiles(file);
-  // Only what is clear is recorded with the one click.
+  // Only what is clear is chosen from the start.
   await expect(
-    main.getByRole('button', { name: 'Record 1 clear payment' }),
+    main.getByRole('button', { name: 'Next with 1 payment' }),
   ).toContainText('EUR 15.00');
   await expect(row(2)).toContainText('in the statement twice');
-  await expect(
-    row(2).getByRole('button', { name: /^Record anyway/ }),
-  ).toBeEnabled();
-  await expect(row(4).getByRole('button', { name: /^Record/ })).toHaveCount(0);
+  await expect(pick(2, /^Record anyway/)).toBeEnabled();
+  await expect(pick(4)).toHaveCount(0);
   await expect(row(5)).toContainText('do not add up');
   // Somebody else paid: the person chooses the invoice.
   await expect(row(3)).toContainText('Somebody other than the customer');
   await expect(row(3).getByRole('combobox')).toHaveValue('');
-  await expect(row(3).getByRole('button', { name: /^Record/ })).toBeDisabled();
+  await expect(pick(3)).toBeDisabled();
   await row(3).getByRole('combobox').fill('trading 80');
   await page.getByRole('option', { name: /INV-00000021/ }).click();
-  await row(3)
-    .getByRole('button', { name: /^Record/ })
-    .click();
+  await expect(pick(3)).toBeChecked();
+  await pick(1).click();
+  await book();
   await expect.poll(() => payments.length).toBe(1);
   expect(payments[0].path).toContain(uuid(21));
 });
@@ -475,32 +486,22 @@ test('fixture: cash discount in time is recorded as such, a late one only when g
       cash_discount: true,
     },
   });
-  const { payments, row } = await serve(page, baseURL, {
+  const { payments, row, pick, book } = await serve(page, baseURL, {
     read: { json: { items: [early, late, guess] } },
   });
   await page.locator('input[type=file]').setInputFiles(file);
   await expect(row(1)).toContainText('Paid with cash discount');
   await expect(row(2)).toContainText('payment came after its last day');
   await expect(row(3)).toContainText('What is missing is the cash discount');
-  await row(1)
-    .getByRole('button', { name: /^Record/ })
-    .click();
-  await expect.poll(() => payments.length).toBe(1);
-  await row(2)
-    .getByRole('button', { name: /^Record/ })
-    .click();
-  await expect.poll(() => payments.length).toBe(2);
-  await row(2)
-    .getByRole('button', { name: /^Grant discount/ })
-    .click();
+  // Either the discount is granted or the payment leaves a rest open.
+  await pick(2).click();
+  await pick(2, /^Grant discount/).click();
+  await expect(pick(2)).not.toBeChecked();
+  await pick(3).click();
+  await book();
   await expect.poll(() => payments.length).toBe(3);
-  await row(3)
-    .getByRole('button', { name: /^Record/ })
-    .click();
-  await expect.poll(() => payments.length).toBe(4);
   expect(payments.map(({ body }) => body)).toEqual([
     early.payment,
-    late.payment,
     { ...late.payment, cash_discount: true, late_cash_discount: true },
     { ...guess.payment, cash_discount: true },
   ]);

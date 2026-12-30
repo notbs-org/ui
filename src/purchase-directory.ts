@@ -36,7 +36,6 @@ import {
 } from './record-links';
 import { Feedback, ListPanel, PageHeading, type Crumb } from './ui';
 import { OrderPurchaseList } from './order-purchase-list';
-import { RecordTags } from './record-tags';
 import {
   bringsGoods,
   orderPurchasingGrants,
@@ -64,7 +63,6 @@ type PurchaseListMode = 'sales' | 'overdue' | 'unconfirmed';
     ActionIcon,
     HlmButtonImports,
     OrderPurchaseList,
-    RecordTags,
     Feedback,
     FilterBar,
     ListPanel,
@@ -291,35 +289,6 @@ export class PurchaseDirectory {
     ReturnType<PurchaseDirectory['request']>,
     Message | null
   >({ source: this.request, computation: () => null });
-  protected readonly raisedLinks = computed(() => {
-    const order = this.raised()?.[0];
-    const held = this.api.grant()?.permissions ?? [];
-    const scope = this.scopeQuery();
-    if (!order || !scope) return null;
-    return {
-      sales:
-        (order.salesOrderId ?? order.forSalesOrderId)
-          ? {
-              route: [
-                salesOrdersRoute,
-                order.salesOrderId ?? order.forSalesOrderId,
-              ],
-              queryParams: scope,
-            }
-          : null,
-      receipt:
-        order.number &&
-        order.state !== 'draft' &&
-        order.state !== 'cancelled' &&
-        // Before the first receipt the order itself offers to book it.
-        (order.state !== 'issued' ||
-          !held.includes(orderPurchasingGrants.receive)) &&
-        bringsGoods(order) &&
-        goodsReceiptGrants.every((grant) => held.includes(grant))
-          ? { route: [goodsReceiptRoute, order.number], queryParams: scope }
-          : null,
-    };
-  });
   protected readonly message = computed<Message | null>(() => {
     const failure = this.access().error;
     if (failure) return failure;

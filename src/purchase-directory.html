@@ -34,49 +34,8 @@
 }
 
 @if (ordered) {
-  @if (raisedLinks(); as links) {
-    @if (links.sales || links.receipt) {
-      <p class="flex flex-wrap gap-2">
-        @if (links.sales; as target) {
-          <a
-            hlmBtn
-            variant="outline"
-            size="sm"
-            class="no-underline"
-            [routerLink]="target.route"
-            [queryParams]="target.queryParams"
-          >
-            <nabs-action-icon action="open" />
-            {{ t()('orderPurchaseListOpenSalesOrder') }}
-          </a>
-        }
-        @if (links.receipt; as target) {
-          <a
-            hlmBtn
-            variant="outline"
-            size="sm"
-            class="no-underline"
-            [routerLink]="target.route"
-            [queryParams]="target.queryParams"
-          >
-            <nabs-action-icon action="receive" />
-            {{ t()('purchaseDirectoryOpenReceipt') }}
-          </a>
-        }
-      </p>
-    }
-  }
-  @for (raisedOrder of ordered; track raisedOrder.id) {
-    <p class="flex flex-wrap items-center gap-2">
-      <span class="text-muted-foreground">{{ t()('tags') }}</span>
-      <nabs-record-tags
-        kind="purchase-order"
-        [id]="raisedOrder.id"
-        [tags]="raisedOrder.tags"
-      />
-    </p>
-  }
   <nabs-stock-purchase-orders
+    page
     [orders]="ordered"
     (ordersChange)="raised.set($event)"
   />

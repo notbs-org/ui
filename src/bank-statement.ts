@@ -1,7 +1,15 @@
 import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import {
+  LucideBanknote,
+  LucideFileUp,
+  LucideListChecks,
+} from '@lucide/angular';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
+import { HlmStepperImports } from '@spartan-ng/helm/stepper';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { RecordIcon } from './record-icon';
 import { ActionIcon } from './action-icon';
@@ -30,6 +38,8 @@ import { Values } from './values';
 /** An invoice a payment can be recorded on. */
 type Target = Pick<InvoiceItem, 'id' | 'customer' | 'remaining'>;
 type Failure = { message: Message; refusal?: Refusal };
+/** Record the payment; `grant` also gives the discount that came too late. */
+type Mark = 'record' | 'grant';
 
 const readFailures = {
   denied: 'bankStatementDenied',
@@ -70,6 +80,9 @@ const pickLimit = 20;
     ActionIcon,
     Feedback,
     HlmButton,
+    HlmCardImports,
+    HlmCheckbox,
+    HlmStepperImports,
     HlmLabel,
     ListPanel,
     Lookup,
@@ -80,46 +93,54 @@ const pickLimit = 20;
     StatusLabel,
   ],
   template: `
+    <input
+      #file
+      type="file"
+      class="sr-only"
+      tabindex="-1"
+      accept=".xml,application/xml,text/xml"
+      aria-hidden="true"
+      (change)="chosen(file)"
+    />
     <nabs-page-heading [title]="t()('bankStatementTitle')">
       @if (ready()) {
-        <input
-          #file
-          type="file"
-          class="sr-only"
-          tabindex="-1"
-          accept=".xml,application/xml,text/xml"
-          aria-hidden="true"
-          (change)="chosen(file)"
-        />
-        <button
-          hlmBtn
-          type="button"
-          [variant]="clear().length ? 'outline' : 'default'"
-          [disabled]="busy()"
-          (click)="file.click()"
-        >
-          <nabs-action-icon action="upload" />
-          {{ t()('bankStatementChoose') }}
-        </button>
-        @if (clear(); as entries) {
-          @if (entries.length) {
-            <button
-              hlmBtn
-              type="button"
-              [disabled]="busy()"
-              (click)="record(entries)"
-            >
-              <nabs-action-icon action="payment" />
-              {{
-                t()(
-                  entries.length === 1
-                    ? 'bankStatementRecordOne'
-                    : 'bankStatementRecordAll'
-                ).replace('{count}', '' + entries.length)
-              }}
-              · {{ sum(entries) }}
-            </button>
-          }
+        @if (step() > 0) {
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            [disabled]="busy()"
+            (click)="file.click()"
+          >
+            <nabs-action-icon action="upload" />
+            {{ t()('bankStatementOther') }}
+          </button>
+        }
+        @if (step() === 1) {
+          <button
+            hlmBtn
+            type="button"
+            [disabled]="busy() || !selected().length"
+            (click)="go(2)"
+          >
+            <nabs-action-icon action="next" />
+            {{ counted('bankStatementNext', selected()) }}
+          </button>
+        } @else if (step() === 2 && !booked()) {
+          <button
+            hlmBtn
+            type="button"
+            [disabled]="busy() || !selected().length"
+            (click)="record()"
+          >
+            <nabs-action-icon action="payment" />
+            {{ counted('bankStatementRecordAll', selected()) }}
+          </button>
+        } @else if (step() === 2 && waiting(); as left) {
+          <button hlmBtn type="button" [disabled]="busy()" (click)="go(1)">
+            <nabs-action-icon action="back" />
+            {{ t()('bankStatementRest').replace('{count}', '' + left) }}
+          </button>
         }
       }
     </nabs-page-heading>
@@ -139,190 +160,274 @@ const pickLimit = 20;
         [tone]="notice() ? 'error' : 'neutral'"
         [message]="notice() ?? (busy() ? t()('busy') : '')"
       />
-      @if (entries(); as rows) {
-        @if (rows.length) {
-          <section
-            nabsListPanel
-            headingId="bank-statement-payments"
-            [title]="t()('bankStatementPayments')"
-          >
-            <nabs-record-list
-              [caption]="t()('bankStatementPayments')"
-              [hideCaption]="true"
-              [columns]="columns()"
-              [rows]="rows"
-              [key]="entryKey"
+      <hlm-stepper
+        [label]="t()('bankStatementSteps')"
+        [step]="step()"
+        (selectedIndexChange)="go($event)"
+      >
+        <hlm-step
+          [label]="t()('bankStatementStepFile')"
+          [icon]="icons.file"
+          [completed]="!!entries()?.length"
+        >
+          <section hlmCard aria-labelledby="bank-statement-file">
+            <div hlmCardHeader>
+              <h2 hlmCardTitle id="bank-statement-file">
+                {{ t()('bankStatementStepFile') }}
+              </h2>
+            </div>
+            <div hlmCardContent class="grid justify-items-start gap-4">
+              <p class="m-0 max-w-prose">{{ t()('bankStatementHelp') }}</p>
+              @if (entries() && !entries()?.length) {
+                <nabs-feedback [message]="t()('bankStatementEmpty')" />
+              }
+              <button
+                hlmBtn
+                type="button"
+                [disabled]="busy()"
+                (click)="file.click()"
+              >
+                <nabs-action-icon action="upload" />
+                {{ t()('bankStatementChoose') }}
+              </button>
+            </div>
+          </section>
+        </hlm-step>
+        <hlm-step
+          [label]="t()('bankStatementStepCheck')"
+          [icon]="icons.check"
+          [completed]="!!selected().length || !!booked()"
+        >
+          @for (group of groups(); track group.id) {
+            @let rows = group.rows;
+            <section
+              nabsListPanel
+              [headingId]="'bank-statement-' + group.id"
+              [title]="t()(group.title) + ' (' + rows.length + ')'"
             >
-              <ng-template [nabsCellOf]="rows" nabsCell="payer" let-entry>
-                <span class="grid max-w-xs min-w-0 gap-0.5 whitespace-normal">
-                  <bdi>{{ entry.payer ?? '–' }}</bdi>
-                  @if (entry.reference !== entry.payer) {
-                    <bdi
-                      class="text-xs font-normal wrap-anywhere text-muted-foreground"
-                      >{{ entry.reference }}</bdi
-                    >
-                  }
-                </span>
-              </ng-template>
-              <ng-template [nabsCellOf]="rows" nabsCell="state" let-entry>
-                @let state = shown(entry);
-                <nabs-status-label [tone]="state.tone">{{
-                  t()(state.label)
-                }}</nabs-status-label>
-              </ng-template>
-              <ng-template [nabsCellOf]="rows" nabsCell="invoice" let-entry>
-                <div
-                  class="grid w-full max-w-sm min-w-0 gap-1 py-1 whitespace-normal"
-                >
-                  @for (invoice of entry.invoices; track invoice.id) {
-                    <span
-                      ><a
-                        class="whitespace-nowrap"
-                        [routerLink]="[invoicesRoute, invoice.id]"
-                        [queryParams]="scopeQuery()"
-                        ><nabs-record-icon
-                          class="me-1.5 align-[-0.15em]"
-                          kind="invoice"
-                        />{{ invoice.number }}</a
+              <nabs-record-list
+                [caption]="t()(group.title)"
+                [hideCaption]="true"
+                [columns]="columns()"
+                [rows]="rows"
+                [key]="entryKey"
+              >
+                <ng-template [nabsCellOf]="rows" nabsCell="payer" let-entry>
+                  <span class="grid max-w-xs min-w-0 gap-0.5 whitespace-normal">
+                    <bdi>{{ entry.payer ?? '–' }}</bdi>
+                    @if (entry.reference !== entry.payer) {
+                      <bdi
+                        class="text-xs font-normal wrap-anywhere text-muted-foreground"
+                        >{{ entry.reference }}</bdi
                       >
-                      <small class="text-muted-foreground">
-                        {{ invoice.customer }} · {{ balance(invoice) }}</small
-                      ></span
-                    >
-                  }
-                  @for (order of entry.orders; track order.id) {
-                    <span
-                      ><a
-                        class="whitespace-nowrap"
-                        [routerLink]="[ordersRoute, order.id]"
-                        [queryParams]="scopeQuery()"
-                        >{{ order.number }}</a
+                    }
+                  </span>
+                </ng-template>
+                <ng-template [nabsCellOf]="rows" nabsCell="state" let-entry>
+                  @let state = shown(entry);
+                  <nabs-status-label [tone]="state.tone">{{
+                    t()(state.label)
+                  }}</nabs-status-label>
+                </ng-template>
+                <ng-template [nabsCellOf]="rows" nabsCell="invoice" let-entry>
+                  <div
+                    class="grid w-full max-w-sm min-w-0 gap-1 py-1 whitespace-normal"
+                  >
+                    @for (invoice of entry.invoices; track invoice.id) {
+                      <span
+                        ><a
+                          class="whitespace-nowrap"
+                          [routerLink]="[invoicesRoute, invoice.id]"
+                          [queryParams]="scopeQuery()"
+                          ><nabs-record-icon
+                            class="me-1.5 align-[-0.15em]"
+                            kind="invoice"
+                          />{{ invoice.number }}</a
+                        >
+                        <small class="text-muted-foreground">
+                          {{ invoice.customer }} · {{ balance(invoice) }}</small
+                        ></span
                       >
-                      <small class="text-muted-foreground">
-                        {{ order.customer }}</small
-                      ></span
-                    >
-                  }
-                  @for (number of entry.unknownOrders; track number) {
-                    <small class="text-warning-foreground">{{
-                      t()('bankStatementOrderUnknown').replace(
-                        '{number}',
-                        number
-                      )
-                    }}</small>
-                  }
-                  @if (otherPayer(entry); as proposal) {
-                    <span
-                      ><a
-                        class="whitespace-nowrap"
-                        [routerLink]="[invoicesRoute, proposal.invoice.id]"
-                        [queryParams]="scopeQuery()"
-                        ><nabs-record-icon
-                          class="me-1.5 align-[-0.15em]"
-                          kind="invoice"
-                        />{{ proposal.invoice.number }}</a
+                    }
+                    @for (order of entry.orders; track order.id) {
+                      <span
+                        ><a
+                          class="whitespace-nowrap"
+                          [routerLink]="[ordersRoute, order.id]"
+                          [queryParams]="scopeQuery()"
+                          >{{ order.number }}</a
+                        >
+                        <small class="text-muted-foreground">
+                          {{ order.customer }}</small
+                        ></span
                       >
-                      <small class="text-muted-foreground">
-                        {{ proposal.invoice.customer }} ·
-                        {{ balance(proposal.invoice) }}</small
-                      ></span
-                    >
-                  }
-                  @if (picks(entry)) {
-                    @let id = 'bank-statement-invoice-' + entry.commandId;
-                    <label hlmLabel class="sr-only" [for]="id"
-                      >{{ t()('bankStatementPick') }}:
-                      {{ entry.payer ?? entry.reference }}</label
-                    >
-                    <nabs-lookup
-                      [inputId]="id"
-                      [placeholder]="t()('bankStatementPickHint')"
-                      [search]="findInvoice"
-                      [empty]="t()('bankStatementPickNone')"
-                      [disabled]="busy()"
-                      [value]="picked(entry)"
-                      (valueChange)="pick(entry, $event)"
-                    />
-                    @if (entry.state !== 'check' && picked(entry); as hit) {
-                      <small class="text-muted-foreground">{{
-                        hit.detail
+                    }
+                    @for (number of entry.unknownOrders; track number) {
+                      <small class="text-warning-foreground">{{
+                        t()('bankStatementOrderUnknown').replace(
+                          '{number}',
+                          number
+                        )
                       }}</small>
                     }
-                  }
-                  @if (hint(entry); as text) {
-                    <small class="text-muted-foreground">{{ t()(text) }}</small>
+                    @if (otherPayer(entry); as proposal) {
+                      <span
+                        ><a
+                          class="whitespace-nowrap"
+                          [routerLink]="[invoicesRoute, proposal.invoice.id]"
+                          [queryParams]="scopeQuery()"
+                          ><nabs-record-icon
+                            class="me-1.5 align-[-0.15em]"
+                            kind="invoice"
+                          />{{ proposal.invoice.number }}</a
+                        >
+                        <small class="text-muted-foreground">
+                          {{ proposal.invoice.customer }} ·
+                          {{ balance(proposal.invoice) }}</small
+                        ></span
+                      >
+                    }
+                    @if (picks(entry)) {
+                      @let id = 'bank-statement-invoice-' + entry.commandId;
+                      <label hlmLabel class="sr-only" [for]="id"
+                        >{{ t()('bankStatementPick') }}:
+                        {{ entry.payer ?? entry.reference }}</label
+                      >
+                      <nabs-lookup
+                        [inputId]="id"
+                        [placeholder]="t()('bankStatementPickHint')"
+                        [search]="findInvoice"
+                        [empty]="t()('bankStatementPickNone')"
+                        [disabled]="busy()"
+                        [value]="picked(entry)"
+                        (valueChange)="pick(entry, $event)"
+                      />
+                      @if (entry.state !== 'check' && picked(entry); as hit) {
+                        <small class="text-muted-foreground">{{
+                          hit.detail
+                        }}</small>
+                      }
+                    }
+                    @if (hint(entry); as text) {
+                      <small class="text-muted-foreground">{{
+                        t()(text)
+                      }}</small>
+                    }
+                    @if (failed(entry); as text) {
+                      <small role="status" class="text-destructive">{{
+                        text
+                      }}</small>
+                    }
+                  </div>
+                </ng-template>
+                <ng-template [nabsCellOf]="rows" nabsCell="action" let-entry>
+                  <div class="grid gap-2">
+                    @for (option of options(entry); track option.mark) {
+                      <label
+                        hlmLabel
+                        class="min-h-8 font-normal whitespace-nowrap"
+                      >
+                        <hlm-checkbox
+                          [checked]="mark(entry) === option.mark"
+                          [disabled]="busy() || !target(entry)"
+                          (checkedChange)="select(entry, $event && option.mark)"
+                        />
+                        <span
+                          >{{ t()(option.label)
+                          }}<span class="sr-only"
+                            >: {{ entry.payer ?? entry.reference }},
+                            {{ format().money(entry.amount) }}</span
+                          ></span
+                        >
+                      </label>
+                    }
+                  </div>
+                </ng-template>
+              </nabs-record-list>
+            </section>
+          }
+        </hlm-step>
+        <hlm-step
+          [label]="t()('bankStatementStepRecord')"
+          [icon]="icons.record"
+          [completed]="false"
+        >
+          @let chosenRows = booked() ?? selected();
+          <section
+            nabsListPanel
+            headingId="bank-statement-selection"
+            [title]="
+              t()(booked() ? 'bankStatementDone' : 'bankStatementSelection')
+            "
+          >
+            <nabs-record-list
+              [caption]="t()('bankStatementSelection')"
+              [hideCaption]="true"
+              [columns]="selectionColumns()"
+              [rows]="chosenRows"
+              [key]="entryKey"
+            >
+              <ng-template
+                [nabsCellOf]="chosenRows"
+                nabsCell="invoice"
+                let-entry
+              >
+                <span class="grid max-w-sm gap-0.5 whitespace-normal">
+                  @if (towards(entry); as hit) {
+                    <span
+                      ><a
+                        class="whitespace-nowrap"
+                        [routerLink]="[invoicesRoute, hit.key]"
+                        [queryParams]="scopeQuery()"
+                        ><nabs-record-icon
+                          class="me-1.5 align-[-0.15em]"
+                          kind="invoice"
+                        />{{ hit.label }}</a
+                      >
+                      <small class="text-muted-foreground">
+                        {{ hit.detail }}</small
+                      ></span
+                    >
                   }
                   @if (failed(entry); as text) {
                     <small role="status" class="text-destructive">{{
                       text
                     }}</small>
+                  } @else if (remark(entry); as text) {
+                    <small class="text-muted-foreground">{{ t()(text) }}</small>
                   }
-                </div>
+                </span>
               </ng-template>
-              <ng-template [nabsCellOf]="rows" nabsCell="action" let-entry>
-                <div class="flex flex-wrap justify-end gap-2">
-                  @if (grantable(entry)) {
-                    <button
-                      hlmBtn
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      class="whitespace-nowrap"
-                      [disabled]="busy()"
-                      [attr.aria-label]="
-                        t()('bankStatementCashDiscountGrant') +
-                        ': ' +
-                        (entry.payer ?? entry.reference) +
-                        ', ' +
-                        format().money(entry.amount)
-                      "
-                      (click)="record([entry], true)"
-                    >
-                      <nabs-action-icon action="confirm" />
-                      {{ t()('bankStatementCashDiscountGrant') }}
-                    </button>
-                  }
-                  @if (recordable(entry)) {
-                    @let label =
-                      t()(
-                        again(entry)
-                          ? 'bankStatementRecordAnyway'
-                          : 'bankStatementRecord'
-                      );
-                    <button
-                      hlmBtn
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      class="whitespace-nowrap"
-                      [disabled]="busy() || !target(entry)"
-                      [attr.aria-label]="
-                        label +
-                        ': ' +
-                        (entry.payer ?? entry.reference) +
-                        ', ' +
-                        format().money(entry.amount)
-                      "
-                      (click)="record([entry])"
-                    >
-                      <nabs-action-icon action="payment" />
-                      {{ label }}
-                    </button>
-                  }
-                </div>
+              <ng-template [nabsCellOf]="chosenRows" nabsCell="state" let-entry>
+                @let recorded = entry.state === 'recorded';
+                <nabs-status-label
+                  [tone]="
+                    recorded ? 'success' : failed(entry) ? 'error' : 'neutral'
+                  "
+                  >{{
+                    t()(
+                      recorded
+                        ? 'bankStatementRecorded'
+                        : booked()
+                          ? 'bankStatementNotRecorded'
+                          : 'bankStatementChosen'
+                    )
+                  }}</nabs-status-label
+                >
               </ng-template>
             </nabs-record-list>
           </section>
-        } @else {
-          <nabs-feedback [message]="t()('bankStatementEmpty')" />
-        }
-      } @else {
-        <p class="m-0 max-w-prose">{{ t()('bankStatementHelp') }}</p>
-      }
+        </hlm-step>
+      </hlm-stepper>
     }
   `,
 })
 export class BankStatement {
+  protected readonly icons = {
+    file: LucideFileUp,
+    check: LucideListChecks,
+    record: LucideBanknote,
+  };
   protected readonly api = inject(ArticleApi);
   protected readonly functions = inject(CompanyFunctionsSetting);
   protected readonly t = inject(Preferences).t;
@@ -359,11 +464,58 @@ export class BankStatement {
   private readonly choices = this.perScope(
     () => new Map<string, LookupHit<Target> | null>(),
   );
+  /** The step the person is at. */
+  protected readonly step = this.perScope(() => 0);
+  /** What the person said about recording a payment; a clear one is chosen
+   * until they take it out. */
+  private readonly marks = this.perScope(() => new Map<string, Mark | false>());
+  /** The payments of the last recording, as Sales reads them now. */
+  private readonly attempted = this.perScope<ReadonlySet<string> | null>(
+    () => null,
+  );
   private statement?: Blob;
   private openItems?: Promise<OwnerRead<OpenItems>>;
 
-  protected readonly clear = computed(
-    () => this.entries()?.filter((entry) => entry.state === 'clear') ?? [],
+  /** What needs a person first, then the clear ones, then what is there. */
+  protected readonly groups = computed(() => {
+    const failures = this.failures();
+    const of = (entry: BankEntry) =>
+      entry.state === 'recorded' || entry.state === 'probably_recorded'
+        ? 'known'
+        : entry.state === 'clear' && !failures.has(entry.commandId)
+          ? 'clear'
+          : 'check';
+    const all = this.entries() ?? [];
+    return (
+      [
+        ['check', 'bankStatementCheck'],
+        ['clear', 'bankStatementGroupClear'],
+        ['known', 'bankStatementGroupKnown'],
+      ] as const
+    )
+      .map(([id, title]) => ({
+        id,
+        title,
+        rows: all.filter((entry) => of(entry) === id),
+      }))
+      .filter(({ rows }) => rows.length);
+  });
+  protected readonly selected = computed(
+    () => this.entries()?.filter((entry) => this.mark(entry)) ?? [],
+  );
+  protected readonly booked = computed(() => {
+    const wanted = this.attempted();
+    return wanted
+      ? (this.entries() ?? []).filter(({ commandId }) => wanted.has(commandId))
+      : null;
+  });
+  /** Payments a person can still decide about here. */
+  protected readonly waiting = computed(
+    () =>
+      this.entries()?.filter(
+        (entry) =>
+          entry.state !== 'recorded' && entry.state !== 'probably_recorded',
+      ).length ?? 0,
   );
   private readonly proposals = computed(() => {
     const hits = new Map<string, LookupHit<Target>>();
@@ -385,12 +537,23 @@ export class BankStatement {
       ? proposal
       : null;
   }
-  protected sum(entries: readonly BankEntry[]) {
+  /** "Record 3 payments · EUR 590.00" */
+  protected counted(
+    text: 'bankStatementNext' | 'bankStatementRecordAll',
+    entries: readonly BankEntry[],
+  ) {
+    const one = `${text}One` as const;
+    const label = this.t()(entries.length === 1 ? one : text).replace(
+      '{count}',
+      String(entries.length),
+    );
     const cents = entries.reduce(
       (total, { amount }) => total + Math.round(Number(amount) * 100),
       0,
     );
-    return this.format().money((cents / 100).toFixed(2));
+    return cents
+      ? `${label} · ${this.format().money((cents / 100).toFixed(2))}`
+      : label;
   }
   protected readonly entryKey = (entry: BankEntry) => entry.commandId;
   protected readonly columns = computed((): RecordColumn<BankEntry>[] => {
@@ -429,6 +592,18 @@ export class BankStatement {
       { key: 'invoice', label: t('invoice') },
       { key: 'action', label: t('bankStatementAction'), hiddenLabel: true },
     ];
+  });
+
+  protected readonly selectionColumns = computed(() => {
+    const columns = this.columns().filter(({ key }) => key !== 'action');
+    return columns.map((column) =>
+      column.key === 'payer'
+        ? {
+            ...column,
+            value: (entry: BankEntry) => entry.payer ?? entry.reference,
+          }
+        : column,
+    );
   });
 
   private hit(
@@ -556,11 +731,76 @@ export class BankStatement {
 
   protected pick({ commandId }: BankEntry, hit: LookupHit<Target> | null) {
     this.choices.update((all) => new Map(all).set(commandId, hit));
+    // Choosing the invoice is the decision; another one is asked about again.
+    this.marks.update((all) =>
+      new Map(all).set(commandId, hit ? 'record' : false),
+    );
     this.failures.update((all) => {
       const left = new Map(all);
       left.delete(commandId);
       return left;
     });
+  }
+
+  protected go(step: number) {
+    if (step < 2) this.attempted.set(null);
+    this.step.set(step);
+  }
+
+  /** How the payment is chosen for recording, if it is. */
+  protected mark(entry: BankEntry): Mark | false {
+    if (!this.recordable(entry) || !this.target(entry)) return false;
+    const mark = this.marks().get(entry.commandId) ?? entry.state === 'clear';
+    return mark === 'grant' && !this.grantable(entry)
+      ? false
+      : mark === true
+        ? 'record'
+        : mark;
+  }
+
+  protected select({ commandId }: BankEntry, mark: Mark | false) {
+    this.marks.update((all) => new Map(all).set(commandId, mark));
+  }
+
+  protected options(entry: BankEntry): { mark: Mark; label: Message }[] {
+    if (!this.recordable(entry)) return [];
+    return [
+      ...(this.grantable(entry)
+        ? [{ mark: 'grant', label: 'bankStatementCashDiscountGrant' } as const]
+        : []),
+      {
+        mark: 'record',
+        label: this.again(entry)
+          ? 'bankStatementRecordAnyway'
+          : 'bankStatementRecord',
+      },
+    ];
+  }
+
+  /** The invoice the payment goes to, for the last look. */
+  protected towards(entry: BankEntry) {
+    const [named] = entry.invoices;
+    return (
+      (this.picks(entry) ? this.picked(entry) : null) ??
+      (named
+        ? {
+            ...this.hit(named.number, named),
+            detail: `${named.customer} · ${this.balance(named)}`,
+          }
+        : null)
+    );
+  }
+
+  /** What is special about recording it. */
+  protected remark(entry: BankEntry): Message | null {
+    if (entry.state === 'recorded') return null;
+    return this.mark(entry) === 'grant'
+      ? 'bankStatementCashDiscountGrant'
+      : this.again(entry)
+        ? 'bankStatementRecordAnyway'
+        : this.settles(entry)
+          ? 'bankStatementCashDiscount'
+          : null;
   }
 
   protected recordable(entry: BankEntry) {
@@ -652,6 +892,8 @@ export class BankStatement {
     this.notice.set(null);
     this.failures.set(new Map());
     this.choices.set(new Map());
+    this.marks.set(new Map());
+    this.go(0);
     // Kept in this page only, to read it again after recording.
     const statement = new Blob([await file.arrayBuffer().catch(() => '')]);
     element.value = '';
@@ -660,7 +902,8 @@ export class BankStatement {
     this.statement = statement;
     this.busy.set(false);
     this.entries.set(read.kind === 'ok' ? read.value : null);
-    if (read.kind !== 'ok')
+    if (read.kind === 'ok') this.step.set(read.value.length ? 1 : 0);
+    else
       this.notice.set(
         refusalText(this.t(), read.refusal) ??
           this.t()(readFailures[read.kind]),
@@ -668,7 +911,8 @@ export class BankStatement {
   }
 
   /** Records what the person confirmed, one after the other. */
-  protected async record(entries: readonly BankEntry[], grant = false) {
+  protected async record() {
+    const entries = this.selected();
     if (this.busy() || !this.statement) return;
     const context = this.api.scopedContext();
     this.busy.set(true);
@@ -678,6 +922,7 @@ export class BankStatement {
     for (const entry of entries) {
       const target = this.target(entry);
       if (!target) continue;
+      const grant = this.mark(entry) === 'grant';
       const saved = await recordPayment(
         target.id,
         entry.commandId,
@@ -714,8 +959,15 @@ export class BankStatement {
           }));
     this.entries.set(now);
     this.failures.set(failures);
+    // What was refused waits for another decision.
+    this.marks.update((all) => {
+      const next = new Map(all);
+      for (const id of failures.keys()) next.set(id, false);
+      return next;
+    });
     this.busy.set(false);
     const wanted = new Set(entries.map((entry) => entry.commandId));
+    this.attempted.set(wanted);
     const done = now.filter(
       (entry) => entry.state === 'recorded' && wanted.has(entry.commandId),
     ).length;
@@ -727,6 +979,6 @@ export class BankStatement {
       toast.success(
         text(done === 1 ? 'bankStatementSaved' : 'bankStatementSavedAll'),
       );
-    else if (wanted.size > 1) this.notice.set(text('bankStatementSavedSome'));
+    else this.notice.set(text('bankStatementSavedSome'));
   }
 }

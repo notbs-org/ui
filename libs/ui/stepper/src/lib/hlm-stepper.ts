@@ -1,17 +1,17 @@
-import { CdkStepper, CdkStepperModule } from '@angular/cdk/stepper';
-import { NgTemplateOutlet } from '@angular/common';
+import { type CdkStep, CdkStepper, CdkStepperModule } from '@angular/cdk/stepper';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { afterRenderEffect, Component, input, untracked } from '@angular/core';
-import { buttonVariants } from '@spartan-ng/helm/button';
 import { LucideCheck } from '@lucide/angular';
+import { HlmStep } from './hlm-step';
 
 /** The spartan stepper block on Angular's CdkStepper: headers above, the
  * selected step below. The page sets `step`; a header leads only to a step
  * that is done or current and never runs a command. */
 @Component({
   selector: 'hlm-stepper',
-  imports: [CdkStepperModule, LucideCheck, NgTemplateOutlet],
+  imports: [CdkStepperModule, LucideCheck, NgComponentOutlet, NgTemplateOutlet],
   providers: [{ provide: CdkStepper, useExisting: HlmStepper }],
-  host: { class: 'grid min-w-0 gap-(--section-gap)' },
+  host: { class: 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--section-gap)' },
   template: `
     <div
       class="flex w-full items-center rounded-lg border bg-card px-4 py-3"
@@ -39,8 +39,12 @@ import { LucideCheck } from '@lucide/angular';
         >
           <span
             aria-hidden="true"
-            [class]="mark(here || done)"
-            class="pointer-events-none rounded-full"
+            class="grid size-8 shrink-0 place-items-center rounded-full border font-semibold tabular-nums [&>svg]:size-4"
+            [class]="
+              here || done
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-input bg-background text-foreground'
+            "
           >
             @if (done) {
               <svg lucideCheck></svg>
@@ -48,6 +52,14 @@ import { LucideCheck } from '@lucide/angular';
               {{ index + 1 }}
             }
           </span>
+          @if (iconOf(step); as icon) {
+            <span
+              class="grid shrink-0 max-sm:hidden [&>svg]:size-4"
+              [class]="here ? 'text-primary' : 'text-muted-foreground'"
+              aria-hidden="true"
+              ><ng-container [ngComponentOutlet]="icon"
+            /></span>
+          }
           <!-- On a phone only the current step spells out its name. -->
           <span
             class="truncate"
@@ -60,14 +72,14 @@ import { LucideCheck } from '@lucide/angular';
         @if (!$last) {
           <span
             aria-hidden="true"
-            class="mx-3 h-px min-w-4 flex-1"
+            class="mx-1.5 h-px min-w-2 flex-1 sm:mx-3 sm:min-w-4"
             [class]="index < selectedIndex ? 'bg-primary' : 'bg-border'"
           ></span>
         }
       }
     </div>
     <section
-      class="grid min-w-0 gap-(--section-gap)"
+      class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--section-gap)"
       role="tabpanel"
       [id]="_getStepContentId(selectedIndex)"
       [attr.aria-labelledby]="_getStepLabelId(selectedIndex)"
@@ -100,10 +112,7 @@ export class HlmStepper extends CdkStepper {
     );
   }
 
-  protected mark(filled: boolean) {
-    return buttonVariants({
-      size: 'icon-sm',
-      variant: filled ? 'default' : 'outline',
-    });
+  protected iconOf(step: CdkStep) {
+    return step instanceof HlmStep ? step.icon() : undefined;
   }
 }

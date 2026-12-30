@@ -5,10 +5,12 @@ import { goodsReceiptGrants, goodsReceiptRoute } from './goods-receipt-route';
 import { recordScopeQuery } from './record-links';
 import { ActionIcon } from './action-icon';
 import {
+  booleanAttribute,
   Component,
   computed,
   DestroyRef,
   inject,
+  input,
   model,
   signal,
 } from '@angular/core';
@@ -29,6 +31,11 @@ import {
   orderedVersions,
 } from './order-purchasing-api';
 import { Preferences } from './preferences';
+import { ActionGroup } from './action-group';
+import { RecordHead } from './record-head';
+import { RecordIcon } from './record-icon';
+import { RecordTags } from './record-tags';
+import { salesOrdersRoute } from './sales-api';
 import { RecordLink } from './record-link';
 import { RecordCell, RecordList } from './record-list';
 import { Feedback, StatusLabel } from './ui';
@@ -41,6 +48,10 @@ import { statuses, Values } from './values';
 @Component({
   selector: 'nabs-stock-purchase-orders',
   imports: [
+    RecordIcon,
+    RecordTags,
+    ActionGroup,
+    RecordHead,
     ArticleVersionBadge,
     RecordLink,
     ActionIcon,
@@ -59,8 +70,116 @@ import { statuses, Values } from './values';
     @for (order of orders(); track order.id) {
       <section
         class="order"
+        [class]="page() ? 'rounded-lg border bg-card p-4' : ''"
         [attr.aria-label]="order.number ?? t()('orderPurchasingDraft')"
       >
+        @let arriving =
+          order.state === 'issued' || order.state === 'partly_received';
+        <nabs-record-head
+          [headingId]="'purchase-order-' + order.id"
+          [caption]="t()('orderPurchasingTotal')"
+          [figure]="
+            order.total === null
+              ? null
+              : format().money(order.total, order.currency)
+          "
+        >
+          <nabs-status-label
+            state
+            [tone]="purchaseStatus[order.state].tone"
+            [icon]="purchaseStatus[order.state].icon"
+            >{{ t()(purchaseStatus[order.state].label) }}</nabs-status-label
+          >
+          @if (order.overdue) {
+            <nabs-status-label state tone="error">{{
+              t()('orderPurchasingOverdue')
+            }}</nabs-status-label>
+          }
+          @if (order.number && !page()) {
+            <span state class="font-normal text-muted-foreground">{{
+              order.number
+            }}</span>
+          }
+          @if (!order.cancellation) {
+            <p class="m-0" [class.text-destructive]="order.overdue">
+              {{ t()('orderPurchasingExpected') }}:
+              <nabs-purchase-due [order]="order" />
+            </p>
+          }
+          @if (order.state === 'draft' || arriving) {
+            <nabs-action-group action>
+              @if (order.state === 'draft' && canIssue()) {
+                <button
+                  hlmBtn
+                  type="button"
+                  aria-describedby="stock-orders-issue-help"
+                  [disabled]="busy()"
+                  (click)="issue(order)"
+                >
+                  <nabs-action-icon action="publish" />
+                  {{ t()('orderPurchasingIssue') }}
+                </button>
+              }
+              @if (arriving && canReceive(order)) {
+                <a
+                  hlmBtn
+                  class="no-underline"
+                  [variant]="
+                    mainStep(order) === 'receive' ? 'default' : 'outline'
+                  "
+                  [routerLink]="[goodsReceiptRoute, order.number, 'new']"
+                  [queryParams]="scopeQuery()"
+                >
+                  <nabs-action-icon action="receive" />
+                  {{ t()('goodsReceiptBook') }}
+                </a>
+              }
+              @if (arriving && canConfirm()) {
+                <button
+                  hlmBtn
+                  [variant]="
+                    mainStep(order) === 'confirm' ? 'default' : 'outline'
+                  "
+                  type="button"
+                  [attr.aria-expanded]="isOpen(order, 'confirm')"
+                  (click)="toggle(order, 'confirm')"
+                >
+                  <nabs-action-icon action="confirm" />
+                  {{
+                    t()(
+                      order.overdue
+                        ? 'orderPurchasingSettleDate'
+                        : 'orderPurchasingConfirm'
+                    )
+                  }}
+                </button>
+              }
+              @if (canIssue()) {
+                <ng-template #more>
+                  <button
+                    hlmBtn
+                    variant="outline"
+                    type="button"
+                    [attr.aria-expanded]="isOpen(order, 'cancel')"
+                    (click)="toggle(order, 'cancel')"
+                  >
+                    <nabs-action-icon action="stop" />
+                    {{ t()('orderPurchasingCancel') }}
+                  </button>
+                </ng-template>
+              }
+            </nabs-action-group>
+          }
+        </nabs-record-head>
+        @if (order.state === 'draft' || arriving) {
+          @if (open()?.id === order.id) {
+            <nabs-purchase-order-step
+              [order]="order"
+              [step]="open()!.step"
+              (answered)="finish(order, $event)"
+            />
+          }
+        }
         <dl
           class="m-0 grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dt]:text-muted-foreground"
         >
@@ -73,22 +192,6 @@ import { statuses, Values } from './values';
               {{ order.supplier.code }}</bdi
             >
           </dd>
-          <dt>{{ t()('purchaseOrderSummary') }}</dt>
-          <dd class="flex flex-wrap items-center gap-2">
-            @if (order.number) {
-              <span class="font-semibold">{{ order.number }}</span>
-            }
-            <nabs-status-label
-              [tone]="purchaseStatus[order.state].tone"
-              [icon]="purchaseStatus[order.state].icon"
-              >{{ t()(purchaseStatus[order.state].label) }}</nabs-status-label
-            >
-            @if (order.overdue) {
-              <nabs-status-label tone="error">{{
-                t()('orderPurchasingOverdue')
-              }}</nabs-status-label>
-            }
-          </dd>
           @if (order.cancellation; as cancellation) {
             <dt>{{ t()('orderPurchasingCancelledState') }}</dt>
             <dd>
@@ -99,11 +202,6 @@ import { statuses, Values } from './values';
             </dd>
             <dt>{{ t()('orderPurchasingCancelReason') }}</dt>
             <dd>{{ cancellation.reason }}</dd>
-          } @else {
-            <dt>{{ t()('orderPurchasingExpected') }}</dt>
-            <dd>
-              <nabs-purchase-due [order]="order" />
-            </dd>
           }
           @if (order.confirmation?.supplierReference; as reference) {
             <dt>{{ t()('orderPurchasingSupplierReference') }}</dt>
@@ -111,9 +209,38 @@ import { statuses, Values } from './values';
               <bdi>{{ reference }}</bdi>
             </dd>
           }
-          @if (order.total !== null) {
-            <dt>{{ t()('orderPurchasingTotal') }}</dt>
-            <dd>{{ format().money(order.total, order.currency) }}</dd>
+          @if (page()) {
+            @if (salesOrderOf(order); as id) {
+              <dt>{{ t()('assemblySalesOrder') }}</dt>
+              <dd>
+                <a
+                  [routerLink]="[salesOrdersRoute, id]"
+                  [queryParams]="scopeQuery()"
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="sales-order"
+                  />{{ t()('orderPurchaseListOpenSalesOrder') }}</a
+                >
+              </dd>
+            }
+            @if (seesReceipts(order)) {
+              <dt>{{ t()('purchaseDirectoryOpenReceipt') }}</dt>
+              <dd>
+                <a
+                  [routerLink]="[goodsReceiptRoute, order.number]"
+                  [queryParams]="scopeQuery()"
+                  >{{ t()('orderPurchasingReceiptsShow') }}</a
+                >
+              </dd>
+            }
+            <dt>{{ t()('tags') }}</dt>
+            <dd>
+              <nabs-record-tags
+                kind="purchase-order"
+                [id]="order.id"
+                [tags]="order.tags"
+              />
+            </dd>
           }
         </dl>
         <nabs-record-list
@@ -206,77 +333,6 @@ import { statuses, Values } from './values';
             >{{ format().date(line.dueDate) }}</ng-template
           >
         </nabs-record-list>
-        @let arriving =
-          order.state === 'issued' || order.state === 'partly_received';
-        @if (order.state === 'draft' || arriving) {
-          <p class="m-0 flex flex-wrap items-center gap-2">
-            @if (order.state === 'draft' && canIssue()) {
-              <button
-                hlmBtn
-                type="button"
-                aria-describedby="stock-orders-issue-help"
-                [disabled]="busy()"
-                (click)="issue(order)"
-              >
-                <nabs-action-icon action="publish" />
-                {{ t()('orderPurchasingIssue') }}
-              </button>
-            }
-            @if (arriving && canReceive(order)) {
-              <a
-                hlmBtn
-                class="no-underline"
-                [variant]="
-                  mainStep(order) === 'receive' ? 'default' : 'outline'
-                "
-                [routerLink]="[goodsReceiptRoute, order.number, 'new']"
-                [queryParams]="scopeQuery()"
-              >
-                <nabs-action-icon action="receive" />
-                {{ t()('goodsReceiptBook') }}
-              </a>
-            }
-            @if (arriving && canConfirm()) {
-              <button
-                hlmBtn
-                [variant]="
-                  mainStep(order) === 'confirm' ? 'default' : 'outline'
-                "
-                type="button"
-                [attr.aria-expanded]="isOpen(order, 'confirm')"
-                (click)="toggle(order, 'confirm')"
-              >
-                <nabs-action-icon action="confirm" />
-                {{
-                  t()(
-                    order.overdue
-                      ? 'orderPurchasingSettleDate'
-                      : 'orderPurchasingConfirm'
-                  )
-                }}
-              </button>
-            }
-            @if (canIssue()) {
-              <button
-                hlmBtn
-                variant="outline"
-                type="button"
-                [attr.aria-expanded]="isOpen(order, 'cancel')"
-                (click)="toggle(order, 'cancel')"
-              >
-                <nabs-action-icon action="stop" />
-                {{ t()('orderPurchasingCancel') }}
-              </button>
-            }
-          </p>
-          @if (open()?.id === order.id) {
-            <nabs-purchase-order-step
-              [order]="order"
-              [step]="open()!.step"
-              (answered)="finish(order, $event)"
-            />
-          }
-        }
         @if (order.number && order.state !== 'draft') {
           <nabs-record-mail
             [record]="{ kind: 'order-purchase-order', id: order.id }"
@@ -309,6 +365,7 @@ import { statuses, Values } from './values';
     .order {
       display: grid;
       gap: var(--space-3);
+      min-inline-size: 0;
     }
   `,
 })
@@ -320,6 +377,12 @@ export class StockPurchaseOrders {
   protected readonly purchaseStatus = statuses.purchaseOrder;
   protected readonly pdfPath = orderPurchasePdfPath;
   readonly orders = model.required<OrderPurchaseOrder[]>();
+  /** The order is the page: its card also has the order it is for and tags. */
+  readonly page = input(false, { transform: booleanAttribute });
+  protected readonly salesOrdersRoute = salesOrdersRoute;
+  protected salesOrderOf(order: OrderPurchaseOrder) {
+    return order.salesOrderId ?? order.forSalesOrderId ?? null;
+  }
   protected readonly busy = signal(false);
   protected readonly message = signal<Message | null>(null);
   protected readonly canIssue = computed(() => this.may(grants.issue));
@@ -334,6 +397,16 @@ export class StockPurchaseOrders {
       bringsGoods(order) &&
       goodsReceiptGrants.every((grant) => this.may(grant)) &&
       this.may(grants.receive)
+    );
+  }
+  /** Something arrived, or the person cannot book it from here. */
+  protected seesReceipts(order: OrderPurchaseOrder) {
+    return (
+      !!order.number &&
+      !['draft', 'cancelled'].includes(order.state) &&
+      (order.state !== 'issued' || !this.may(grants.receive)) &&
+      bringsGoods(order) &&
+      goodsReceiptGrants.every((grant) => this.may(grant))
     );
   }
   /** The one highlighted step: a date that has passed is settled first. */

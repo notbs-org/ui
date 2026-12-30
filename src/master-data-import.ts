@@ -16,6 +16,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   LucideDatabase,
+  LucideFileUp,
   LucideListChecks,
   LucidePackageCheck,
   LucideUpload,
@@ -239,6 +240,7 @@ const shownRows = 200;
       <hlm-stepper [label]="t()('importSteps')" [step]="step()">
         <hlm-step
           [label]="t()('importStepUpload')"
+          [icon]="icons.file"
           [completed]="state.kind === 'ok'"
           [editable]="state.kind !== 'ok'"
         >
@@ -348,6 +350,7 @@ const shownRows = 200;
         </hlm-step>
         <hlm-step
           [label]="t()('importStepCheck')"
+          [icon]="icons.check"
           [completed]="!!result()"
           [editable]="!result()"
         >
@@ -355,7 +358,11 @@ const shownRows = 200;
             <ng-container *ngTemplateOutlet="report" />
           }
         </hlm-step>
-        <hlm-step [label]="t()('importStepResult')" [completed]="false">
+        <hlm-step
+          [label]="t()('importStepResult')"
+          [icon]="icons.result"
+          [completed]="false"
+        >
           @if (result()) {
             <ng-container *ngTemplateOutlet="report" />
           }
@@ -679,6 +686,11 @@ const shownRows = 200;
   `,
 })
 export class MasterDataImportPage {
+  protected readonly icons = {
+    file: LucideFileUp,
+    check: LucideListChecks,
+    result: LucidePackageCheck,
+  };
   private readonly api = inject(ArticleApi);
   private readonly preferences = inject(Preferences);
   private readonly router = inject(Router);

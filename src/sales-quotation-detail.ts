@@ -33,6 +33,7 @@ import { Preferences } from './preferences';
 import { statuses, Values } from './values';
 import { ProcessStrip } from './process-strip';
 import { salesDefinitions, salesProcess } from './process-stages';
+import { RecordHead } from './record-head';
 import { RecordLayout } from './record-layout';
 import { RecordCell, RecordList, type RecordColumn } from './record-list';
 import {
@@ -96,6 +97,7 @@ const answerSteps = ['convert', 'accept', 'decline'] as const;
 
 @Component({
   imports: [
+    RecordHead,
     ArticleVersionBadge,
     DeliveryAbroadNote,
     RecordLink,
@@ -221,53 +223,39 @@ const answerSteps = ['convert', 'accept', 'decline'] as const;
             id="quotation-offer"
             aria-labelledby="quotation-status"
           >
-            <div class="mb-3 flex flex-wrap items-start justify-between gap-3">
-              <div class="grid gap-1">
-                <h2
-                  id="quotation-status"
-                  class="m-0 flex items-center gap-2 text-base font-semibold"
+            <nabs-record-head
+              headingId="quotation-status"
+              [caption]="
+                format().priceLabel('quotationTotal', offer.pricesIncludeVat)
+              "
+              [figure]="format().money(offer.total, offer.currency)"
+            >
+              @if (saved.draft; as next) {
+                <span state hlmBadge variant="outline"
+                  >{{ versionLabel(next.version) }} ·
+                  {{ t()('quotationStatusDraft') }}</span
                 >
-                  @if (saved.draft; as next) {
-                    <span hlmBadge variant="outline"
-                      >{{ versionLabel(next.version) }} ·
-                      {{ t()('quotationStatusDraft') }}</span
-                    >
-                  } @else {
-                    {{ t()('salesOrderStatus') }}:
-                    <nabs-status-label
-                      [tone]="quotations[saved.status].tone"
-                      [icon]="quotations[saved.status].icon"
-                      >{{
-                        t()(quotations[saved.status].label)
-                      }}</nabs-status-label
-                    >
-                    @if (saved.version > 1) {
-                      <span hlmBadge variant="outline">{{
-                        versionLabel(saved.version)
-                      }}</span>
-                    }
-                  }
-                </h2>
-                <p class="m-0">
-                  <span class="block text-sm text-muted-foreground">{{
-                    format().priceLabel(
-                      'quotationTotal',
-                      offer.pricesIncludeVat
-                    )
-                  }}</span>
-                  <span
-                    class="text-2xl font-semibold text-foreground tabular-nums"
-                    >{{ format().money(offer.total, offer.currency) }}</span
-                  >
-                </p>
-              </div>
+              } @else {
+                <nabs-status-label
+                  state
+                  [tone]="quotations[saved.status].tone"
+                  [icon]="quotations[saved.status].icon"
+                  >{{ t()(quotations[saved.status].label) }}</nabs-status-label
+                >
+              }
+              @if (!saved.draft && saved.version > 1) {
+                <span state hlmBadge variant="outline">{{
+                  versionLabel(saved.version)
+                }}</span>
+              }
               @if (ownActions().length) {
                 <nabs-step-actions
+                  action
                   [actions]="ownActions()"
                   (act)="onStep($event)"
                 />
               }
-            </div>
+            </nabs-record-head>
             @if (pending() && !answers()) {
               <div class="mb-3">
                 <ng-container [ngTemplateOutlet]="stepForm" />

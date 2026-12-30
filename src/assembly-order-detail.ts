@@ -62,6 +62,7 @@ import { bomExplorerRoute } from './bom-explorer-api';
 import { partnerRead, partnersRoute } from './partner-api';
 import { Preferences } from './preferences';
 import { WorkingTimeButton } from './working-time-button';
+import { RecordHead } from './record-head';
 import { RecordLayout } from './record-layout';
 import { TaskNavigator, type WorkTask } from './task-navigator';
 import { salesProcess } from './process-stages';
@@ -127,6 +128,7 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
 // finished". Manufacturing and Inventory decide on the confirmed command.
 @Component({
   imports: [
+    RecordHead,
     RecordIcon,
     ArticleVersionBadge,
     PartIcon,
@@ -160,14 +162,6 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
       [crumbs]="crumbs()"
     >
       @if (order(); as saved) {
-        <nabs-status-label
-          headingStatus
-          [tone]="standing().tone"
-          [icon]="standing().icon"
-          >{{ t()(standing().label) }}</nabs-status-label
-        >
-      }
-      @if (order(); as saved) {
         <nabs-working-time-button kind="assembly_order" [record]="saved.id" />
       }
     </nabs-page-heading>
@@ -196,110 +190,7 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
           [label]="t()('recordTasks')"
           [tasks]="tasks()"
           [current]="currentTask()"
-        >
-          <div class="flex flex-wrap gap-2 empty:hidden">
-            @if (canFinish()) {
-              <button
-                hlmBtn
-                type="button"
-                aria-haspopup="dialog"
-                [variant]="currentTask() === 'finish' ? 'default' : 'outline'"
-                (click)="openFinish()"
-              >
-                <nabs-action-icon action="finish" />
-                {{ t()('assemblyFinish') }}
-              </button>
-            } @else if (canShip()) {
-              <a
-                hlmBtn
-                class="no-underline"
-                [routerLink]="[salesOrdersRoute, saved.salesOrderId]"
-                [queryParams]="scopeQuery()"
-                fragment="sales-order-shipping"
-              >
-                <nabs-action-icon action="dispatch" />
-                {{ t()('orderShippingStart') }}
-              </a>
-            } @else if (installLink(); as outer) {
-              <a
-                hlmBtn
-                class="no-underline"
-                [routerLink]="[assemblyOrdersRoute, outer.id]"
-                [queryParams]="scopeQuery()"
-              >
-                <nabs-action-icon action="assemble" />
-                {{
-                  t()('assemblyStepInstall').replace('{number}', outer.number)
-                }}
-              </a>
-            }
-            @if (canFit()) {
-              <button
-                hlmBtn
-                type="button"
-                variant="outline"
-                [disabled]="busy()"
-                (click)="fitLate()"
-              >
-                <nabs-action-icon action="finish" />
-                {{ t()('assemblyLateFit') }}
-              </button>
-            }
-            @if (toBuild(); as part) {
-              <button
-                hlmBtn
-                type="button"
-                [variant]="main() === 'build' ? 'default' : 'outline'"
-                [class.-order-1]="main() === 'build'"
-                [disabled]="busy()"
-                [attr.aria-label]="t()('assemblyBuildAhead') + ': ' + part.name"
-                (click)="buildAhead(part)"
-              >
-                <nabs-action-icon action="assemble" />
-                {{ t()('assemblyBuildAhead') }}
-              </button>
-            }
-            @if (builtIn(); as own) {
-              <a
-                hlmBtn
-                class="no-underline"
-                [variant]="main() === 'open' ? 'default' : 'outline'"
-                [class.-order-1]="main() === 'open'"
-                [routerLink]="[assemblyOrdersRoute, own.id]"
-                [queryParams]="scopeQuery()"
-              >
-                <nabs-action-icon action="open" />
-                {{ t()('assemblyOpenNumber').replace('{number}', own.number) }}
-              </a>
-            }
-            @if (toBuy()) {
-              <a
-                hlmBtn
-                class="no-underline"
-                [variant]="main() === 'buy' ? 'default' : 'outline'"
-                [class.-order-1]="main() === 'buy'"
-                [routerLink]="[salesOrdersRoute, saved.salesOrderId]"
-                [queryParams]="scopeQuery()"
-                fragment="order-purchasing"
-              >
-                <nabs-action-icon action="reorder" />
-                {{ t()('assemblyBuyMissing') }}
-              </a>
-            }
-            @if (canLower()) {
-              <button
-                hlmBtn
-                type="button"
-                variant="outline"
-                aria-haspopup="dialog"
-                (click)="openLower()"
-              >
-                <nabs-action-icon action="stop" />
-                {{ t()('assemblyLower') }}
-              </button>
-            }
-          </div>
-        </nabs-task-navigator>
+        />
         <nabs-order-risk
           [orderId]="saved.salesOrderId"
           [assemblyOrderId]="saved.id"
@@ -335,12 +226,131 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
           class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]"
           aria-labelledby="assembly-order-facts"
         >
-          <h2
-            class="mt-0 mb-3 text-base font-semibold"
-            id="assembly-order-facts"
+          <nabs-record-head
+            headingId="assembly-order-facts"
+            [figure]="progress(saved)"
           >
-            {{ t()('assemblyOrder') }}
-          </h2>
+            <nabs-status-label
+              state
+              [tone]="standing().tone"
+              [icon]="standing().icon"
+              >{{ t()(standing().label) }}</nabs-status-label
+            >
+            @if (possible(); as text) {
+              <p class="m-0">
+                <span class="text-muted-foreground"
+                  >{{ t()('assemblyBuildable') }}:</span
+                >
+                {{ text }}
+              </p>
+            }
+            <div action class="flex flex-wrap gap-2 empty:hidden">
+              @if (canFinish()) {
+                <button
+                  hlmBtn
+                  type="button"
+                  aria-haspopup="dialog"
+                  [variant]="currentTask() === 'finish' ? 'default' : 'outline'"
+                  (click)="openFinish()"
+                >
+                  <nabs-action-icon action="finish" />
+                  {{ t()('assemblyFinish') }}
+                </button>
+              } @else if (canShip()) {
+                <a
+                  hlmBtn
+                  class="no-underline"
+                  [routerLink]="[salesOrdersRoute, saved.salesOrderId]"
+                  [queryParams]="scopeQuery()"
+                  fragment="sales-order-shipping"
+                >
+                  <nabs-action-icon action="dispatch" />
+                  {{ t()('orderShippingStart') }}
+                </a>
+              } @else if (installLink(); as outer) {
+                <a
+                  hlmBtn
+                  class="no-underline"
+                  [routerLink]="[assemblyOrdersRoute, outer.id]"
+                  [queryParams]="scopeQuery()"
+                >
+                  <nabs-action-icon action="assemble" />
+                  {{
+                    t()('assemblyStepInstall').replace('{number}', outer.number)
+                  }}
+                </a>
+              }
+              @if (canFit()) {
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  [disabled]="busy()"
+                  (click)="fitLate()"
+                >
+                  <nabs-action-icon action="finish" />
+                  {{ t()('assemblyLateFit') }}
+                </button>
+              }
+              @if (toBuild(); as part) {
+                <button
+                  hlmBtn
+                  type="button"
+                  [variant]="main() === 'build' ? 'default' : 'outline'"
+                  [class.-order-1]="main() === 'build'"
+                  [disabled]="busy()"
+                  [attr.aria-label]="
+                    t()('assemblyBuildAhead') + ': ' + part.name
+                  "
+                  (click)="buildAhead(part)"
+                >
+                  <nabs-action-icon action="assemble" />
+                  {{ t()('assemblyBuildAhead') }}
+                </button>
+              }
+              @if (builtIn(); as own) {
+                <a
+                  hlmBtn
+                  class="no-underline"
+                  [variant]="main() === 'open' ? 'default' : 'outline'"
+                  [class.-order-1]="main() === 'open'"
+                  [routerLink]="[assemblyOrdersRoute, own.id]"
+                  [queryParams]="scopeQuery()"
+                >
+                  <nabs-action-icon action="open" />
+                  {{
+                    t()('assemblyOpenNumber').replace('{number}', own.number)
+                  }}
+                </a>
+              }
+              @if (toBuy()) {
+                <a
+                  hlmBtn
+                  class="no-underline"
+                  [variant]="main() === 'buy' ? 'default' : 'outline'"
+                  [class.-order-1]="main() === 'buy'"
+                  [routerLink]="[salesOrdersRoute, saved.salesOrderId]"
+                  [queryParams]="scopeQuery()"
+                  fragment="order-purchasing"
+                >
+                  <nabs-action-icon action="reorder" />
+                  {{ t()('assemblyBuyMissing') }}
+                </a>
+              }
+              @if (canLower()) {
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  aria-haspopup="dialog"
+                  (click)="openLower()"
+                >
+                  <nabs-action-icon action="stop" />
+                  {{ t()('assemblyLower') }}
+                </button>
+              }
+            </div>
+          </nabs-record-head>
           <dl
             class="m-0 grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dt]:text-muted-foreground"
           >
@@ -413,8 +423,6 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
             }
             <dt>{{ t()('assemblyQuantity') }}</dt>
             <dd>{{ format().quantity(saved.quantity.toString(), 'EA') }}</dd>
-            <dt>{{ t()('assemblyDone') }}</dt>
-            <dd>{{ progress(saved) }}</dd>
             @if (planned(); as work) {
               <dt>{{ t()('assemblyPlanned') }}</dt>
               <dd class="grid gap-0.5">
@@ -1581,6 +1589,16 @@ export class AssemblyOrderDetail {
       this.takeBackDialog()?.stateComputed() !== 'open',
   );
   private readonly abort = new AbortController();
+  /** "3 of 4": how many of the open pieces the parts are there for. */
+  protected readonly possible = computed(() => {
+    const order = this.order();
+    const stock = this.stockOf();
+    return order?.state === 'open' && stock && order.open > 0
+      ? this.t()('assemblyBuildableOf')
+          .replace('{count}', String(buildable(stock, order.open)))
+          .replace('{open}', String(order.open))
+      : '';
+  });
   protected readonly allowedText = computed(() => {
     const order = this.order();
     const stock = this.stockOf();

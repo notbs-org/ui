@@ -373,11 +373,15 @@ test('fixture: the export lists past runs, asks about an exported period and off
 
   await main.getByRole('button', { name: 'Create new export' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create new export' });
-  await expect(dialog.getByLabel('Advisor number')).toHaveValue('1234567');
   await dialog.getByRole('checkbox', { name: /Supplier invoices/ }).click();
   await dialog.getByLabel('From', { exact: true }).fill('2026-11-01');
   await dialog.getByLabel('To', { exact: true }).fill('2026-11-30');
-  await expect(dialog.getByLabel('Period')).toHaveValue('custom');
+  await expect(dialog.getByRole('combobox', { name: 'Period' })).toHaveValue(
+    'custom',
+  );
+  const next = dialog.getByRole('button', { name: 'Next' });
+  await next.click();
+  await expect(dialog.getByLabel('Advisor number')).toHaveValue('1234567');
   // The period says which invoices still lack an account; none is proposed.
   const gap = dialog.getByTestId('tax-export-gap');
   await expect(gap).toHaveText(
@@ -395,7 +399,6 @@ test('fixture: the export lists past runs, asks about an exported period and off
     'Without an account: INV-3, INV-4, INV-5 and 1 more',
   );
   await dialog.getByLabel('Customer account').fill('100000');
-  await dialog.getByRole('button', { name: 'Create export' }).click();
   await expect(dialog).toContainText(
     'Customer invoices: exported before (Nov 1, 2026 – Nov 30, 2026 on Dec 3, 2026 by Jonas Weber).',
   );
@@ -408,26 +411,14 @@ test('fixture: the export lists past runs, asks about an exported period and off
     (await new AxeBuilder({ page }).include('[role="dialog"]').analyze())
       .violations,
   ).toEqual([]);
+  await next.click();
+  await expect(dialog).toContainText('Nov 1, 2026 – Nov 30, 2026');
+  await expect(dialog).toContainText('Export all invoices of the period again');
   await dialog.getByRole('button', { name: 'Create export' }).click();
   await expect(dialog).toContainText(
     'Customer invoices: export created with 5 invoices.',
   );
   expect(posted).toEqual([
-    {
-      path: '/v1/sales/invoice-exports',
-      body: {
-        command_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
-        from: '2026-11-01',
-        to: '2026-11-30',
-        settings: {
-          advisor_number: '1234567',
-          client_number: '10001',
-          account_length: 5,
-          accounts: { '19': '84000', discount_19: '87360' },
-          partner_account: '100000',
-        },
-      },
-    },
     {
       path: '/v1/sales/invoice-exports',
       body: {

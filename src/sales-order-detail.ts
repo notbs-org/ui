@@ -58,6 +58,7 @@ import { dayCount, status, Values } from './values';
 import { partnerRead, partnersRoute } from './partner-api';
 import { ProcessStrip } from './process-strip';
 import { salesDefinitions, salesProcess } from './process-stages';
+import { RecordHead } from './record-head';
 import { RecordLayout } from './record-layout';
 import { TaskNavigator, type WorkTask } from './task-navigator';
 import {
@@ -117,6 +118,7 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
 
 @Component({
   imports: [
+    RecordHead,
     RecordIcon,
     ArticleVersionBadge,
     DeliveryAbroadNote,
@@ -260,139 +262,6 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
           class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]"
           aria-labelledby="sales-order-status"
         >
-          <h2
-            class="mt-0 mb-3 flex items-center gap-2 text-base font-semibold"
-            id="sales-order-status"
-          >
-            {{ t()('salesOrderStatus') }}:
-            <nabs-status-label
-              [tone]="
-                saved.status === 'confirmed'
-                  ? 'success'
-                  : saved.status === 'cancelled'
-                    ? 'warning'
-                    : 'neutral'
-              "
-              [icon]="salesStatus('salesOrder', saved.status).icon"
-            >
-              {{ t()(salesStatus('salesOrder', saved.status).label) }}
-            </nabs-status-label>
-          </h2>
-          <dl
-            class="m-0 grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dt]:text-muted-foreground"
-          >
-            @if (saved.internal) {
-              <dt>{{ t()('orderInternal') }}</dt>
-              <dd>{{ t()('orderInternalHint') }}</dd>
-            } @else {
-              <dt>{{ t()('customer') }}</dt>
-              <dd>
-                @let customerLink = partnerLink(saved.customer.id);
-                @if (customerLink) {
-                  <a
-                    [routerLink]="customerLink"
-                    [queryParams]="partnerScope()"
-                    >{{ saved.customer.name }}</a
-                  >
-                } @else {
-                  {{ saved.customer.name }}
-                }
-                ·
-                <bdi class="font-mono text-muted-foreground">{{
-                  saved.customer.code
-                }}</bdi>
-              </dd>
-            }
-            @if (saved.customerReference; as reference) {
-              <dt>{{ t()('customerReference') }}</dt>
-              <dd>{{ reference }}</dd>
-            }
-            <dt>{{ t()('salesDeliveryDate') }}</dt>
-            <dd>
-              {{
-                saved.deliveryDate
-                  ? format().date(saved.deliveryDate)
-                  : t()('salesNoDeliveryDate')
-              }}
-              @if (lateSupply(); as late) {
-                <span
-                  id="sales-order-late"
-                  class="mt-1 flex items-start gap-1.5 font-medium"
-                >
-                  <svg
-                    lucideTriangleExclamationPoint
-                    class="mt-0.5 size-4 shrink-0 text-warning"
-                    aria-hidden="true"
-                  ></svg>
-                  <span>{{ late }}</span>
-                </span>
-              }
-            </dd>
-            @if (
-              saved.deliveryPlace?.elsewhere && saved.deliveryPlace;
-              as place
-            ) {
-              <dt>{{ t()('orderDeliveryPlace') }}</dt>
-              <dd>
-                @if (place.name) {
-                  {{ place.name }}<br />
-                }
-                {{ place.street }}, {{ place.postal_code }} {{ place.city }},
-                {{ place.country }}
-              </dd>
-            }
-            @if (saved.discount || saved.lines.length > 1) {
-              <dt>
-                {{
-                  format().priceLabel(
-                    'quotationSubtotal',
-                    saved.pricesIncludeVat
-                  )
-                }}
-              </dt>
-              <dd>
-                {{ format().money(saved.subtotal, saved.currency) }}
-              </dd>
-            }
-            @if (saved.discount; as discount) {
-              <dt>
-                {{ t()('quotationDocumentDiscount') }}
-                ({{ format().percent(discount.percent) }})
-              </dt>
-              <dd>− {{ format().money(discount.amount, saved.currency) }}</dd>
-            }
-            @if (!saved.internal) {
-              <dt>
-                {{
-                  format().priceLabel('salesOrderTotal', saved.pricesIncludeVat)
-                }}
-              </dt>
-              <dd class="font-semibold">
-                {{ format().money(saved.total, saved.currency) }}
-              </dd>
-            }
-            <dt>{{ t()('tags') }}</dt>
-            <dd>
-              <nabs-record-tags
-                kind="order"
-                [id]="saved.id"
-                [tags]="saved.tags"
-              />
-            </dd>
-          </dl>
-          @if (saved.cancellation; as cancellation) {
-            <h3>{{ t()('salesCancellation') }}</h3>
-            <dl
-              class="m-0 grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dt]:text-muted-foreground"
-            >
-              <dt>{{ t()('salesCancellationReason') }}</dt>
-              <dd class="whitespace-pre-line">{{ cancellation.reason }}</dd>
-              <dt>{{ t()('salesCancelledAt') }}</dt>
-              <dd>
-                {{ format().instant(cancellation.cancelledAt) }}
-              </dd>
-            </dl>
-          }
           @let editor = orderEditor();
           @let rest = remainder();
           @let mailer = orderMail();
@@ -594,77 +463,211 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
               {{ t()('mailSendCustomer') }}
             </button>
           </ng-template>
-          @if (saved.status === 'draft') {
-            <div class="mt-3 flex flex-wrap items-center gap-2">
-              <nabs-sales-order-confirm
-                [order]="saved"
-                (confirmed)="retryRead()"
-              />
-            </div>
-          }
-          <nabs-order-change-held [order]="saved" />
-          <nabs-action-group class="mt-3 empty:hidden">
-            <ng-container [ngTemplateOutlet]="primary" />
-            @if (secondaries.length) {
-              <ng-template #secondary>
-                @for (command of secondaries; track command) {
-                  <ng-container [ngTemplateOutlet]="command" />
+          <nabs-record-head
+            headingId="sales-order-status"
+            [caption]="
+              format().priceLabel('salesOrderTotal', saved.pricesIncludeVat)
+            "
+            [figure]="
+              saved.internal
+                ? null
+                : format().money(saved.total, saved.currency)
+            "
+          >
+            <nabs-status-label
+              state
+              [tone]="
+                saved.status === 'confirmed'
+                  ? 'success'
+                  : saved.status === 'cancelled'
+                    ? 'warning'
+                    : 'neutral'
+              "
+              [icon]="salesStatus('salesOrder', saved.status).icon"
+            >
+              {{ t()(salesStatus('salesOrder', saved.status).label) }}
+            </nabs-status-label>
+            <p class="m-0">
+              <span class="text-muted-foreground"
+                >{{ t()('salesDeliveryDate') }}:</span
+              >
+              {{
+                saved.deliveryDate
+                  ? format().date(saved.deliveryDate)
+                  : t()('salesNoDeliveryDate')
+              }}
+            </p>
+            @if (lateSupply(); as late) {
+              <p
+                id="sales-order-late"
+                class="m-0 flex items-start gap-1.5 font-medium"
+              >
+                <svg
+                  lucideTriangleExclamationPoint
+                  class="mt-0.5 size-4 shrink-0 text-warning"
+                  aria-hidden="true"
+                ></svg>
+                <span>{{ late }}</span>
+              </p>
+            }
+            <div action class="grid gap-2 empty:hidden">
+              @if (saved.status === 'draft') {
+                <div class="flex flex-wrap items-center gap-2">
+                  <nabs-sales-order-confirm
+                    [order]="saved"
+                    (confirmed)="retryRead()"
+                  />
+                </div>
+              }
+              <nabs-action-group class="empty:hidden">
+                <ng-container [ngTemplateOutlet]="primary" />
+                @if (secondaries.length) {
+                  <ng-template #secondary>
+                    @for (command of secondaries; track command) {
+                      <ng-container [ngTemplateOutlet]="command" />
+                    }
+                  </ng-template>
                 }
-              </ng-template>
+                @if (
+                  overflow.length ||
+                  canEditDetails() ||
+                  (editor && editor.canCancel()) ||
+                  (rest && rest.canCancel())
+                ) {
+                  <ng-template #more>
+                    @for (command of overflow; track command) {
+                      <ng-container [ngTemplateOutlet]="command" />
+                    }
+                    @if (canEditDetails()) {
+                      <button
+                        hlmBtn
+                        variant="outline"
+                        type="button"
+                        aria-haspopup="dialog"
+                        (click)="orderDetails()?.open()"
+                      >
+                        <nabs-action-icon action="edit" />
+                        {{ t()('orderDetailsEdit') }}
+                      </button>
+                    }
+                    @if (editor && editor.canCancel()) {
+                      <button
+                        hlmBtn
+                        variant="outline"
+                        type="button"
+                        [attr.aria-expanded]="editor.mode() === 'cancel'"
+                        aria-controls="sales-order-cancel"
+                        [disabled]="editor.busy()"
+                        (click)="editor.open('cancel')"
+                      >
+                        <nabs-action-icon action="stop" />
+                        {{ t()('salesOrderCancel') }}
+                      </button>
+                    }
+                    @if (rest && rest.canCancel()) {
+                      <button
+                        hlmBtn
+                        variant="outline"
+                        type="button"
+                        [attr.aria-expanded]="rest.opened()"
+                        aria-controls="sales-order-remainder"
+                        [disabled]="rest.busy()"
+                        (click)="rest.opened.set(!rest.opened())"
+                      >
+                        <nabs-action-icon action="stop" />
+                        {{ t()('remainderCancel') }}
+                      </button>
+                    }
+                  </ng-template>
+                }
+              </nabs-action-group>
+            </div>
+          </nabs-record-head>
+          <dl
+            class="m-0 grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dt]:text-muted-foreground"
+          >
+            @if (saved.internal) {
+              <dt>{{ t()('orderInternal') }}</dt>
+              <dd>{{ t()('orderInternalHint') }}</dd>
+            } @else {
+              <dt>{{ t()('customer') }}</dt>
+              <dd>
+                @let customerLink = partnerLink(saved.customer.id);
+                @if (customerLink) {
+                  <a
+                    [routerLink]="customerLink"
+                    [queryParams]="partnerScope()"
+                    >{{ saved.customer.name }}</a
+                  >
+                } @else {
+                  {{ saved.customer.name }}
+                }
+                ·
+                <bdi class="font-mono text-muted-foreground">{{
+                  saved.customer.code
+                }}</bdi>
+              </dd>
+            }
+            @if (saved.customerReference; as reference) {
+              <dt>{{ t()('customerReference') }}</dt>
+              <dd>{{ reference }}</dd>
             }
             @if (
-              overflow.length ||
-              canEditDetails() ||
-              (editor && editor.canCancel()) ||
-              (rest && rest.canCancel())
+              saved.deliveryPlace?.elsewhere && saved.deliveryPlace;
+              as place
             ) {
-              <ng-template #more>
-                @for (command of overflow; track command) {
-                  <ng-container [ngTemplateOutlet]="command" />
+              <dt>{{ t()('orderDeliveryPlace') }}</dt>
+              <dd>
+                @if (place.name) {
+                  {{ place.name }}<br />
                 }
-                @if (canEditDetails()) {
-                  <button
-                    hlmBtn
-                    variant="outline"
-                    type="button"
-                    aria-haspopup="dialog"
-                    (click)="orderDetails()?.open()"
-                  >
-                    <nabs-action-icon action="edit" />
-                    {{ t()('orderDetailsEdit') }}
-                  </button>
-                }
-                @if (editor && editor.canCancel()) {
-                  <button
-                    hlmBtn
-                    variant="outline"
-                    type="button"
-                    [attr.aria-expanded]="editor.mode() === 'cancel'"
-                    aria-controls="sales-order-cancel"
-                    [disabled]="editor.busy()"
-                    (click)="editor.open('cancel')"
-                  >
-                    <nabs-action-icon action="stop" />
-                    {{ t()('salesOrderCancel') }}
-                  </button>
-                }
-                @if (rest && rest.canCancel()) {
-                  <button
-                    hlmBtn
-                    variant="outline"
-                    type="button"
-                    [attr.aria-expanded]="rest.opened()"
-                    aria-controls="sales-order-remainder"
-                    [disabled]="rest.busy()"
-                    (click)="rest.opened.set(!rest.opened())"
-                  >
-                    <nabs-action-icon action="stop" />
-                    {{ t()('remainderCancel') }}
-                  </button>
-                }
-              </ng-template>
+                {{ place.street }}, {{ place.postal_code }} {{ place.city }},
+                {{ place.country }}
+              </dd>
             }
-          </nabs-action-group>
+            @if (saved.discount || saved.lines.length > 1) {
+              <dt>
+                {{
+                  format().priceLabel(
+                    'quotationSubtotal',
+                    saved.pricesIncludeVat
+                  )
+                }}
+              </dt>
+              <dd>
+                {{ format().money(saved.subtotal, saved.currency) }}
+              </dd>
+            }
+            @if (saved.discount; as discount) {
+              <dt>
+                {{ t()('quotationDocumentDiscount') }}
+                ({{ format().percent(discount.percent) }})
+              </dt>
+              <dd>− {{ format().money(discount.amount, saved.currency) }}</dd>
+            }
+            <dt>{{ t()('tags') }}</dt>
+            <dd>
+              <nabs-record-tags
+                kind="order"
+                [id]="saved.id"
+                [tags]="saved.tags"
+              />
+            </dd>
+          </dl>
+          @if (saved.cancellation; as cancellation) {
+            <h3>{{ t()('salesCancellation') }}</h3>
+            <dl
+              class="m-0 grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dt]:text-muted-foreground"
+            >
+              <dt>{{ t()('salesCancellationReason') }}</dt>
+              <dd class="whitespace-pre-line">{{ cancellation.reason }}</dd>
+              <dt>{{ t()('salesCancelledAt') }}</dt>
+              <dd>
+                {{ format().instant(cancellation.cancelledAt) }}
+              </dd>
+            </dl>
+          }
+          <nabs-order-change-held [order]="saved" />
           <nabs-sales-order-details [order]="saved" (saved)="retryRead()" />
           @if (actionOrder(); as editable) {
             <nabs-sales-order-actions

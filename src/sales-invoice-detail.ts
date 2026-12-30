@@ -50,6 +50,7 @@ import {
 } from './tax-text';
 import { salesDefinitions, salesProcess } from './process-stages';
 import { ProcessStrip } from './process-strip';
+import { RecordHead } from './record-head';
 import { RecordLayout } from './record-layout';
 import {
   recordLinkScope,
@@ -137,6 +138,7 @@ const earliest = () => {
 // payment is the person's confirmed command.
 @Component({
   imports: [
+    RecordHead,
     RecordIcon,
     ActionGroup,
     RecordLink,
@@ -209,143 +211,38 @@ const earliest = () => {
           class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]"
           aria-labelledby="sales-invoice-status"
         >
-          <h2
-            class="mt-0 mb-3 flex items-center gap-2 text-base font-semibold"
-            id="sales-invoice-status"
+          <!-- What the invoice is about now: open, to pay back or paid. -->
+          <nabs-record-head
+            headingId="sales-invoice-status"
+            [caption]="t()(headline(item).label)"
+            [figure]="format().money(headline(item).amount ?? saved.total)"
           >
-            {{ t()('salesOrderStatus') }}:
             @if (item) {
               @let state = invoiceStatus(item.status);
-              <nabs-status-label [tone]="state.tone" [icon]="state.icon">{{
-                t()(state.label)
-              }}</nabs-status-label>
+              <nabs-status-label
+                state
+                [tone]="state.tone"
+                [icon]="state.icon"
+                >{{ t()(state.label) }}</nabs-status-label
+              >
             }
-          </h2>
-          @if (item?.status === 'overdue') {
-            <nabs-feedback
-              tone="error"
-              [message]="
-                t()('invoiceOverdueHint')
-                  .replace('{date}', format().date(saved.dueDate))
-                  .replace('{amount}', format().money(item!.remaining))
-              "
-            />
-          }
-          @if (item?.toRefund; as amount) {
-            <nabs-feedback
-              [message]="
-                t()('invoiceToRefundHint').replace(
-                  '{amount}',
-                  format().money(amount)
-                )
-              "
-            />
-          }
-          <dl
-            class="m-0 grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dt]:text-muted-foreground"
-          >
-            <dt>{{ t()('customer') }}</dt>
-            <dd>
-              @if (partnerScope()) {
-                <a
-                  [routerLink]="[partnersRoute, saved.customer.id, 'file']"
-                  [queryParams]="partnerScope()"
-                  ><nabs-record-icon
-                    class="me-1.5 align-[-0.15em]"
-                    kind="partner"
-                  />{{ saved.customer.name }}</a
-                >
-              } @else {
-                {{ saved.customer.name }}
-              }
-              ·
-              <bdi class="font-mono text-muted-foreground">{{
-                saved.customer.code
-              }}</bdi>
-            </dd>
-            <dt>{{ t()('invoiceOrder') }}</dt>
-            <dd>
-              @if (orderScope()) {
-                <a
-                  [routerLink]="[salesOrdersRoute, saved.orderId]"
-                  [queryParams]="orderScope()"
-                  ><nabs-record-icon
-                    class="me-1.5 align-[-0.15em]"
-                    kind="sales-order"
-                  />{{ saved.orderNumber }}</a
-                >
-              } @else {
-                {{ saved.orderNumber }}
-              }
-            </dd>
-            @if (saved.customerReference; as reference) {
-              <dt>{{ t()('customerReference') }}</dt>
-              <dd>{{ reference }}</dd>
+            @if (item?.status === 'overdue') {
+              <p class="m-0 font-medium text-destructive">
+                {{
+                  t()('invoiceOverdueHint').replace(
+                    '{date}',
+                    format().date(saved.dueDate)
+                  )
+                }}
+              </p>
+            } @else if (item && item.status !== 'paid' && !item.cancellation) {
+              <p class="m-0 text-muted-foreground">
+                {{ t()('invoiceDueDate') }} {{ format().date(saved.dueDate) }}
+              </p>
             }
-            <dt>{{ t()('invoiceKind') }}</dt>
-            <dd>
-              {{ t()(kindOf(saved)) }}
-            </dd>
-            @if (saved.servicePeriod; as period) {
-              <dt>{{ t()('invoicePeriod') }}</dt>
-              <dd>{{ periodText(t(), format(), period) }}</dd>
-            }
-            <dt>{{ t()('invoiceIssued') }}</dt>
-            <dd>{{ format().instant(saved.issuedAt) }}</dd>
-            <dt>{{ t()('invoiceDueDate') }}</dt>
-            <dd>
-              {{ format().date(saved.dueDate) }} ·
-              {{
-                t()('invoicePaymentDays').replace(
-                  '{days}',
-                  saved.paymentDays.toString()
-                )
-              }}
-            </dd>
-            @if (saved.deliveryNotes.length) {
-              <dt>{{ t()('invoiceDeliveryNotes') }}</dt>
-              <dd>
-                @for (note of saved.deliveryNotes; track note.shipmentId) {
-                  <span class="block"
-                    >{{ note.number }} ·
-                    <span class="text-muted-foreground">{{
-                      format().instant(note.shippedAt)
-                    }}</span></span
-                  >
-                }
-              </dd>
-            }
-            <dt>{{ t()('invoiceTotal') }}</dt>
-            <dd class="font-semibold">{{ format().money(saved.total) }}</dd>
-            @if (item) {
-              <dt>{{ t()('invoiceRemaining') }}</dt>
-              <dd class="font-semibold">
-                {{ format().money(item.remaining) }}
-              </dd>
-              @if (item.cashDiscount; as discount) {
-                <dt>{{ t()('cashDiscountEarly') }}</dt>
-                <dd>{{ discountText(discount) }}</dd>
-              }
-              @if (item.toRefund) {
-                <dt>{{ t()('invoiceToRefund') }}</dt>
-                <dd class="font-semibold">
-                  {{ format().money(item.toRefund) }}
-                </dd>
-              }
-            }
-          </dl>
-          <nabs-record-mail
-            class="mt-3 block"
-            [record]="{ kind: 'sales-invoice', id: saved.id }"
-            [number]="saved.number"
-            [partnerId]="saved.customer.id"
-            [pdfPath]="pdfPath()"
-            [eInvoice]="true"
-            [sendable]="!item?.cancellation"
-            audience="customer"
-          >
             @if (payable()) {
               <button
+                action
                 hlmBtn
                 type="button"
                 aria-controls="sales-invoice-payment"
@@ -363,59 +260,12 @@ const earliest = () => {
                 }}
               </button>
             }
-            <button
-              hlmBtn
-              variant="outline"
-              type="button"
-              [disabled]="xmlBusy()"
-              (click)="downloadXml(saved)"
-            >
-              <nabs-action-icon action="eInvoice" />
-              {{ t()('invoiceDownloadXml') }}
-            </button>
-            @if (creditable()) {
-              <nabs-action-group mailRowEnd>
-                <ng-template #more>
-                  <button
-                    hlmBtn
-                    variant="outline"
-                    type="button"
-                    aria-haspopup="dialog"
-                    (click)="startCredit()"
-                  >
-                    <nabs-action-icon action="undo" />
-                    {{ t()('invoiceCreditStart') }}
-                  </button>
-                  @if (cancellable()) {
-                    <button
-                      hlmBtn
-                      variant="outline"
-                      type="button"
-                      aria-controls="sales-invoice-cancel"
-                      [attr.aria-expanded]="cancelling()"
-                      (click)="toggleCancel()"
-                    >
-                      <nabs-action-icon action="stop" />
-                      {{ t()('invoiceCancel') }}
-                    </button>
-                  }
-                </ng-template>
-              </nabs-action-group>
-            }
-          </nabs-record-mail>
-          <nabs-feedback
-            [tone]="xmlMessage() === 'busy' ? 'neutral' : 'error'"
-            [message]="xmlMessage() ? t()(xmlMessage()!) : ''"
-          />
-          <nabs-invoice-credit-dialog
-            [invoice]="saved"
-            (credited)="credited($event)"
-          />
+          </nabs-record-head>
           @if (paying() && item) {
             @let refund = !!item.toRefund;
             <form
               id="sales-invoice-payment"
-              class="mt-3 grid max-w-xl gap-3 rounded-md border p-3"
+              class="mb-4 grid max-w-xl gap-3 rounded-md border p-3"
               aria-labelledby="sales-invoice-payment-title"
               (submit)="$event.preventDefault(); record(saved, item)"
             >
@@ -618,6 +468,157 @@ const earliest = () => {
           <nabs-feedback
             [tone]="paymentNotice()?.tone ?? 'neutral'"
             [message]="paymentText()"
+          />
+          @if (item?.toRefund; as amount) {
+            <nabs-feedback
+              [message]="
+                t()('invoiceToRefundHint').replace(
+                  '{amount}',
+                  format().money(amount)
+                )
+              "
+            />
+          }
+          <dl
+            class="m-0 grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dt]:text-muted-foreground"
+          >
+            <dt>{{ t()('customer') }}</dt>
+            <dd>
+              @if (partnerScope()) {
+                <a
+                  [routerLink]="[partnersRoute, saved.customer.id, 'file']"
+                  [queryParams]="partnerScope()"
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="partner"
+                  />{{ saved.customer.name }}</a
+                >
+              } @else {
+                {{ saved.customer.name }}
+              }
+              ·
+              <bdi class="font-mono text-muted-foreground">{{
+                saved.customer.code
+              }}</bdi>
+            </dd>
+            <dt>{{ t()('invoiceOrder') }}</dt>
+            <dd>
+              @if (orderScope()) {
+                <a
+                  [routerLink]="[salesOrdersRoute, saved.orderId]"
+                  [queryParams]="orderScope()"
+                  ><nabs-record-icon
+                    class="me-1.5 align-[-0.15em]"
+                    kind="sales-order"
+                  />{{ saved.orderNumber }}</a
+                >
+              } @else {
+                {{ saved.orderNumber }}
+              }
+            </dd>
+            @if (saved.customerReference; as reference) {
+              <dt>{{ t()('customerReference') }}</dt>
+              <dd>{{ reference }}</dd>
+            }
+            <dt>{{ t()('invoiceKind') }}</dt>
+            <dd>
+              {{ t()(kindOf(saved)) }}
+            </dd>
+            @if (saved.servicePeriod; as period) {
+              <dt>{{ t()('invoicePeriod') }}</dt>
+              <dd>{{ periodText(t(), format(), period) }}</dd>
+            }
+            <dt>{{ t()('invoiceIssued') }}</dt>
+            <dd>{{ format().instant(saved.issuedAt) }}</dd>
+            <dt>{{ t()('invoiceDueDate') }}</dt>
+            <dd>
+              {{ format().date(saved.dueDate) }} ·
+              {{
+                t()('invoicePaymentDays').replace(
+                  '{days}',
+                  saved.paymentDays.toString()
+                )
+              }}
+            </dd>
+            @if (saved.deliveryNotes.length) {
+              <dt>{{ t()('invoiceDeliveryNotes') }}</dt>
+              <dd>
+                @for (note of saved.deliveryNotes; track note.shipmentId) {
+                  <span class="block"
+                    >{{ note.number }} ·
+                    <span class="text-muted-foreground">{{
+                      format().instant(note.shippedAt)
+                    }}</span></span
+                  >
+                }
+              </dd>
+            }
+            <dt>{{ t()('invoiceTotal') }}</dt>
+            <dd class="font-semibold">{{ format().money(saved.total) }}</dd>
+            @if (item) {
+              @if (item.cashDiscount; as discount) {
+                <dt>{{ t()('cashDiscountEarly') }}</dt>
+                <dd>{{ discountText(discount) }}</dd>
+              }
+            }
+          </dl>
+          <nabs-record-mail
+            class="mt-3 block"
+            [record]="{ kind: 'sales-invoice', id: saved.id }"
+            [number]="saved.number"
+            [partnerId]="saved.customer.id"
+            [pdfPath]="pdfPath()"
+            [eInvoice]="true"
+            [sendable]="!item?.cancellation"
+            audience="customer"
+          >
+            <button
+              hlmBtn
+              variant="outline"
+              type="button"
+              [disabled]="xmlBusy()"
+              (click)="downloadXml(saved)"
+            >
+              <nabs-action-icon action="eInvoice" />
+              {{ t()('invoiceDownloadXml') }}
+            </button>
+            @if (creditable()) {
+              <nabs-action-group mailRowEnd>
+                <ng-template #more>
+                  <button
+                    hlmBtn
+                    variant="outline"
+                    type="button"
+                    aria-haspopup="dialog"
+                    (click)="startCredit()"
+                  >
+                    <nabs-action-icon action="undo" />
+                    {{ t()('invoiceCreditStart') }}
+                  </button>
+                  @if (cancellable()) {
+                    <button
+                      hlmBtn
+                      variant="outline"
+                      type="button"
+                      aria-controls="sales-invoice-cancel"
+                      [attr.aria-expanded]="cancelling()"
+                      (click)="toggleCancel()"
+                    >
+                      <nabs-action-icon action="stop" />
+                      {{ t()('invoiceCancel') }}
+                    </button>
+                  }
+                </ng-template>
+              </nabs-action-group>
+            }
+          </nabs-record-mail>
+          <nabs-feedback
+            [tone]="xmlMessage() === 'busy' ? 'neutral' : 'error'"
+            [message]="xmlMessage() ? t()(xmlMessage()!) : ''"
+          />
+          <nabs-invoice-credit-dialog
+            [invoice]="saved"
+            (credited)="credited($event)"
           />
           @if (cancelling()) {
             <form
@@ -1239,6 +1240,17 @@ export class SalesInvoiceDetail {
       this.balanceOf(item) !== '0.00'
     );
   });
+  /** The figure the invoice is about: what is open, else its total. */
+  protected headline(item: InvoiceItem | undefined): {
+    label: Message;
+    amount?: string;
+  } {
+    if (item?.toRefund)
+      return { label: 'invoiceToRefund', amount: item.toRefund };
+    return item && item.status !== 'paid' && !item.cancellation
+      ? { label: 'invoiceRemaining', amount: item.remaining }
+      : { label: 'invoiceTotal' };
+  }
   /** What a person can record now: the open balance, or what the customer
    * gets back. */
   protected balanceOf(item: InvoiceItem) {

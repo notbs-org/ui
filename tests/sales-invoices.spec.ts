@@ -411,7 +411,7 @@ test('fixture: Today opens overdue invoices and a partial payment keeps the rest
     new RegExp(`/sales/invoices/${overdue.id}\\?${query}$`),
   );
   await expect(main).toContainText(
-    'Overdue since Nov 15, 2026. EUR 238.00 is still open.',
+    /Open balance\s*EUR\s238\.00\s*Overdue since Nov 15, 2026/,
   );
   await expect(
     main.getByRole('navigation', { name: 'Sales order navigation' }),
@@ -561,7 +561,7 @@ test('fixture: a payment on the wrong invoice is taken back with a reason and st
   );
   await expect(row.locator('s')).toHaveText(['Transfer 0002', /38\.00/]);
   await expect(row.getByRole('button', { name: 'Take back' })).toHaveCount(0);
-  await expect(main).toContainText('EUR 238.00 is still open.');
+  await expect(main).toContainText(/Open balance\s*EUR\s238\.00/);
   const [first, second] = posted;
   expect(first).toEqual({
     path: `/v1/sales/invoices/${overdue.id}/payments/${paymentId}/reversal`,

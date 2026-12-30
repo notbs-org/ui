@@ -36,8 +36,14 @@ import { DocumentTitle } from './document-title';
 import { inboundMailRoute } from './mail-api';
 import type { Message } from './messages';
 import { Preferences } from './preferences';
+import { RecordHead } from './record-head';
+import { StepActions } from './step-actions';
 import { RecordLayout } from './record-layout';
-import { TaskNavigator, type WorkTask } from './task-navigator';
+import {
+  TaskNavigator,
+  type StepAction,
+  type WorkTask,
+} from './task-navigator';
 import { purchaseDirectoryRoute } from './purchase-directory-api';
 import {
   recordLinkScope,
@@ -152,6 +158,8 @@ const marks: Record<string, readonly string[]> = {
 // commands at the invoice's revision; nothing is posted.
 @Component({
   imports: [
+    RecordHead,
+    StepActions,
     RecordIcon,
     RecordLayout,
     RecordLink,
@@ -202,42 +210,62 @@ const marks: Record<string, readonly string[]> = {
           [label]="t()('recordTasks')"
           [tasks]="tasks()"
           [current]="currentTask()"
-          (act)="act($any($event), saved)"
-        >
-          @if (disputeText(); as text) {
-            <p class="m-0 text-muted-foreground">{{ text }}</p>
-          }
-        </nabs-task-navigator>
+        />
         <section
           id="supplier-invoice-facts"
           class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]"
           aria-labelledby="supplier-invoice-status"
         >
-          <h2
-            class="mt-0 mb-3 flex flex-wrap items-center gap-2 text-base font-semibold"
-            id="supplier-invoice-status"
+          <nabs-record-head
+            headingId="supplier-invoice-status"
+            [caption]="t()('siAmountDue')"
+            [figure]="format().money(bill.totals.due, currency)"
           >
-            {{ t()('siStatus') }}:
             @let state = invoiceStatus(saved.status);
-            <nabs-status-label [tone]="state.tone" [icon]="state.icon">{{
+            <nabs-status-label state [tone]="state.tone" [icon]="state.icon">{{
               t()(state.label)
             }}</nabs-status-label>
             @if (saved.overdue) {
-              <nabs-status-label tone="error">{{
+              <nabs-status-label state tone="error">{{
                 t()('siOverdue')
               }}</nabs-status-label>
             }
-          </h2>
-          @if (saved.overdue && bill.dueDate) {
-            <nabs-feedback
-              tone="error"
-              [message]="
-                t()('siOverdueHint').replace(
-                  '{date}',
-                  format().date(bill.dueDate)
-                )
-              "
-            />
+            @if (saved.overdue && bill.dueDate) {
+              <p class="m-0 font-medium text-destructive">
+                {{
+                  t()('siOverdueHint').replace(
+                    '{date}',
+                    format().date(bill.dueDate)
+                  )
+                }}
+              </p>
+            } @else if (saved.status !== 'paid' && bill.dueDate) {
+              <p class="m-0 text-muted-foreground">
+                {{ t()('siDueDate') }}: {{ format().date(bill.dueDate) }}
+              </p>
+            }
+            @if (disputeText(); as text) {
+              <p class="m-0">{{ text }}</p>
+            }
+            @if (actions().length) {
+              <nabs-step-actions
+                action
+                [actions]="actions()"
+                (act)="act($any($event), saved)"
+              />
+            }
+          </nabs-record-head>
+          <!-- What does not match comes first, also on a phone. -->
+          @if (saved.check.deviations.length) {
+            <div hlmAlert variant="destructive" class="mb-4">
+              <svg lucideTriangleAlert aria-hidden="true"></svg>
+              <p hlmAlertTitle>{{ t()('siCheckDeviations') }}</p>
+              <ul hlmAlertDescription class="m-0 ps-4">
+                @for (deviation of saved.check.deviations; track $index) {
+                  <li>{{ deviationText(deviation) }}</li>
+                }
+              </ul>
+            </div>
           }
           <dl
             class="m-0 grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 gap-y-2 [&_dt]:text-muted-foreground"
@@ -413,17 +441,7 @@ const marks: Record<string, readonly string[]> = {
           >
             {{ t()('siCheck') }}
           </h2>
-          @if (saved.check.deviations.length) {
-            <div hlmAlert variant="destructive">
-              <svg lucideTriangleAlert aria-hidden="true"></svg>
-              <p hlmAlertTitle>{{ t()('siCheckDeviations') }}</p>
-              <ul hlmAlertDescription class="m-0 ps-4">
-                @for (deviation of saved.check.deviations; track $index) {
-                  <li>{{ deviationText(deviation) }}</li>
-                }
-              </ul>
-            </div>
-          } @else {
+          @if (!saved.check.deviations.length) {
             <nabs-feedback tone="success" [message]="t()('siCheckOk')" />
           }
           <h3 class="mt-4 mb-2 text-sm font-semibold">{{ t()('siLines') }}</h3>
@@ -800,12 +818,6 @@ export class SupplierInvoiceDetail {
     });
     const settled = ['approved', 'paid'].includes(saved.status);
     const disputed = saved.status === 'disputed';
-    const dispute = {
-      id: 'dispute',
-      label: t('siDispute'),
-      symbol: 'dispute',
-    } as const;
-    const may = this.canDecide();
     return [
       {
         id: 'received',
@@ -829,32 +841,6 @@ export class SupplierInvoiceDetail {
         icon: LucideUserCheck,
         state: settled ? 'done' : disputed ? 'blocked' : 'open',
         done: settled && saved.decision ? by(saved.decision) : null,
-        actions: may
-          ? [
-              // First ask the supplier; approving all the same stays possible.
-              ...(disputed && this.mail()?.reachable()
-                ? [
-                    {
-                      id: 'write',
-                      label: t('siWrite'),
-                      symbol: 'mail' as const,
-                      primary: true,
-                    },
-                  ]
-                : []),
-              ...(this.approvable()
-                ? [
-                    {
-                      id: 'approve',
-                      label: t(disputed ? 'siApproveAnyway' : 'siApprove'),
-                      symbol: 'confirm' as const,
-                      primary: !disputed,
-                    },
-                  ]
-                : []),
-              ...(this.disputable() ? [dispute] : []),
-            ]
-          : [],
       },
       {
         id: 'payment',
@@ -867,19 +853,54 @@ export class SupplierInvoiceDetail {
               ? 'open'
               : undefined,
         done: saved.payment && by(saved.payment),
-        actions:
-          may && this.payable()
-            ? [
-                {
-                  id: 'pay',
-                  label: t('siMarkPaid'),
-                  symbol: 'payment',
-                  primary: true,
-                },
-                dispute,
-              ]
-            : [],
       },
+    ];
+  });
+  /** What the person can do with the invoice now. */
+  protected readonly actions = computed((): StepAction[] => {
+    const saved = this.invoice();
+    if (!saved || !this.canDecide()) return [];
+    const t = this.t();
+    const disputed = saved.status === 'disputed';
+    const dispute = {
+      id: 'dispute',
+      label: t('siDispute'),
+      symbol: 'dispute',
+    } as const;
+    if (this.payable())
+      return [
+        {
+          id: 'pay',
+          label: t('siMarkPaid'),
+          symbol: 'payment',
+          primary: true,
+        },
+        dispute,
+      ];
+    if (saved.status === 'paid') return [];
+    return [
+      // First ask the supplier; approving all the same stays possible.
+      ...(disputed && this.mail()?.reachable()
+        ? [
+            {
+              id: 'write',
+              label: t('siWrite'),
+              symbol: 'mail' as const,
+              primary: true,
+            },
+          ]
+        : []),
+      ...(this.approvable()
+        ? [
+            {
+              id: 'approve',
+              label: t(disputed ? 'siApproveAnyway' : 'siApprove'),
+              symbol: 'confirm' as const,
+              primary: !disputed,
+            },
+          ]
+        : []),
+      ...(this.disputable() ? [dispute] : []),
     ];
   });
   /** What purchasing is waiting for while the invoice is disputed. */

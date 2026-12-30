@@ -586,12 +586,12 @@ test('fixture: a disputed invoice first offers to write to the supplier', async 
     history.pushState(null, '', target);
     dispatchEvent(new PopStateEvent('popstate'));
   }, `/purchasing/supplier-invoices/SUP-2?${query}`);
-  const steps = page.locator('#supplier-invoice-tasks');
-  await expect(steps).toContainText('Disputed: Credit note requested');
+  const head = page.locator('nabs-record-head');
+  await expect(head).toContainText('Disputed: Credit note requested');
   await expect(
-    steps.getByRole('button', { name: 'Approve anyway' }),
+    head.getByRole('button', { name: 'Approve anyway' }),
   ).toBeVisible();
-  await steps.getByRole('button', { name: 'Write to the supplier' }).click();
+  await head.getByRole('button', { name: 'Write to the supplier' }).click();
   await expect(page.getByRole('dialog')).toContainText(
     'billing@supplier.example',
   );

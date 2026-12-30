@@ -138,6 +138,7 @@ const text = () => new FormControl('', { nonNullable: true });
         >
           <hlm-step
             [label]="t()('stockStepCount')"
+            [icon]="icons.count"
             [completed]="state.kind === 'ok'"
             [editable]="!booked()"
           >
@@ -354,6 +355,7 @@ const text = () => new FormControl('', { nonNullable: true });
           </hlm-step>
           <hlm-step
             [label]="t()('stockStepCheck')"
+            [icon]="icons.check"
             [completed]="!!booked()"
             [editable]="!booked()"
           >
@@ -361,7 +363,11 @@ const text = () => new FormControl('', { nonNullable: true });
               <ng-container *ngTemplateOutlet="outcomeCard" />
             }
           </hlm-step>
-          <hlm-step [label]="t()('stockStepResult')" [completed]="false">
+          <hlm-step
+            [label]="t()('stockStepResult')"
+            [icon]="icons.result"
+            [completed]="false"
+          >
             @if (booked()) {
               <ng-container *ngTemplateOutlet="outcomeCard" />
             }
@@ -652,6 +658,11 @@ const text = () => new FormControl('', { nonNullable: true });
   `,
 })
 export class StockCorrectionPage {
+  protected readonly icons = {
+    count: LucideClipboardPen,
+    check: LucideListChecks,
+    result: LucidePackageCheck,
+  };
   private readonly api = inject(ArticleApi);
   private readonly preferences = inject(Preferences);
   private readonly route = inject(ActivatedRoute);

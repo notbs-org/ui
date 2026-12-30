@@ -1638,7 +1638,8 @@ test('fixture: a purchase order for stock is confirmed and cancelled on its page
   await expect(main).toContainText('Jan 6, 2027 (confirmed by the supplier)');
   await expect(main).toContainText('AB-7781');
 
-  await main.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await main.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   const submit = main.getByRole('button', {
     name: 'Cancel this purchase order',
   });
