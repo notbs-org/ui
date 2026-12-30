@@ -100,9 +100,9 @@ export class WorkspaceGoalNavigation {
       : null;
   }
 
-  openSearch(query: string) {
+  openSearch(query: string, type?: 'articles') {
     return this.router.navigate([extendedSearchRoute], {
-      queryParams: this.searchParams(query),
+      queryParams: { ...this.searchParams(query), ...(type ? { type } : {}) },
       info: this.searchInfo(query),
       onSameUrlNavigation: 'reload',
     });

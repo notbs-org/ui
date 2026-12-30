@@ -422,7 +422,11 @@ test('fixture: the export lists past runs, asks about an exported period and off
     (await new AxeBuilder({ page }).include('[role="dialog"]').analyze())
       .violations,
   ).toEqual([]);
-  await next.click();
+  // A second Enter reads the check, it does not create the export.
+  await next.press('Enter');
+  await expect(dialog.getByRole('tabpanel')).toBeFocused();
+  await page.keyboard.press('Enter');
+  expect(posted).toEqual([]);
   await expect(dialog).toContainText('Nov 1, 2026 – Nov 30, 2026');
   await expect(dialog).toContainText('Export all invoices of the period again');
   await dialog.getByRole('button', { name: 'Create export' }).click();

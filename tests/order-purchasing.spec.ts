@@ -724,7 +724,7 @@ test('fixture: a supplier confirmation and a partial goods receipt serve the wai
   });
 
   // There is one form for a goods receipt; the order leads to it.
-  await list.getByRole('link', { name: 'Receive goods' }).click();
+  await list.getByRole('link', { name: 'Record receipt' }).click();
   await main.getByRole('button', { name: 'Put away Linear module' }).click();
   expect(
     (await new AxeBuilder({ page }).include('main').analyze()).violations,
@@ -1583,7 +1583,7 @@ test('fixture: an order of text lines only is received once issued', async ({
   await expect(main).toContainText('PO-00000042');
   await expect(main).toContainText('Received');
   await expect(main).not.toContainText('The answer was lost.');
-  await expect(main.getByRole('link', { name: 'Goods receipt' })).toHaveCount(
+  await expect(main.getByRole('link', { name: 'View receipts' })).toHaveCount(
     0,
   );
   expect(unexpected).toEqual([]);

@@ -665,3 +665,54 @@ test('Cable is counted in metres, with decimals', async ({ page }) => {
     { sku: 'CABLE', counted: metres('92.95'), expected: metres('100') },
   ]);
 });
+
+test('A correction says that it counts every place and hands one place over', async ({
+  page,
+}) => {
+  const warehouse = '49e7372b-0b8d-4363-b610-99ce38348825';
+  const shelf = '49e7372b-0b8d-4363-b610-99ce38348826';
+  await page.route('**/v1/inventory/article-stock?**', (route) =>
+    route.fulfill({
+      json: {
+        sku: 'NM-1000',
+        product_revision: null,
+        warehouses: [
+          {
+            warehouse_id: warehouse,
+            in_stock: each('78'),
+            reserved: each('0'),
+            available: each('78'),
+            shelves: [
+              {
+                location_id: shelf,
+                code: 'A-01',
+                name: 'Shelf A-01',
+                quantity: each('40'),
+              },
+            ],
+            unshelved: each('38'),
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/v1/inventory/stock-corrections**', (route) =>
+    route.fulfill({ json: { items: [] } }),
+  );
+  await signIn(page, [read, write, 'inventory.warehouse-stock.count.record']);
+  await page.getByRole('link', { name: 'Correct stock', exact: true }).click();
+  const main = page.getByRole('main');
+  await expect(main).toContainText('This counts the whole stock');
+  await main.getByLabel('Article no.').fill('NM-1000');
+  await expect(main).toContainText('It lies in: A-01 · without a place');
+  // The figure to compare with comes after the count.
+  await expect(main).not.toContainText('78');
+  await expect(
+    main.getByRole('link', { name: /Count that place/ }),
+  ).toHaveAttribute(
+    'href',
+    new RegExp(
+      `^/warehouses/${warehouse}\\?.*count=NM-1000&place=${shelf}#warehouse-counts$`,
+    ),
+  );
+});

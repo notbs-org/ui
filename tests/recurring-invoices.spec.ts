@@ -489,7 +489,8 @@ test('fixture: a recurring invoice ends, also on a phone', async ({
     },
   );
   const main = page.getByRole('main');
-  await main.getByRole('button', { name: 'End', exact: true }).click();
+  await main.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('button', { name: 'End', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'End recurring invoice' });
   expect(
     (await new AxeBuilder({ page }).include('hlm-dialog-content').analyze())

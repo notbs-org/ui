@@ -5,7 +5,12 @@ import { AssistantPanel } from './assistant-panel';
 import { RecordLink } from './record-link';
 import { RecordTags } from './record-tags';
 import { MailConversation } from './mail-conversation';
-import { OrderRisk } from './order-risk';
+import {
+  evidenceLink,
+  isPurchaseOrder,
+  OrderRisk,
+  reasonEvidence,
+} from './order-risk';
 import type { RecordStage } from './record-file-api';
 import { PriceBreakNote } from './price-break-note';
 import { ActionIcon, RowAction } from './action-icon';
@@ -36,7 +41,12 @@ import {
   LucideWrench,
   LucideTriangleExclamationPoint,
 } from '@lucide/angular';
-import { ArticleApi, isArticleId, salesOrderRead } from './article-api';
+import {
+  ArticleApi,
+  isArticleId,
+  purchaseOrderRead,
+  salesOrderRead,
+} from './article-api';
 import { MasterDataGlossary } from './master-data-glossary';
 import { BusinessDocuments } from './business-documents';
 import { documentReadGrant } from './documents-api';
@@ -241,6 +251,15 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
                 <nabs-action-icon action="assemble" />
                 {{ t()('orderPurchasingBuild') }}
               </button>
+            } @else if (latePurchase(); as late) {
+              <a
+                hlmBtn
+                [routerLink]="late.route"
+                [queryParams]="late.queryParams"
+              >
+                <nabs-action-icon action="next" />
+                {{ late.label }}
+              </a>
             } @else if (dateOpen()) {
               <button
                 hlmBtn
@@ -271,16 +290,19 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
             nextTask() === 'reservation' &&
             !buy &&
             (reservationTarget() || lineLinks()?.reservation);
+          <!-- The late part's purchase order leads above. -->
           @let editing =
             !!editor?.mode() ||
             deliveryOpen() ||
-            !!purchasing()?.proposalOpen();
+            !!purchasing()?.proposalOpen() ||
+            (!!assemblyLines().length && !assemble() && !!latePurchase());
           @let commands =
             [
               assemble() ? assembleCommand : null,
               openAssembly() ? assemblyCommand : null,
               invoiceable() ? invoice : null,
               shippable() ? ship : null,
+              !assemblyLines().length && latePurchase() ? openPurchase : null,
               buy ? parts : null,
               reserve ? reservation : null,
               propose && dateHelps() ? date : null,
@@ -324,6 +346,21 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
               >
                 <nabs-action-icon action="assemble" />
                 {{ t()('assemblyOrderOpen') }}
+              </a>
+            }
+          </ng-template>
+          <ng-template #openPurchase>
+            @if (latePurchase(); as target) {
+              <a
+                hlmBtn
+                [variant]="
+                  primary === openPurchase && !editing ? 'default' : 'outline'
+                "
+                [routerLink]="target.route"
+                [queryParams]="target.queryParams"
+              >
+                <nabs-action-icon action="next" />
+                {{ target.label }}
               </a>
             }
           </ng-template>
@@ -1863,11 +1900,12 @@ export class SalesOrderDetail {
     return item.reasons
       .filter(
         ({ key }) =>
+          key === 'sales-order.reason.purchase-overdue' ||
           key === 'sales-order.reason.supply-after-due' ||
           key === 'sales-order.reason.draft-after-due',
       )
       .map((reason) => {
-        if (reason.key === 'sales-order.reason.draft-after-due')
+        if (reason.key !== 'sales-order.reason.supply-after-due')
           return recordTitle(locale, reason);
         const { supply_date: date, due_date: due } = reason.params;
         const days = (Date.parse(date) - Date.parse(due)) / 86_400_000;
@@ -1882,6 +1920,29 @@ export class SalesOrderDetail {
           : recordTitle(locale, reason);
       })
       .join(', ');
+  });
+  /** The purchase order the delivery hangs on, for whoever may read it. */
+  protected readonly latePurchase = computed(() => {
+    const item = this.stageItem();
+    if (
+      item?.record.id !== this.order()?.id ||
+      !this.api.grant()?.permissions.includes(purchaseOrderRead)
+    )
+      return null;
+    const purchase = item?.reasons
+      .filter(({ severity }) => severity !== 'ok')
+      .flatMap(reasonEvidence)
+      .find((record) => isPurchaseOrder(record) && !!record.number);
+    const link = purchase && evidenceLink(purchase, this.scopeQuery());
+    return link
+      ? {
+          ...link,
+          label: this.t()('orderLatePurchase').replace(
+            '{number}',
+            () => purchase.number ?? '',
+          ),
+        }
+      : null;
   });
   /** A late part holds up one of the order's assembly orders. */
   private readonly assemblyAtRisk = computed(

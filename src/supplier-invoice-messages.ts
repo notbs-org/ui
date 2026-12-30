@@ -139,6 +139,7 @@ export const supplierInvoiceEn = {
   siDisputeWaiting: 'Disputed: {reason}',
   siQuantities: '{billed} billed · {ordered} ordered · {received} received',
   siStepPayment: 'Payment',
+  siCheckDeviation: 'Check the deviation',
   siApprove: 'Approve',
   siApproveAnyway: 'Approve anyway',
   siWrite: 'Write to the supplier',
@@ -364,6 +365,7 @@ export const supplierInvoiceDe: Record<keyof typeof supplierInvoiceEn, string> =
     siQuantities:
       '{billed} berechnet · {ordered} bestellt · {received} erhalten',
     siStepPayment: 'Zahlung',
+    siCheckDeviation: 'Abweichung prüfen',
     siApprove: 'Freigeben',
     siApproveAnyway: 'Trotzdem freigeben',
     siWrite: 'Dem Lieferanten schreiben',

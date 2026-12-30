@@ -202,6 +202,10 @@ test('fixture: a late part is one exception on Today; two clicks reschedule the 
   const risk = main.locator('nabs-order-risk');
   await expect(risk).toContainText('Held up by: Purchasing');
   await expect(risk).toContainText('Next step:');
+  // The one highlighted step leads to the late purchase order.
+  await expect(
+    risk.getByRole('link', { name: 'Open purchase order PO-00000031' }),
+  ).toHaveAttribute('href', /^\/purchase-orders\//);
   const proposal = page.locator('#sales-order-delivery-date');
   await expect(proposal).toContainText(
     /assembled by .*NM-MOTOR-24 confirmed on PO-00000031 for .*plus 2 days of assembly/,

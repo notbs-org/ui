@@ -1,6 +1,13 @@
 import { type CdkStep, CdkStepper, CdkStepperModule } from '@angular/cdk/stepper';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
-import { afterRenderEffect, Component, input, untracked } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  type ElementRef,
+  input,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { LucideCheck } from '@lucide/angular';
 import { HlmStep } from './hlm-step';
 
@@ -79,7 +86,9 @@ import { HlmStep } from './hlm-step';
       }
     </div>
     <section
-      class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--section-gap)"
+      #panel
+      tabindex="-1"
+      class="grid min-w-0 outline-none grid-cols-[minmax(0,1fr)] gap-(--section-gap)"
       role="tabpanel"
       [id]="_getStepContentId(selectedIndex)"
       [attr.aria-labelledby]="_getStepLabelId(selectedIndex)"
@@ -92,6 +101,9 @@ export class HlmStepper extends CdkStepper {
   readonly label = input.required<string>();
   /** The step the work is at; the page decides, by what is recorded. */
   readonly step = input.required<number>();
+  private readonly panel =
+    viewChild.required<ElementRef<HTMLElement>>('panel');
+  private started = false;
 
   constructor() {
     super();
@@ -99,7 +111,13 @@ export class HlmStepper extends CdkStepper {
     // After the steps know whether they are done, which moving on asks for.
     afterRenderEffect(() => {
       const step = this.step();
-      untracked(() => (this.selectedIndex = step));
+      untracked(() => {
+        const forward = this.started && step > this.selectedIndex;
+        this.started = true;
+        this.selectedIndex = step;
+        // The next step is read first: a second Enter must not run its command.
+        if (forward) this.panel().nativeElement.focus({ preventScroll: true });
+      });
     });
   }
 

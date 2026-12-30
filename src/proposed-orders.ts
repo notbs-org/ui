@@ -3,6 +3,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ArticleVersionBadge } from './article-version';
 import { ArticleApi } from './article-api';
+import { exact } from './part-quantity';
 import type { ProposedOrder } from './order-purchasing-api';
 import { partnersRoute } from './partner-api';
 import { Preferences } from './preferences';
@@ -84,6 +85,15 @@ import { Values } from './values';
                       format().quantity(packed.needed, line.unit)
                     )
                   }}
+                  @if (over(line.quantity, packed.needed); as more) {
+                    ·
+                    {{
+                      t()('orderPurchasingPackedOver').replace(
+                        '{quantity}',
+                        format().quantity(more, line.unit)
+                      )
+                    }}
+                  }
                 }
               }
               @if (line.net !== null) {
@@ -117,6 +127,11 @@ export class ProposedOrders {
   protected readonly format = inject(Values).format;
   readonly orders = input.required<readonly ProposedOrder[]>();
   protected readonly partnersRoute = partnersRoute;
+  /** What a full pack brings beyond the need. */
+  protected over(ordered: string, needed: string) {
+    const more = exact(Number(ordered) - Number(needed));
+    return more > 0 ? String(more) : null;
+  }
   protected readonly scopeQuery = computed(() =>
     recordScopeQuery(this.api.grant() ?? undefined),
   );

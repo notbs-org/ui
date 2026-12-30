@@ -20,12 +20,13 @@ export const orderPurchasingEn = {
   orderPurchasingReserved: 'Reserved',
   orderPurchasingDrafted: 'Drafted',
   orderPurchasingOrdered: 'Ordered',
-  orderPurchasingMissing: 'Missing',
+  orderPurchasingMissing: 'To order',
   orderPurchasingNotTracked: 'not tracked',
   orderPurchasingNothingMissing: 'Nothing has to be ordered for this order.',
   orderPurchasingAllLate: 'Everything is ordered or in stock, but {late}.',
   orderPurchasingOnlyDrafted:
     'Not ordered yet, only drafted: {parts}. Issue the purchase order and send it to the supplier.',
+  orderLatePurchase: 'Open purchase order {number}',
   orderLateSupply: '{part} comes {days} too late ({date})',
   orderPurchasingReservedOf: '{all} reserved, {own} of them for this order',
   orderPurchasingBlocked:
@@ -68,6 +69,7 @@ export const orderPurchasingEn = {
   orderPurchasingBuyerNeeded:
     'Someone in purchasing can order the missing parts.',
   orderPurchasingPackedNeeded: '{quantity} needed',
+  orderPurchasingPackedOver: '{quantity} more than needed',
   orderPurchasingReason_no_preferred_supplier:
     'No preferred supplier on the article',
   orderPurchasingReason_supplier_unavailable:
@@ -124,7 +126,7 @@ export const orderPurchasingEn = {
   orderPurchasingConfirmSave: 'Save supplier confirmation',
   orderPurchasingConfirmInvalid:
     'Enter a date and a supplier reference of at most 64 characters without line breaks.',
-  orderPurchasingReceive: 'Receive goods',
+  orderPurchasingReceive: 'Record receipt',
   orderPurchasingReceiveTooMuch:
     'Inventory did not accept the receipt: more than is open, or a line not on the order.',
   orderPurchasingReceiveUnknown:
@@ -161,6 +163,7 @@ export const orderPurchasingEn = {
     'Set a minimum stock in an article’s commercial facts to have it reordered.',
   stockOrders: 'Purchase orders for stock',
   stockOrdersCreated: 'Drafts created',
+  stockOrderMenu: 'Stock order',
   stockOrderNew: 'New purchase order for stock',
   stockOrderNewIntro:
     'A purchase order without a Sales order, with exactly the lines you enter. Article lines go into the warehouse; text lines are bought but never stocked.',
@@ -208,13 +211,14 @@ export const orderPurchasingDe: Record<keyof typeof orderPurchasingEn, string> =
     orderPurchasingReserved: 'Reserviert',
     orderPurchasingDrafted: 'Im Entwurf',
     orderPurchasingOrdered: 'Bestellt',
-    orderPurchasingMissing: 'Fehlt',
+    orderPurchasingMissing: 'Noch zu bestellen',
     orderPurchasingNotTracked: 'nicht geführt',
     orderPurchasingNothingMissing:
       'Für diesen Auftrag muss nichts bestellt werden.',
     orderPurchasingAllLate: 'Alles ist bestellt oder da, aber {late}.',
     orderPurchasingOnlyDrafted:
       'Noch nicht bestellt, nur im Entwurf: {parts}. Stelle die Bestellung aus und schicke sie an den Lieferanten.',
+    orderLatePurchase: 'Bestellung {number} öffnen',
     orderLateSupply: '{part} kommt {days} zu spät ({date})',
     orderPurchasingReservedOf:
       '{all} reserviert, davon {own} für diesen Auftrag',
@@ -258,6 +262,7 @@ export const orderPurchasingDe: Record<keyof typeof orderPurchasingEn, string> =
     orderPurchasingBuyerNeeded:
       'Die fehlenden Teile kann jemand aus dem Einkauf bestellen.',
     orderPurchasingPackedNeeded: '{quantity} gebraucht',
+    orderPurchasingPackedOver: '{quantity} über Bedarf',
     orderPurchasingReason_no_preferred_supplier:
       'Kein bevorzugter Lieferant am Artikel',
     orderPurchasingReason_supplier_unavailable:
@@ -314,7 +319,7 @@ export const orderPurchasingDe: Record<keyof typeof orderPurchasingEn, string> =
     orderPurchasingConfirmSave: 'Lieferantenbestätigung speichern',
     orderPurchasingConfirmInvalid:
       'Gib ein Datum und eine Referenz mit höchstens 64 Zeichen ohne Zeilenumbruch ein.',
-    orderPurchasingReceive: 'Wareneingang',
+    orderPurchasingReceive: 'Eingang erfassen',
     orderPurchasingReceiveTooMuch:
       'Das Lager hat den Eingang nicht angenommen: mehr als offen oder eine Position, die nicht zur Bestellung gehört.',
     orderPurchasingReceiveUnknown:
@@ -352,6 +357,7 @@ export const orderPurchasingDe: Record<keyof typeof orderPurchasingEn, string> =
       'Hinterlege in den kaufmännischen Daten eines Artikels einen Mindestbestand, damit er nachbestellt wird.',
     stockOrders: 'Bestellungen für das Lager',
     stockOrdersCreated: 'Angelegte Entwürfe',
+    stockOrderMenu: 'Lagerbestellung',
     stockOrderNew: 'Neue Bestellung für das Lager',
     stockOrderNewIntro:
       'Eine Bestellung ohne Kundenauftrag, mit genau den Positionen, die du eingibst. Artikelpositionen gehen ins Lager; Textpositionen werden gekauft, aber nie eingelagert.',

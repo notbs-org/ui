@@ -288,6 +288,11 @@ const answerSteps = ['convert', 'accept', 'decline'] as const;
                   }
                 </div>
                 <div id="quotation-answer" class="mt-3 empty:hidden">
+                  @if (
+                    (pending() && answers()) || (answering() && !pending())
+                  ) {
+                    <p class="mt-0 mb-2 font-medium">{{ answered(saved) }}</p>
+                  }
                   @if (pending() && answers()) {
                     <ng-container [ngTemplateOutlet]="stepForm" />
                   } @else if (answering() && !pending()) {
@@ -1186,6 +1191,19 @@ export class SalesQuotationDetail {
     return ids.flatMap((id) =>
       actions.includes(id) ? [this.stepActions[id]] : [],
     );
+  }
+  /** What the customer answers to: "V1 · €132,800.00 · valid until …". */
+  protected answered({ version, offer, issuance }: Quotation) {
+    const format = this.format();
+    return [
+      `V${version}`,
+      format.money(offer.total, offer.currency),
+      ...(issuance
+        ? [
+            `${this.t()('quotationValidUntil')} ${format.date(issuance.validThrough)}`,
+          ]
+        : []),
+    ].join(' · ');
   }
   protected answerLabel(version: number) {
     return this.t()('quotationAnswer').replace('{version}', `${version}`);

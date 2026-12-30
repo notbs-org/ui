@@ -292,6 +292,7 @@ test('Version 2 is issued under the same number and version 1 stays readable', a
     name: 'Customer’s answer to version 1',
   });
   await answer.click();
+  await expect(main.locator('#quotation-answer')).toContainText(/V1 · EUR/);
   await main.getByRole('button', { name: 'Record acceptance' }).click();
   await expect(
     main.getByRole('button', {

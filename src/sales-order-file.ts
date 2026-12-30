@@ -25,6 +25,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ActionIcon } from './action-icon';
 import { ArticleApi, isArticleId, salesOrderRead } from './article-api';
+import { evidenceLink, isPurchaseOrder, reasonEvidence } from './order-risk';
 import { CompanyFunctionsSetting } from './company-functions';
 import { calculationsRoute } from './calculation-list-api';
 import {
@@ -496,7 +497,9 @@ export class SalesOrderFile {
           ? 'recordStateBlocked'
           : item.severity === 'at_risk'
             ? 'recordStateAtRisk'
-            : 'recordStateOk',
+            : item.stage === 'done'
+              ? 'recordStateDone'
+              : 'recordStateOk',
       ),
     };
   });
@@ -655,26 +658,17 @@ export class SalesOrderFile {
   protected readonly hints = computed((): FileHint[] => {
     const item = this.item();
     const locale = this.locale();
-    const file = this.timeline();
-    // A late purchase order is what the person has to look at first.
-    const linked = typeof file === 'object' ? file.links : [];
-    const records = [
-      ...linked.filter(({ record }) => record.kind === 'purchase-order'),
-      ...linked.filter(({ record }) => record.kind !== 'purchase-order'),
-    ].map(({ record }) => record);
-    const route =
-      typeof file === 'object'
-        ? salesRecordRoute(this.scopeQuery(), file)
-        : () => null;
     return (item?.reasons ?? [])
       .filter((reason) => reason.severity !== 'ok')
       .map((reason) => {
         const next = recordVariant(locale, reason, 'next');
         const text = recordTitle(locale, reason);
-        const cause = records.find(
-          ({ number }) => !!number && text.includes(number),
+        // A late purchase order is what the person has to look at first.
+        const records = reasonEvidence(reason).filter(
+          ({ id, number }) => !!number && id !== item?.record.id,
         );
-        const link = cause && route(cause);
+        const cause = records.find(isPurchaseOrder) ?? records[0];
+        const link = cause && evidenceLink(cause, this.scopeQuery());
         return {
           severity: reason.severity as FileHint['severity'],
           text,

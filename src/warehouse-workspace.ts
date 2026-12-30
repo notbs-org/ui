@@ -25,7 +25,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { stockCorrectionGrants } from './master-data-import-api';
-import { stockCorrectionRoute, stockReason } from './stock-correction-api';
+import {
+  stockCorrectionRoute,
+  stockReason,
+  stockSku,
+} from './stock-correction-api';
 import { ArticleApi } from './article-api';
 import { kanbanGrants } from './kanban-api';
 import type { Message } from './messages';
@@ -202,6 +206,21 @@ export class WarehouseWorkspace {
   private readonly search = toSignal(this.route.queryParamMap, {
     requireSync: true,
   });
+  /** `?count=` names the article a stock correction hands over. */
+  protected readonly toCount = computed(
+    () => {
+      const link = this.search();
+      const sku = link.get('count') ?? '';
+      return stockSku.test(sku)
+        ? {
+            sku,
+            revision: link.get('revision') ?? '',
+            bin: link.get('place') ?? '',
+          }
+        : null;
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
   protected readonly section = toSignal(this.route.fragment, {
     requireSync: true,
   });
@@ -268,7 +287,9 @@ export class WarehouseWorkspace {
       prefix === 'invalid' ||
       (prefix !== null && (id !== null || !linked)) ||
       this.search().keys.some(
-        (key) => key !== 'tenant' && key !== 'organization' && key !== 'prefix',
+        (key) =>
+          !['tenant', 'organization', 'prefix'].includes(key) &&
+          !(id && ['count', 'revision', 'place'].includes(key)),
       )
     )
       return 'recordScopeDenied';

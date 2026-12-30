@@ -228,12 +228,16 @@ export class WorkloadPage {
   protected readonly busy = (cell: GroupWeek) =>
     Number(cell.orders) > 0 || Number(cell.quotations) > 0;
 
-  /** "2 places · 80 h a week", without the days that differ. */
+  /** "2 places · 80 h a week"; the current week has fewer days left, any
+   * other difference is left to the weeks themselves. */
   protected places({ machines, weeks }: Workload['groups'][number]) {
-    const usual = weeks[1]?.capacity;
+    const [, next, ...later] = weeks;
+    const usual = next?.capacity;
     const places = this.t()(
       machines === 1 ? 'workloadPlace' : 'workloadPlaces',
     ).replace('{count}', String(machines));
+    if (later.some(({ capacity }) => Number(capacity) !== Number(usual)))
+      return `${places} · ${this.t()('workloadVaries')}`;
     return usual && Number(usual)
       ? `${places} · ${this.t()('workloadAWeek').replace('{hours}', this.format().plain(usual))}`
       : places;

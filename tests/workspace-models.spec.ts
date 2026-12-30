@@ -258,7 +258,11 @@ test('fixture: scope changes discard a pending read and distinguish denial and u
   releaseOldRead();
   const refresh = main.getByRole('button', { name: 'Refresh', exact: true });
   await refresh.click();
-  await expect(main.getByText('Access denied to model status.')).toBeVisible();
+  await expect(
+    main.getByText(
+      'Your roles do not include the model status. An administrator can add it.',
+    ),
+  ).toBeVisible();
   await expect(main.getByRole('article')).toHaveCount(0);
   await refresh.click();
   await expect(
@@ -271,7 +275,11 @@ test('fixture: scope changes discard a pending read and distinguish denial and u
   await expect(main.getByText(/Budget balances are unknown/)).toBeVisible();
   await expect(main.getByText('Consumed', { exact: true })).toHaveCount(0);
   await chooseScope(page, { index: 2 });
-  await expect(main.getByText('Access denied to model status.')).toBeVisible();
+  await expect(
+    main.getByText(
+      'Your roles do not include the model status. An administrator can add it.',
+    ),
+  ).toBeVisible();
   await expect(main.getByRole('article')).toHaveCount(0);
   await expect(refresh).toHaveCount(0);
   expect(reads).toBe(5);

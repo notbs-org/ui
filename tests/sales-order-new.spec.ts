@@ -174,7 +174,7 @@ test('fixture: a sales person orders an article and a service, confirms and star
         : route.fulfill({ status: 201, json: snapshot(saved, false) });
     },
   );
-  const save = form.getByRole('button', { name: 'Save draft' });
+  const save = form.getByRole('button', { name: 'Save draft', exact: true });
   await fillLines(form);
   await form.getByLabel('Document discount in % (optional)').fill('10');
   // A date nobody can read is far above the button: the cursor goes there.
@@ -262,7 +262,7 @@ test('fixture: without the confirmation grant a saved draft stays unconfirmed', 
     }),
   );
   await fillLines(form);
-  await form.getByRole('button', { name: 'Save draft' }).click();
+  await form.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(form).toContainText('Order saved as a draft');
   await expect(form.getByRole('button', { name: 'Confirm order' })).toHaveCount(
     0,

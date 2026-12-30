@@ -66,6 +66,11 @@ export const stockCorrectionEn = {
   stockCorrectionDenied:
     'You cannot read stock in this company and organization.',
   stockCountHeading: 'What did you count?',
+  stockCountScope:
+    'This counts the whole stock of the article: every place, and what lies without one.',
+  stockCountSpread: 'It lies in: {places}',
+  stockCountUnshelved: 'without a place',
+  stockCountOnePlace: 'Counted one place only? Count that place',
   stockCountedPieces: 'Counted pieces (EA)',
   stockCountedMeasure: 'Counted quantity',
   stockVersion: 'Article version',
@@ -184,6 +189,11 @@ export const stockCorrectionDe: typeof stockCorrectionEn = {
   stockCorrectionDenied:
     'Du kannst in dieser Firma und Organisation keinen Bestand lesen.',
   stockCountHeading: 'Was hast du gezählt?',
+  stockCountScope:
+    'Hier zählt der gesamte Bestand des Artikels: alle Lagerplätze und was ohne Platz liegt.',
+  stockCountSpread: 'Er liegt auf: {places}',
+  stockCountUnshelved: 'ohne Lagerplatz',
+  stockCountOnePlace: 'Nur einen Lagerplatz gezählt? Diesen Platz zählen',
   stockCountedPieces: 'Gezählte Stück',
   stockCountedMeasure: 'Gezählte Menge',
   stockVersion: 'Artikelversion',

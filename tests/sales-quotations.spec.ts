@@ -499,7 +499,9 @@ test('Quotation directory lists owner states, searches loaded rows and opens rec
   // The next version is written while the old one still stands.
   const replaced = rows.filter({ hasText: 'SQ-00000003' });
   await expect(replaced).toContainText('EUR 10.00');
-  await expect(replaced).toContainText('New draft V2');
+  await expect(replaced).toContainText('V2 draft');
+  await expect(replaced).toContainText('V1 Expired');
+  await expect(replaced).toContainText('EUR 10.00 (V1)');
   const validity = table.getByRole('button', { name: 'Valid until' });
   await validity.click();
   await expect(rows.last()).toContainText('Draft quotation');

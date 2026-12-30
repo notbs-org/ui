@@ -288,7 +288,7 @@
       </div>
     }
   }
-  @if (health.allowed()) {
+  @if (health.allowed() && result?.kind !== 'denied') {
     @for (context of [diagnostics()]; track context) {
       <nabs-model-capability-status />
     }

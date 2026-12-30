@@ -189,6 +189,9 @@ type Loaded =
                   <time [attr.datetime]="item.issuance.validThrough">{{
                     format().date(item.issuance.validThrough)
                   }}</time>
+                  @if (item.draft) {
+                    (V{{ item.version }})
+                  }
                 } @else {
                   {{ t()('quotationValidityOnIssue') }}
                 }
@@ -201,10 +204,9 @@ type Loaded =
               </ng-template>
               <ng-template [nabsCellOf]="items" nabsCell="status" let-item>
                 @let state = quotationStatus(item.status);
-                <nabs-status-label [tone]="state.tone" [icon]="state.icon">{{
-                  t()(state.label)
-                }}</nabs-status-label>
-                <!-- Amount and validity are those of the issued version. -->
+                <nabs-status-label [tone]="state.tone" [icon]="state.icon"
+                  >{{ issued(item) }}{{ t()(state.label) }}</nabs-status-label
+                >
                 @if (item.draft; as next) {
                   <nabs-status-label [icon]="quotations.draft.icon">{{
                     t()('quotationNextDraft').replace(
@@ -423,6 +425,10 @@ export class SalesQuotations {
   protected readonly quotationKey = (item: Quotation) => item.id;
   protected readonly quotationStatus = (state: string) =>
     status('quotation', state);
+  /** Beside the next draft it matters which version is out: amount and
+   * validity are those of the issued one. */
+  protected readonly issued = ({ draft, version }: Quotation) =>
+    draft ? `V${version} ` : '';
   protected readonly columns = computed((): RecordColumn<Quotation>[] => {
     const t = this.t();
     const format = this.format();
@@ -470,9 +476,10 @@ export class SalesQuotations {
         label: format.priceLabel('quotationTotal', gross),
         numeric: true,
         sort: ({ offer }) => Number(offer.total),
-        value: ({ offer }) =>
+        value: ({ offer, ...item }) =>
           format.money(offer.total, offer.currency) +
-          (offer.pricesIncludeVat && !gross ? ` ${t('inclVat')}` : ''),
+          (offer.pricesIncludeVat && !gross ? ` ${t('inclVat')}` : '') +
+          (item.draft ? ` (V${item.version})` : ''),
       },
       {
         key: 'valid',

@@ -352,7 +352,9 @@ export class RecordHeading {
               [kind]="kind"
             />
           }
+          <!-- One area over all its lines, beside the icon. -->
           <a
+            class="inline-block max-w-[calc(100%-2rem)] rounded-sm align-top focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             [routerLink]="target.route"
             [queryParams]="target.queryParams"
             [fragment]="target.fragment"

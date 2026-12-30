@@ -64,7 +64,7 @@ export const lookupMinimum = 2;
         [triggerAriaLabel]="t()('lookupShowHits')"
       />
       <hlm-combobox-content *hlmComboboxPortal class="min-w-[min(28rem,90vw)]">
-        @if (status(); as text) {
+        @if (status() || prompt(); as text) {
           <hlm-combobox-status>{{ text }}</hlm-combobox-status>
         }
         <div hlmComboboxList>
@@ -155,6 +155,15 @@ export class Lookup<T = unknown> {
     if (this.searching() || this.hits().length) return null;
     return this.note() ?? (this.empty() || null)?.replace('{text}', text);
   });
+
+  /** Nothing is missing yet while nothing was asked. */
+  protected readonly prompt = computed(() =>
+    this.typed().trim().length < this.minimum() &&
+    !this.hits().length &&
+    !this.create()
+      ? this.t()('lookupType')
+      : null,
+  );
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.stop());

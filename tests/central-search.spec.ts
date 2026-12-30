@@ -461,4 +461,5 @@ test('fixture: more articles than fit lead to the full article search', async ({
     .getByRole('option', { name: 'Show all articles for “motor”' })
     .click();
   await expect(page.getByRole('main')).toContainText('MOTOR-5');
+  await expect(page).toHaveURL(/q=motor&type=articles$/);
 });

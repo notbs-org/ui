@@ -32,6 +32,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { ActionIcon } from './action-icon';
 import { ArticleApi, isArticleId } from './article-api';
+import { focusField } from './entry-problem';
 import { DocumentTitle } from './document-title';
 import { inboundMailRoute } from './mail-api';
 import type { Message } from './messages';
@@ -432,6 +433,7 @@ const marks: Record<string, readonly string[]> = {
         </section>
         <section
           id="supplier-invoice-check"
+          tabindex="-1"
           class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]"
           aria-labelledby="supplier-invoice-check-title"
         >
@@ -534,14 +536,22 @@ const marks: Record<string, readonly string[]> = {
             </ng-template>
             <ng-template [nabsCellOf]="rows" nabsCell="check" let-row>
               @if (row.deviations.length) {
-                <span class="grid gap-0.5 font-medium text-destructive">
+                <span
+                  class="grid gap-0.5 rounded-sm font-medium text-destructive focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  tabindex="-1"
+                  [id]="
+                    row.id === firstDeviation()
+                      ? 'supplier-invoice-deviation'
+                      : null
+                  "
+                >
                   @for (deviation of row.deviations; track $index) {
                     <span
                       class="inline-flex items-center gap-1 whitespace-nowrap"
                       [title]="deviation.message"
                       ><nabs-action-icon action="warning" />{{
                         codeLabel(deviation)
-                      }}</span
+                      }}{{ difference(deviation, row) }}</span
                     >
                   }
                 </span>
@@ -880,7 +890,19 @@ export class SupplierInvoiceDetail {
         dispute,
       ];
     if (saved.status === 'paid') return [];
+    // What differs is looked at before anybody approves it.
+    const check = !disputed && !!saved.check.deviations.length;
     return [
+      ...(check
+        ? [
+            {
+              id: 'check',
+              label: t('siCheckDeviation'),
+              symbol: 'review' as const,
+              primary: true,
+            },
+          ]
+        : []),
       // First ask the supplier; approving all the same stays possible.
       ...(disputed && this.mail()?.reachable()
         ? [
@@ -896,9 +918,9 @@ export class SupplierInvoiceDetail {
         ? [
             {
               id: 'approve',
-              label: t(disputed ? 'siApproveAnyway' : 'siApprove'),
+              label: t(disputed || check ? 'siApproveAnyway' : 'siApprove'),
               symbol: 'confirm' as const,
-              primary: !disputed,
+              primary: !disputed && !check,
             },
           ]
         : []),
@@ -1001,6 +1023,19 @@ export class SupplierInvoiceDetail {
       ? this.t()(key as keyof typeof codeLabels)
       : deviation.message;
   };
+  /** The line "Check the deviation" leads to; null when none is about a line. */
+  protected readonly firstDeviation = computed(
+    () => this.lineRows().find((row) => row.deviations.length)?.id ?? null,
+  );
+  /** ": +€3.59" per unit of the order, when the price differs. */
+  protected difference({ code }: Deviation, row: LineRow) {
+    const ordered = Number(row.check?.orderedPrice);
+    const billed = Number(row.unitPrice) / Number(row.priceBasis ?? 1);
+    const more = Math.round((billed - ordered) * 10_000) / 10_000;
+    return code === 'price' && more
+      ? `: ${more > 0 ? '+' : '−'}${this.format().money(String(Math.abs(more)), this.invoice()?.invoice.currency ?? '')}`
+      : '';
+  }
   protected readonly deviationText = (deviation: Deviation) => {
     const text = this.german() ? this.germanText(deviation) : deviation.message;
     return deviation.line
@@ -1151,8 +1186,14 @@ export class SupplierInvoiceDetail {
     this.attempt.update((value) => value + 1);
   }
 
-  protected act(step: Decision | 'write', saved: SupplierInvoice) {
-    if (step === 'write')
+  protected act(step: Decision | 'write' | 'check', saved: SupplierInvoice) {
+    if (step === 'check')
+      focusField(
+        this.firstDeviation() === null
+          ? 'supplier-invoice-check'
+          : 'supplier-invoice-deviation',
+      );
+    else if (step === 'write')
       this.mail()?.write(
         this.t()('siWriteSubject').replace('{number}', saved.invoice.number),
       );

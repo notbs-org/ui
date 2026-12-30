@@ -77,7 +77,7 @@ export const goodsReceiptEn = {
   goodsReceiptBookedAt: 'Booked {date}',
   goodsReceiptOpenBooking: 'Show this receipt',
   goodsReceiptCancelled: 'This purchase order was cancelled.',
-  goodsReceiptOpenFromOrder: 'Goods receipt',
+  goodsReceiptOpenFromOrder: 'View receipts',
 };
 
 export const goodsReceiptDe: typeof goodsReceiptEn = {
@@ -161,5 +161,5 @@ export const goodsReceiptDe: typeof goodsReceiptEn = {
   goodsReceiptBookedAt: 'Gebucht am {date}',
   goodsReceiptOpenBooking: 'Diesen Eingang zeigen',
   goodsReceiptCancelled: 'Diese Bestellung wurde storniert.',
-  goodsReceiptOpenFromOrder: 'Wareneingang',
+  goodsReceiptOpenFromOrder: 'Eingänge ansehen',
 };

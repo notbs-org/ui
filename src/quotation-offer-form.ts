@@ -273,7 +273,11 @@ const freeLine = () => {
                         }}</hlm-combobox-status>
                       } @else {
                         <hlm-combobox-empty>{{
-                          t()('quotationNoProductMatch')
+                          t()(
+                            searched(line)
+                              ? 'quotationNoProductMatch'
+                              : 'lookupType'
+                          )
                         }}</hlm-combobox-empty>
                       }
                       <div hlmComboboxList>
@@ -609,7 +613,7 @@ const freeLine = () => {
               (click)="submitNext(true)"
             >
               <nabs-action-icon action="create" />
-              {{ t()('articleNewCreateNext') }}
+              {{ t()('quotationSaveNext') }}
             </button>
           }
           @if (calculable()) {
@@ -1113,6 +1117,11 @@ export class QuotationOfferForm {
   }
 
   /** Finds articles by number or name in Master Data while typing. */
+  /** Whether anything was typed that no article matches. */
+  protected searched(line: LineForm) {
+    return !!this.searches().get(line)?.text;
+  }
+
   protected findArticle(line: LineForm, search: string) {
     const text = search.trim();
     // Closing the list empties the search: the typed text decides then.

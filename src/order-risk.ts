@@ -44,6 +44,10 @@ export function evidenceLink(
   return mailRecordLink({ ...ref, number: ref.number ?? null }, scope);
 }
 
+/** A purchase order, whether one order or the stock asked for it. */
+export const isPurchaseOrder = ({ kind }: Pick<RecordRef, 'kind'>) =>
+  kind === 'purchase-order' || kind === 'order-purchase-order';
+
 /** The records a reason names: its own record first, then the further ones. */
 export function reasonEvidence(reason: StageReason): RecordRef[] {
   const refs = [

@@ -62,7 +62,7 @@ test('fixture: slow movers come first, say how long the stock lasts and open the
   const main = page.getByRole('main');
   const ferrule = main.getByRole('row').filter({ hasText: 'NM-FERRULE' });
   await expect(ferrule).toContainText('352 days');
-  await expect(ferrule).toContainText('never');
+  await expect(ferrule).toContainText('no issue recorded');
   const shaft = main.getByRole('row').filter({ hasText: 'NM-SHAFT' });
   await expect(shaft).toContainText('about 6 months');
   await expect(shaft).toContainText('recorded since');

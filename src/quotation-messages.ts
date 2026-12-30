@@ -35,6 +35,7 @@ export const quotationEn = {
     'Without a customer the subject names the quotation. Left empty, it is called “{subject}”.',
   quotationChooseCustomer: 'Find and choose a customer first.',
   quotationChooseProduct: 'Choose an article',
+  quotationSaveNext: 'Save draft and add the next',
   quotationNoProductMatch: 'No article matches this number or name.',
   quotationPiecesHelp: 'Whole pieces from 1 to 1,000,000.',
   quotationPriceByOwner:
@@ -104,7 +105,7 @@ export const quotationEn = {
   quotationValidityOnIssue: 'Set on issue',
   quotationUnnumbered: 'Draft quotation',
   quotationStatusDraft: 'Draft',
-  quotationNextDraft: 'New draft V{version}',
+  quotationNextDraft: 'V{version} draft',
   quotationStatusIssued: 'Issued',
   quotationStatusAccepted: 'Accepted',
   quotationStatusDeclined: 'Declined',
@@ -224,6 +225,7 @@ export const quotationDe: Record<keyof typeof quotationEn, string> = {
     'Ohne Kunden erkennst du das Angebot am Betreff. Lässt du ihn leer, heißt es „{subject}“.',
   quotationChooseCustomer: 'Zuerst einen Kunden suchen und auswählen.',
   quotationChooseProduct: 'Artikel auswählen',
+  quotationSaveNext: 'Entwurf speichern und nächsten anlegen',
   quotationNoProductMatch:
     'Kein Artikel passt zu dieser Nummer oder diesem Namen.',
   quotationPiecesHelp: 'Ganze Stück von 1 bis 1.000.000.',
@@ -298,7 +300,7 @@ export const quotationDe: Record<keyof typeof quotationEn, string> = {
   quotationValidityOnIssue: 'Wird bei Ausgabe gesetzt',
   quotationUnnumbered: 'Angebotsentwurf',
   quotationStatusDraft: 'Entwurf',
-  quotationNextDraft: 'Neuer Entwurf V{version}',
+  quotationNextDraft: 'V{version} Entwurf',
   quotationStatusIssued: 'Ausgegeben',
   quotationStatusAccepted: 'Angenommen',
   quotationStatusDeclined: 'Abgelehnt',

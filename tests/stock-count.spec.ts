@@ -285,6 +285,19 @@ test('fixture: count a bin, record it against the snapshot and post the reviewed
   ).toContainText('Adjusted');
 });
 
+test('fixture: a correction hands its article and place over to the count', async ({
+  page,
+}) => {
+  await serve(page, fixture());
+  const section = await connect(page, counter);
+  await page.evaluate((target) => {
+    history.pushState(null, '', target);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, `${bookmark}&count=NM-FERRULE&place=${bin}#warehouse-counts`);
+  await expect(section.getByLabel('Article number')).toHaveValue('NM-FERRULE');
+  await expect(section.getByLabel('Location to count')).toHaveValue(bin);
+});
+
 test('fixture: an uncertain count retries identically and a stale snapshot asks for a recount', async ({
   page,
 }) => {

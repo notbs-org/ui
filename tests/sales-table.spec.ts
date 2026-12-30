@@ -483,7 +483,7 @@ test('fixture: a saved result opens the exact live status through history and si
   await page.getByRole('option', { name: /CUS-0/ }).click();
   await page.getByRole('combobox', { name: /Article/ }).fill(product.sku);
   await page.getByRole('option', { name: product.sku }).click();
-  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   const link = page.getByRole('link', { name: 'Open saved order' });
   await expect(link).toBeVisible();
   expect(bodies).toEqual([

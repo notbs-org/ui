@@ -16,6 +16,7 @@ import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { RecordIcon } from './record-icon';
 import { stepBy } from './actor-name';
+import { ActionGroup } from './action-group';
 import { ActionIcon } from './action-icon';
 import { ArticleApi } from './article-api';
 import { DateField } from './date-field';
@@ -72,6 +73,7 @@ const today = () => new Date().toLocaleDateString('sv');
 @Component({
   imports: [
     RecordIcon,
+    ActionGroup,
     ActionIcon,
     DateField,
     Feedback,
@@ -96,27 +98,31 @@ const today = () => new Date().toLocaleDateString('sv');
     >
       @if (record(); as saved) {
         @if (canBill()) {
-          @if (saved.state !== 'ended') {
-            <button
+          <nabs-action-group>
+            <a
               hlmBtn
               variant="outline"
-              type="button"
-              [disabled]="busy()"
-              (click)="askEnd()"
+              [routerLink]="[recurringRoute, saved.id, 'edit']"
+              [queryParams]="scopeQuery()"
             >
-              <nabs-action-icon action="stop" />
-              {{ t()('recurringStop') }}
-            </button>
-          }
-          <a
-            hlmBtn
-            variant="outline"
-            [routerLink]="[recurringRoute, saved.id, 'edit']"
-            [queryParams]="scopeQuery()"
-          >
-            <nabs-action-icon action="edit" />
-            {{ t()('recurringChange') }}
-          </a>
+              <nabs-action-icon action="edit" />
+              {{ t()('recurringChange') }}
+            </a>
+            @if (saved.state !== 'ended') {
+              <ng-template #more>
+                <button
+                  hlmBtn
+                  variant="outline"
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="askEnd()"
+                >
+                  <nabs-action-icon action="stop" />
+                  {{ t()('recurringStop') }}
+                </button>
+              </ng-template>
+            }
+          </nabs-action-group>
         }
       }
     </nabs-page-heading>

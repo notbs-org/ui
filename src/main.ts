@@ -406,7 +406,7 @@ const registration: ShellRegistration = {
             },
             {
               id: 'stock-order',
-              label: 'stockOrderNew',
+              label: 'stockOrderMenu',
               route: stockOrderRoute,
               permissions: [
                 orderPurchasingGrants.draft,

@@ -16,7 +16,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { debounceTime } from 'rxjs';
+import { debounceTime, merge } from 'rxjs';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
@@ -37,6 +37,13 @@ import { ArticleApi } from './article-api';
 import { ArticleNumberField } from './article-number-field';
 import { readArticleStock, readStockedRevisions } from './article-stock-api';
 import { focusField } from './entry-problem';
+import {
+  readArticleShelves,
+  shelfCode,
+  type ArticleShelves,
+} from './shelf-api';
+import { stockCountGrants } from './stock-count-api';
+import { warehouseRoute } from './warehouse-api';
 import {
   stockCorrectionGrants,
   stockImportRoute,
@@ -156,6 +163,23 @@ const text = () => new FormControl('', { nonNullable: true });
                   [formGroup]="form"
                   (ngSubmit)="check()"
                 >
+                  <div
+                    class="rounded-md border-s-3 border-primary bg-muted px-3 py-2 text-sm"
+                  >
+                    <p class="m-0">{{ t()('stockCountScope') }}</p>
+                    @if (spread(); as all) {
+                      <p class="m-0 mt-1">{{ all.text }}</p>
+                      @if (all.warehouse; as id) {
+                        <a
+                          class="mt-1 inline-block"
+                          [routerLink]="[warehouseRoute, id]"
+                          [queryParams]="all.query"
+                          fragment="warehouse-counts"
+                          >{{ t()('stockCountOnePlace') }}</a
+                        >
+                      }
+                    }
+                  </div>
                   <div class="grid gap-3 @xl:grid-cols-3">
                     <p class="${fieldClass}">
                       <label hlmLabel for="correction-sku">{{
@@ -683,6 +707,35 @@ export class StockCorrectionPage {
   /** What the article is counted in. */
   private readonly typedUnit = new TypedStockUnit();
   protected readonly unit = this.typedUnit.unit;
+  protected readonly warehouseRoute = warehouseRoute;
+  /** Where the article lies now: a count is about all of it. */
+  private readonly shelves = signal<ArticleShelves | null>(null);
+  protected readonly spread = computed(() => {
+    const stock = this.shelves();
+    if (!stock?.shelves.length) return null;
+    const [only, ...more] = stock.shelves;
+    return {
+      // Where to count, not how much should lie there.
+      text: this.t()('stockCountSpread').replace('{places}', () =>
+        [
+          ...stock.shelves.slice(0, 5).map(shelfCode),
+          ...(stock.shelves.length > 5 ? ['…'] : []),
+          ...(stock.unshelved ? [this.t()('stockCountUnshelved')] : []),
+        ].join(' · '),
+      ),
+      warehouse: this.permissions().includes(stockCountGrants.record)
+        ? stock.warehouseId
+        : null,
+      query: {
+        ...this.scopeQuery(),
+        count: this.form.controls.sku.value.trim().toUpperCase(),
+        ...(this.form.controls.revision.value.trim()
+          ? { revision: this.form.controls.revision.value.trim() }
+          : {}),
+        ...(more.length ? {} : { place: only.id }),
+      },
+    };
+  });
   protected readonly preview = signal<Preview>({ kind: 'idle' });
   protected readonly booked = signal<StockCorrection | null>(null);
   /** The versions to choose from, once Inventory asks for one. */
@@ -698,6 +751,7 @@ export class StockCorrectionPage {
     viewChild<ElementRef<HTMLElement>>('previewHeading');
   private controller = new AbortController();
   private readonly lifetime = new AbortController();
+  private places?: AbortController;
 
   private readonly permissions = computed(
     () => this.api.grant()?.permissions ?? [],
@@ -726,6 +780,7 @@ export class StockCorrectionPage {
     });
     inject(DestroyRef).onDestroy(() => {
       this.controller.abort();
+      this.places?.abort();
       this.lifetime.abort();
     });
     // A changed count needs a new check; the reason does not.
@@ -741,6 +796,12 @@ export class StockCorrectionPage {
     this.form.controls.sku.valueChanges
       .pipe(debounceTime(300), takeUntilDestroyed())
       .subscribe((sku) => void this.readUnit(sku.trim().toUpperCase()));
+    merge(
+      this.form.controls.sku.valueChanges,
+      this.form.controls.revision.valueChanges,
+    )
+      .pipe(debounceTime(300), takeUntilDestroyed())
+      .subscribe(() => void this.readShelves());
     // Another company, organization or session starts over.
     effect(() => {
       this.api.scopedContext();
@@ -753,6 +814,7 @@ export class StockCorrectionPage {
         const sku = this.form.controls.sku.value;
         if (canRead && stockSku.test(sku)) {
           void this.readUnit(sku);
+          void this.readShelves();
           this.loadHistory(sku);
         }
       });
@@ -774,6 +836,22 @@ export class StockCorrectionPage {
       this.api.requestHeaders(),
       this.lifetime.signal,
     );
+  }
+
+  private async readShelves() {
+    this.places?.abort();
+    this.shelves.set(null);
+    const sku = this.form.controls.sku.value.trim().toUpperCase();
+    const revision = this.form.controls.revision.value.trim();
+    if (!this.canRead() || !stockSku.test(sku)) return;
+    const { signal } = (this.places = new AbortController());
+    const read = await readArticleShelves(sku, revision || null, {
+      headers: this.api.requestHeaders(),
+      signal,
+    });
+    // With several warehouses it would not be clear which one is counted.
+    if (!signal.aborted && read.kind === 'ok' && read.value.length === 1)
+      this.shelves.set(read.value[0]);
   }
 
   protected async check() {

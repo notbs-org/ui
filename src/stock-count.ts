@@ -579,6 +579,12 @@ export class StockCountPanel {
   readonly warehouseId = input.required<string>();
   readonly warehouse = input.required<Warehouse | null>();
   readonly locations = input.required<Location[]>();
+  /** What to count, brought along from a correction. */
+  readonly article = input<{
+    sku: string;
+    revision: string;
+    bin: string;
+  } | null>(null);
   /** Emitted after Inventory posted an adjustment, so stock reads refresh. */
   readonly stockChanged = output<void>();
   protected readonly readErrors = readErrors;
@@ -649,6 +655,16 @@ export class StockCountPanel {
       const context = this.context();
       untracked(() => this.enter(context));
     });
+    effect(() => {
+      const article = this.article();
+      if (!article) return;
+      untracked(() => {
+        // A count being written is not replaced.
+        if (this.command()) return;
+        this.selection.reset(article);
+        this.countOpen.set(true);
+      });
+    });
     effect(() => this.unconfirmedHeading()?.nativeElement.focus());
     effect(() => this.resultHeading()?.nativeElement.focus());
     effect(() => this.adjustHeading()?.nativeElement.focus());
@@ -668,11 +684,12 @@ export class StockCountPanel {
     this.currentContext = context;
     this.busy.set(false);
     this.notice.set(null);
-    this.selection.reset();
+    const article = this.article();
+    this.selection.reset(article ?? undefined);
     this.observation.reset();
     this.basis.set(null);
     this.command.set(null);
-    this.countOpen.set(false);
+    this.countOpen.set(!!article);
     this.uncertain.set(false);
     this.result.set(null);
     this.adjusting.set(null);

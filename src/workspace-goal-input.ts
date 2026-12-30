@@ -288,7 +288,9 @@ function requestedArticleTerm(text: string) {
           type="button"
           class="trigger-ask"
           aria-haspopup="dialog"
-          [attr.aria-label]="t()('assistantAsk')"
+          [attr.aria-label]="
+            t()('searchTriggerAsk') + ': ' + t()('assistantAsk')
+          "
           [title]="t()('assistantAsk')"
           (click)="panel.show()"
         >
@@ -2059,7 +2061,7 @@ export class WorkspaceGoalInput {
   private async showAll(list: 'articles' | 'partners') {
     const text = this.input.value.trim();
     if (list === 'articles' && !tagQuery(text)) {
-      await this.openSearch(text);
+      await this.openSearch(text, 'articles');
       return;
     }
     const label = list === 'articles' ? 'products' : 'partners';
@@ -2502,7 +2504,7 @@ export class WorkspaceGoalInput {
     );
   }
 
-  private async openSearch(query: string) {
+  private async openSearch(query: string, type?: 'articles') {
     if (
       !this.navigation.canOpenSearch() ||
       !this.api.credentialStillCurrent()
@@ -2513,7 +2515,7 @@ export class WorkspaceGoalInput {
     const scope = this.api.scopedContext();
     this.busy.set(true);
     try {
-      if (await this.navigation.openSearch(query)) {
+      if (await this.navigation.openSearch(query, type)) {
         if (scope === this.api.scopedContext()) {
           this.habits.searched(query);
           this.remember({ text: query, message: 'workspaceHistoryOpened' });

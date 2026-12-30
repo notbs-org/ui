@@ -322,7 +322,8 @@ const en = {
   modelCheckStatus: 'Check model status',
   modelStatusIdle: 'Model status has not been checked in this view.',
   modelStatusLoading: 'Checking model status…',
-  modelStatusDenied: 'Access denied to model status.',
+  modelStatusDenied:
+    'Your roles do not include the model status. An administrator can add it.',
   modelStatusUnavailable:
     'Model status is currently unavailable. Try checking again later.',
   modelChat: 'Chat (fast route)',
@@ -610,7 +611,7 @@ const en = {
   stockAgesOnHand: 'In stock',
   stockAgesIdle: 'Without an issue for',
   stockAgesLastIssue: 'Last issue',
-  stockAgesNever: 'never',
+  stockAgesNever: 'no issue recorded',
   stockAgesSince: 'In stock since',
   stockAgesAtLeast: '{date} or earlier',
   stockAgesUsed: 'Used in 12 months',
@@ -1068,6 +1069,7 @@ const en = {
   pimImageStorageUnavailable: 'Article image storage is unavailable.',
   pimNoImage: 'No primary image is recorded.',
   busy: 'Request in progress …',
+  lookupType: 'Type a number or a name.',
   lookupShowHits: 'Show hits',
   tokenMissing: 'Sign in to continue.',
   invalid: 'Check the article no. and name.',
@@ -1298,7 +1300,8 @@ const de: typeof en = {
   modelStatusIdle:
     'Der Modellstatus wurde in dieser Ansicht noch nicht geprüft.',
   modelStatusLoading: 'Modellstatus wird geprüft…',
-  modelStatusDenied: 'Zugriff auf den Modellstatus verweigert.',
+  modelStatusDenied:
+    'Deine Rollen enthalten den Modellstatus nicht. Die Administration kann das ändern.',
   modelStatusUnavailable:
     'Der Modellstatus ist derzeit nicht verfügbar. Prüfe ihn später erneut.',
   modelChat: 'Chat (schnelle Route)',
@@ -1596,7 +1599,7 @@ const de: typeof en = {
   stockAgesOnHand: 'Im Lager',
   stockAgesIdle: 'Ohne Abgang seit',
   stockAgesLastIssue: 'Letzter Abgang',
-  stockAgesNever: 'noch nie',
+  stockAgesNever: 'kein Abgang erfasst',
   stockAgesSince: 'Im Lager seit',
   stockAgesAtLeast: '{date} oder früher',
   stockAgesUsed: 'Verbrauch in 12 Monaten',
@@ -2068,6 +2071,7 @@ const de: typeof en = {
     'Der Speicher für Artikelbilder ist nicht verfügbar.',
   pimNoImage: 'Kein Hauptbild hinterlegt.',
   busy: 'Anfrage läuft …',
+  lookupType: 'Nummer oder Namen eintippen.',
   lookupShowHits: 'Treffer zeigen',
   tokenMissing: 'Melde dich an, um fortzufahren.',
   invalid: 'Bitte Artikelnummer und Bezeichnung prüfen.',

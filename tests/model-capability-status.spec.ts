@@ -180,7 +180,9 @@ test('announces independent capability results, legacy status, denial and recove
 
   response.status = 403;
   await check.press('Enter');
-  await expect(liveStatus).toHaveText('Access denied to model status.');
+  await expect(liveStatus).toHaveText(
+    'Your roles do not include the model status. An administrator can add it.',
+  );
   await expect(liveStatus.getByRole('term')).toHaveCount(0);
   response.status = 503;
   await check.press('Enter');

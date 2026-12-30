@@ -252,7 +252,13 @@ test('fixture: Today opens supplier invoices to check and a deviation is approve
     main.getByRole('table', { name: 'Invoice lines' }),
   ).toContainText('Price differs');
 
-  await main.getByRole('button', { name: 'Approve', exact: true }).click();
+  // The deviation leads; approving all the same stays possible.
+  await main.getByRole('button', { name: 'Check the deviation' }).click();
+  await expect(page.locator('#supplier-invoice-deviation')).toBeFocused();
+  await expect(page.locator('#supplier-invoice-deviation')).toHaveText(
+    /Price differs: \+.*0\.50/,
+  );
+  await main.getByRole('button', { name: 'Approve anyway' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Approve only if you accept them.');
   await dialog
