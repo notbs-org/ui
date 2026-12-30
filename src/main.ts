@@ -167,7 +167,11 @@ import { DeliveredUnitGuide } from './delivered-unit-guide';
 import { deliveredUnitRead, deliveredUnitsRoute } from './delivered-unit-api';
 import { serviceCasesRoute } from './service-case-api';
 import { workingTimeGrants, workingTimeRoute } from './working-time-api';
-import { workloadGrants, workloadRoute } from './workload-api';
+import {
+  workloadGrants,
+  workloadRoute,
+  workloadTryRoute,
+} from './workload-api';
 import { functionsManageGrant } from './company-functions';
 import { articleSearchRoute } from './workspace-goal-navigation';
 import { extendedSearchRoute } from './workspace-search-state';
@@ -1123,6 +1127,12 @@ const routes: Routes = [
     loadComponent: () =>
       import('./measured-materials').then((page) => page.MeasuredMaterials),
     data: { module: 'manufacturing' },
+  },
+  {
+    path: workloadTryRoute.slice(1),
+    loadComponent: () =>
+      import('./workload-try').then((page) => page.WorkloadTry),
+    data: { module: 'manufacturing', entry: workloadRoute },
   },
   {
     path: workloadRoute.slice(1),

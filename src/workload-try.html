@@ -1,0 +1,590 @@
+<nabs-page-heading
+  [title]="t()('workloadTry')"
+  [description]="t()('workloadTryGuide')"
+>
+  <a
+    hlmBtn
+    variant="outline"
+    [routerLink]="workloadRoute"
+    [queryParams]="scope()"
+  >
+    <nabs-action-icon action="back" />
+    {{ t()('workload') }}
+  </a>
+  @if (way(); as own) {
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      [disabled]="!changed(own)"
+      (click)="reset()"
+    >
+      <nabs-action-icon action="undo" />
+      {{ t()('workloadTryReset') }}
+    </button>
+    @if (mayTake()) {
+      <button
+        hlmBtn
+        type="button"
+        aria-haspopup="dialog"
+        [disabled]="!ready()"
+        (click)="askTake()"
+      >
+        <nabs-action-icon action="check" />
+        {{ t()('workloadTryTake') }}
+      </button>
+    }
+  }
+</nabs-page-heading>
+<nabs-feedback tone="error" [message]="problem() ? t()(problem()!) : ''" />
+@let state = loaded();
+@switch (state.kind) {
+  @case ('busy') {
+    <div class="h-64 animate-pulse rounded-lg bg-muted" aria-busy="true"></div>
+  }
+  @case ('denied') {
+    <nabs-feedback tone="error" [message]="t()('workloadDenied')" />
+  }
+  @case ('failed') {
+    <nabs-feedback tone="error" [message]="t()('workloadFailed')" />
+    <button hlmBtn type="button" variant="outline" (click)="again()">
+      <nabs-action-icon action="retry" />
+      {{ t()('workloadRetry') }}
+    </button>
+  }
+  @case ('ok') {
+    <div class="grid min-w-0 gap-(--section-gap)" [attr.aria-busy]="working()">
+      <section
+        nabsListPanel
+        headingId="workload-try-weeks"
+        aria-labelledby="workload-try-weeks"
+        [showTitle]="false"
+        [title]="t()('workloadTry')"
+      >
+        <p class="m-0 text-sm text-muted-foreground">
+          {{ t()('workloadTryGuide') }}
+        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <hlm-toggle-group
+            type="single"
+            variant="outline"
+            size="sm"
+            [nullable]="false"
+            [value]="way()?.name"
+            [attr.aria-label]="t()('workloadTryWays')"
+            (valueChange)="pick($event)"
+          >
+            @for (own of ways(); track own.name) {
+              <button hlmToggleGroupItem [value]="own.name">
+                <strong>{{
+                  t()('workloadTryWay').replace('{name}', own.name)
+                }}</strong>
+                <span class="tabular-nums">{{
+                  t()('workloadTryLate').replace(
+                    '{count}',
+                    '' + late(own.result)
+                  )
+                }}</span>
+              </button>
+            }
+          </hlm-toggle-group>
+          @if (!full()) {
+            <button
+              hlmBtn
+              type="button"
+              variant="ghost"
+              size="sm"
+              (click)="add()"
+            >
+              <nabs-action-icon action="copy" />
+              {{ t()('workloadTryAdd') }}
+            </button>
+          }
+        </div>
+        @if (missing(); as count) {
+          <p class="m-0 text-sm text-muted-foreground">
+            {{ t()('workloadTryMissing').replace('{count}', '' + count) }}
+          </p>
+        }
+        <div hlmTableContainer>
+          <table hlmTable class="plan">
+            <caption class="sr-only">
+              {{
+                t()('workloadTry')
+              }}
+            </caption>
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh scope="col" class="group">
+                  {{ t()('workloadGroup') }}
+                </th>
+                @for (week of shown()?.weeks; track week.start) {
+                  <th hlmTh scope="col" class="text-center">
+                    {{
+                      t()('workloadWeek').replace('{number}', '' + week.number)
+                    }}
+                    <span
+                      class="block text-xs font-normal text-muted-foreground"
+                      >{{ format().date(week.start) }}</span
+                    >
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (row of rows(); track row.group.id) {
+                <tr hlmTr cdkDropListGroup>
+                  <th hlmTd scope="row" class="group text-start">
+                    {{ row.group.name }}
+                  </th>
+                  @for (cell of row.cells; track cell.key) {
+                    <td hlmTd class="week">
+                      <div
+                        class="cards"
+                        cdkDropList
+                        [cdkDropListData]="{
+                          group: row.group.id,
+                          week: cell.week.start,
+                        }"
+                        [cdkDropListEnterPredicate]="fits"
+                        [cdkDropListSortingDisabled]="true"
+                        (cdkDropListDropped)="drop($event)"
+                      >
+                        <div class="load">
+                          <span
+                            class="tabular-nums"
+                            [class.over]="cell.load && over(cell.load)"
+                          >
+                            @if (cell.load?.percent !== undefined) {
+                              @if (over(cell.load)) {
+                                <nabs-action-icon action="warning" />
+                              }
+                              {{ format().percent('' + cell.load.percent) }}
+                            } @else {
+                              {{ t()('workloadClosed') }}
+                            }
+                          </span>
+                          <button
+                            hlmBtn
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-haspopup="dialog"
+                            [attr.aria-label]="
+                              t()('workloadTryHours')
+                                .replace('{group}', row.group.name)
+                                .replace('{number}', '' + cell.week.number)
+                            "
+                            [title]="t()('workloadTryHoursAdd')"
+                            (click)="askHours(row.group, cell.week)"
+                          >
+                            <nabs-action-icon action="create" />
+                          </button>
+                        </div>
+                        @for (own of cell.hours; track own.from) {
+                          <button
+                            hlmBtn
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            class="h-auto min-h-6 justify-between px-2 py-0.5 text-xs"
+                            [attr.aria-label]="
+                              t()('workloadTryHoursRemove').replace(
+                                '{hours}',
+                                hoursText(own)
+                              )
+                            "
+                            (click)="dropHours(own)"
+                          >
+                            {{ hoursText(own) }}
+                            <nabs-action-icon action="cancel" />
+                          </button>
+                        }
+                        @for (
+                          own of visible(cell.key, cell.cards);
+                          track own.job.id + own.step.id
+                        ) {
+                          <button
+                            type="button"
+                            class="card"
+                            cdkDrag
+                            aria-haspopup="dialog"
+                            [cdkDragData]="own"
+                            [cdkDragDisabled]="!own.first || !!own.step.begun"
+                            [cdkDragStartDelay]="dragDelay"
+                            [class.goes-on]="!own.first"
+                            [class.offered]="offered(own.job)"
+                            [class.late]="own.job.late && !offered(own.job)"
+                            [class.moved]="!!movedStep(own.job, own.step)"
+                            [disabled]="!!own.step.begun"
+                            [title]="
+                              own.step.title +
+                              (own.job.customer ? ' · ' + own.job.customer : '')
+                            "
+                            (click)="ask(own)"
+                          >
+                            <span class="who">
+                              @if (own.job.late && !offered(own.job)) {
+                                <nabs-action-icon action="warning" />
+                              } @else if (movedStep(own.job, own.step)) {
+                                <nabs-action-icon action="move" />
+                              } @else if (own.job.kind === 'quotation') {
+                                <nabs-action-icon action="file" />
+                              }
+                              <span class="number">{{
+                                name(own.job)
+                              }}</span> </span
+                            >&ngsp;
+                            <span class="tabular-nums">{{
+                              format().quantity(own.hours, 'H')
+                            }}</span>
+                            <span class="sr-only">{{
+                              t()('workloadTryChip')
+                                .replace('{step}', own.step.title)
+                                .replace('{number}', '' + cell.week.number)
+                            }}</span><span
+                              class="slot"
+                              *cdkDragPlaceholder
+                            ></span>
+                          </button>
+                        }
+                        @if (
+                          cell.cards.length -
+                            visible(cell.key, cell.cards).length;
+                          as hidden
+                        ) {
+                          <button
+                            hlmBtn
+                            type="button"
+                            variant="link"
+                            size="sm"
+                            (click)="expand(cell.key)"
+                          >
+                            {{
+                              t()('workloadTryMore').replace(
+                                '{count}',
+                                '' + hidden
+                              )
+                            }}
+                          </button>
+                        }
+                      </div>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section
+        nabsListPanel
+        headingId="workload-try-effect"
+        aria-labelledby="workload-try-effect"
+        [title]="t()('workloadTryEffect')"
+      >
+        <p class="m-0 text-sm text-muted-foreground">
+          {{
+            t()(
+              effect().length ? 'workloadTryEffectHint' : 'workloadTryNothing'
+            )
+          }}
+        </p>
+        @if (effect().length) {
+          <div hlmTableContainer>
+            <table hlmTable>
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh scope="col">{{ t()('workloadOrder') }}</th>
+                  <th hlmTh scope="col">{{ t()('workloadDue') }}</th>
+                  <th hlmTh scope="col">
+                    {{ t()('workloadTryNow') }}
+                    <span
+                      class="block text-xs font-normal text-muted-foreground"
+                      >{{
+                        t()('workloadTryLate').replace(
+                          '{count}',
+                          '' + late(state.value)
+                        )
+                      }}</span
+                    >
+                  </th>
+                  @for (own of ways(); track own.name) {
+                    <th
+                      hlmTh
+                      scope="col"
+                      [class.picked]="own.name === way()?.name"
+                    >
+                      {{ t()('workloadTryWay').replace('{name}', own.name) }}
+                      <span
+                        class="block text-xs font-normal text-muted-foreground"
+                        >{{
+                          t()('workloadTryLate').replace(
+                            '{count}',
+                            '' + late(own.result)
+                          )
+                        }}</span
+                      >
+                    </th>
+                  }
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (row of effect(); track row.job.id) {
+                  <tr hlmTr>
+                    <th hlmTd scope="row" class="text-start">
+                      @if (row.job.kind === 'order') {
+                        <nabs-record-link
+                          class="whitespace-nowrap"
+                          kind="sales-order"
+                          fragment="work-steps"
+                          [ref]="row.job.id"
+                          >{{ name(row.job) }}</nabs-record-link
+                        >
+                      } @else {
+                        <span class="inline-flex items-center gap-1">
+                          <nabs-action-icon action="file" />
+                          {{ name(row.job) }}
+                        </span>
+                      }
+                      <span
+                        class="block text-sm font-normal text-muted-foreground"
+                        >{{ row.job.customer }}</span
+                      >
+                    </th>
+                    <td hlmTd class="tabular-nums">
+                      {{
+                        row.job.delivery_date
+                          ? format().date(row.job.delivery_date)
+                          : '–'
+                      }}
+                    </td>
+                    @for (own of row.columns; track $index) {
+                      <td
+                        hlmTd
+                        class="tabular-nums"
+                        [class.font-semibold]="own.other"
+                        [class.picked]="
+                          ways()[$index - 1]?.name === way()?.name
+                        "
+                      >
+                        <span
+                          class="inline-flex items-center gap-1 whitespace-nowrap"
+                          [class.over]="own.late"
+                        >
+                          @if (own.late) {
+                            <nabs-action-icon action="warning" />
+                            <span class="sr-only">{{
+                              t()('workloadLate')
+                            }}</span>
+                          }
+                          {{ own.ready ? format().date(own.ready) : '–' }}
+                        </span>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    </div>
+  }
+}
+
+<hlm-dialog #moveDialog>
+  <hlm-dialog-content
+    *hlmDialogPortal="let ctx"
+    class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
+    [closeLabel]="t()('shellClose')"
+  >
+    @if (card(); as own) {
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>{{ name(own.job) }} · {{ own.step.title }}</h2>
+        <p hlmDialogDescription>
+          {{
+            offered(own.job)
+              ? t()('workloadTryTakeAlong')
+              : (own.job.customer ?? '')
+          }}
+          @if (own.job.delivery_date; as due) {
+            {{ t()('workloadDue') }}: {{ format().date(due) }}
+          }
+        </p>
+      </hlm-dialog-header>
+      <form class="grid gap-4" (submit)="$event.preventDefault(); moveTo()">
+        <div class="grid gap-1.5">
+          <label hlmLabel for="workload-try-week">{{
+            t()('workloadTryMoveTo')
+          }}</label>
+          <hlm-native-select
+            selectId="workload-try-week"
+            [formControl]="target"
+          >
+            <option hlmNativeSelectOption value="">
+              {{ t()('workloadTryAuto') }}
+            </option>
+            @for (week of shown()?.weeks; track week.start) {
+              <option hlmNativeSelectOption [value]="week.start">
+                {{ t()('workloadWeek').replace('{number}', '' + week.number) }}
+                · {{ format().date(week.start) }}
+              </option>
+            }
+          </hlm-native-select>
+        </div>
+        <hlm-dialog-footer>
+          @if (movedStep(own.job, own.step)) {
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              (click)="moveTo(true)"
+            >
+              <nabs-action-icon action="undo" />
+              {{
+                t()(
+                  own.job.kind === 'quotation'
+                    ? 'workloadTryLeaveOut'
+                    : 'workStepBegunUndo'
+                )
+              }}
+            </button>
+          }
+          <button hlmBtn type="submit">
+            <nabs-action-icon action="move" />
+            {{ t()('workloadTryMove') }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<hlm-dialog #hoursDialog>
+  <hlm-dialog-content
+    *hlmDialogPortal="let ctx"
+    class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
+    [closeLabel]="t()('shellClose')"
+  >
+    @if (place(); as own) {
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>
+          {{
+            t()('workloadTryHours')
+              .replace('{group}', own.group.name)
+              .replace('{number}', '' + own.week.number)
+          }}
+        </h2>
+        <p hlmDialogDescription>{{ t()('workloadTryPerDayHint') }}</p>
+      </hlm-dialog-header>
+      <form
+        class="grid gap-4"
+        [formGroup]="extra"
+        (submit)="$event.preventDefault(); addHours()"
+      >
+        <div class="grid gap-1.5">
+          <label hlmLabel for="workload-try-when">{{
+            t()('workloadTryWhen')
+          }}</label>
+          <hlm-native-select
+            selectId="workload-try-when"
+            formControlName="when"
+          >
+            <option hlmNativeSelectOption value="saturday">
+              {{
+                t()('workloadTrySaturday').replace(
+                  '{date}',
+                  format().date(later(own.week.start, 5))
+                )
+              }}
+            </option>
+            <option hlmNativeSelectOption value="weekdays">
+              {{ t()('workloadTryWeekdays') }}
+            </option>
+          </hlm-native-select>
+        </div>
+        <div class="grid gap-1.5">
+          <label hlmLabel for="workload-try-hours">{{
+            t()('workloadTryPerDay')
+          }}</label>
+          <input
+            hlmInput
+            id="workload-try-hours"
+            inputmode="decimal"
+            autocomplete="off"
+            class="max-w-24"
+            formControlName="hours"
+          />
+        </div>
+        <nabs-feedback
+          tone="error"
+          [message]="extraProblem() ? t()(extraProblem()!) : ''"
+        />
+        <hlm-dialog-footer>
+          <button hlmBtn type="submit">
+            <nabs-action-icon action="create" />
+            {{ t()('workloadTryHoursAdd') }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<hlm-dialog #takeDialog>
+  <hlm-dialog-content
+    *hlmDialogPortal="let ctx"
+    class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
+    [closeLabel]="t()('shellClose')"
+  >
+    @if (way(); as own) {
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>
+          {{ t()('workloadTryTakeTitle').replace('{name}', own.name) }}
+        </h2>
+        @if (toSave().length) {
+          <p hlmDialogDescription>
+            {{
+              t()('workloadTryTakeSteps').replace(
+                '{count}',
+                '' + toSave().length
+              )
+            }}
+          </p>
+        }
+      </hlm-dialog-header>
+      @if (own.hours.length) {
+        <p class="m-0 text-sm">
+          {{
+            mayHours()
+              ? t()('workloadTryTakeHours').replace(
+                  '{count}',
+                  '' + groupsMore()
+                )
+              : t()('workloadTryTakeNoHours')
+          }}
+        </p>
+      }
+      @if (withQuotations()) {
+        <p class="m-0 text-sm">{{ t()('workloadTryTakeQuotations') }}</p>
+      }
+      <nabs-feedback
+        tone="error"
+        [message]="takeProblem() ? t()(takeProblem()!) : ''"
+      />
+      <hlm-dialog-footer>
+        <button
+          hlmBtn
+          type="button"
+          [disabled]="saving() || !ready()"
+          (click)="take()"
+        >
+          <nabs-action-icon action="check" />
+          {{ t()('workloadTryTake') }}
+        </button>
+      </hlm-dialog-footer>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>

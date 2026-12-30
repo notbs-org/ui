@@ -2,6 +2,12 @@
   [title]="t()('workload')"
   [description]="t()('workloadGuide')"
 >
+  @if (loaded().kind === 'ok') {
+    <a hlmBtn variant="outline" [routerLink]="tryRoute" [queryParams]="scope()">
+      <nabs-action-icon action="move" />
+      {{ t()('workloadTry') }}
+    </a>
+  }
   @if (maySetUp()) {
     <button
       hlmBtn

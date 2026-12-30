@@ -221,13 +221,50 @@ export function workloadScenario(orders = [], now = Date.now()) {
       return sum + Number(own?.hours ?? hours) * (group.machines - still);
     }, 0);
   };
-  const load = () => ({
+  /** A trial moves the weeks and the end of a job; nothing is kept. */
+  const tried = ({ moved = [] }) =>
+    jobs.map((job) => {
+      const own = moved.filter(({ id }) => id === job.id);
+      if (!own.length) return job;
+      let ready = job.ready;
+      const steps = job.steps.map((step) => {
+        const move = own.find(({ step_id }) => step_id === step.id);
+        if (!move) return step;
+        const first = Object.keys(step.weeks ?? {}).sort()[0];
+        if (!move.start || !first) return { ...step, start: move.start };
+        const to = Date.parse(move.start);
+        const by = to - ((new Date(to).getUTCDay() + 6) % 7) * day;
+        const shift = by - Date.parse(first);
+        const later = (text) => iso(Date.parse(text) + shift);
+        ready = later(job.ready);
+        return {
+          ...step,
+          start: move.start,
+          from: move.start,
+          to: later(step.to),
+          weeks: Object.fromEntries(
+            Object.entries(step.weeks).map(([own, hours]) => [
+              later(own),
+              hours,
+            ]),
+          ),
+        };
+      });
+      return {
+        ...job,
+        steps,
+        steps_from: 'person',
+        ready,
+        late: !!job.delivery_date && ready >= job.delivery_date,
+      };
+    });
+  const load = (jobs = tried({}), plan = plant) => ({
     today: iso(today),
     weeks: Array.from({ length: 12 }, (_, index) => ({
       start: week(index),
       number: isoWeek(monday + index * 7 * day),
     })),
-    groups: plant.groups.map((group) => ({
+    groups: plan.groups.map((group) => ({
       id: group.id,
       name: group.name,
       machines: group.machines,
@@ -237,7 +274,10 @@ export function workloadScenario(orders = [], now = Date.now()) {
       weeks: Array.from({ length: 12 }, (_, index) => {
         const sum = (kind) =>
           jobs
-            .filter((job) => job.kind === kind)
+            .filter(
+              (job) =>
+                (job.steps_from === 'person' ? 'order' : job.kind) === kind,
+            )
             .flatMap(({ steps }) => steps)
             .filter((own) => own.group_id === group.id && !own.done)
             .reduce(
@@ -298,6 +338,23 @@ export function workloadScenario(orders = [], now = Date.now()) {
           ? { status: 200, json: plant }
           : { status: 403 };
       }
+      if (path === '/v1/manufacturing/workload:try' && method === 'POST')
+        return may('workload.read')
+          ? {
+              status: 200,
+              json: load(tried(body), {
+                groups: plant.groups.map((group) => ({
+                  ...group,
+                  exceptions: [
+                    ...(body.hours ?? []).filter(
+                      ({ group_id }) => group_id === group.id,
+                    ),
+                    ...(group.exceptions ?? []),
+                  ],
+                })),
+              }),
+            }
+          : { status: 403 };
       const [, group, still] =
         /^\/v1\/manufacturing\/machine-groups\/([^/]+)\/standstills\/([^/]+)$/.exec(
           path,

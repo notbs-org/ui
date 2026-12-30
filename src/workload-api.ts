@@ -10,6 +10,7 @@ import {
 // Manufacturing works every date out anew; only machine groups and the steps
 // a person changed or reported as done are saved.
 export const workloadRoute = '/manufacturing/workload';
+export const workloadTryRoute = `${workloadRoute}/try`;
 export const workloadGrants = {
   read: 'manufacturing.workload.read',
   write: 'manufacturing.workload.write',
@@ -270,6 +271,23 @@ export function readWorkload(call: OwnerCall, quotation?: string) {
   return ownerRead(`${path}${query}`, call, decodeWorkload);
 }
 
+/** A step starts on another day; without one, as late as its date allows. */
+export interface MovedStep {
+  id: string;
+  step_id: string;
+  start?: string;
+}
+/** Other hours of a machine group, tried or added to its own. */
+export interface TriedHours extends OtherHours {
+  group_id: string;
+}
+
+/** The workload as it would be. Nothing is saved. */
+export const tryWorkload = (
+  trial: { moved: readonly MovedStep[]; hours: readonly TriedHours[] },
+  call: OwnerCall,
+) => ownerWrite(`${path}:try`, trial, call, decodeWorkload);
+
 export const readMachineGroups = (call: OwnerCall) =>
   ownerRead(groupsPath, call, decodeGroups);
 
@@ -316,6 +334,24 @@ export function stepsLeft(job: Job, assembly: string, last: boolean) {
       )
     : [];
 }
+
+/** The steps as they are saved, without what the owner worked out. */
+export const stepInputs = (job: Job): StepInput[] =>
+  job.steps.map((step) => {
+    const {
+      begun: _begun,
+      done: _done,
+      from: _from,
+      to: _to,
+      weeks: _weeks,
+      impossible: _impossible,
+      built: _built,
+      total_hours: _total,
+      open_hours: _open,
+      ...input
+    } = step;
+    return input;
+  });
 
 export const saveSteps = (
   { id, revision }: Pick<Job, 'id' | 'revision'>,

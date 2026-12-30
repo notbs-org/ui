@@ -33,6 +33,7 @@ import {
   readWorkload,
   stepDone,
   workloadGrants,
+  workloadTryRoute,
   type GroupWeek,
   type Job,
   type Workload,
@@ -93,6 +94,7 @@ export class WorkloadPage {
   });
   protected readonly scope = computed(() => recordScopeQuery(this.api.grant()));
   private readonly dialog = viewChild.required(MachineGroupDialog);
+  protected readonly tryRoute = workloadTryRoute;
   protected readonly loaded = signal<Loaded>({ kind: 'busy' });
   private readonly attempt = signal(0);
   protected readonly problem = signal<Message | null>(null);

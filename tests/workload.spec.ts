@@ -404,3 +404,99 @@ test('fixture: a machine stands still, its hours are missing until it runs again
     'waits at 5-axis milling',
   );
 });
+
+test('fixture: ways are tried out, compared and one is taken over', async ({
+  page,
+  baseURL,
+}) => {
+  const { plan } = await open(page, baseURL, [read, write, setUp]);
+  await page.getByRole('link', { name: 'Try out' }).click();
+  await expect(page).toHaveURL(/\/manufacturing\/workload\/try/);
+  const main = page.getByRole('main');
+  const take = main.getByRole('button', { name: 'Take over' });
+  await expect(take).toBeDisabled();
+  const effect = page.getByRole('region', { name: 'What it means' });
+  await expect(effect.getByRole('row', { name: /SO-00000021/ })).toBeVisible();
+
+  // Dragged: the milling of SO-00000022 makes room in the full week.
+  const chip = main.getByRole('button', {
+    name: /^SO-00000022 .+: 5-axis milling, week 52$/,
+  });
+  const from = (await chip.boundingBox())!;
+  const later = main
+    .getByRole('row', { name: /^5-axis milling/ })
+    .getByRole('cell')
+    .nth(2);
+  const to = (await later.boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + 12, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  await expect(chip).toHaveCount(0);
+  await expect(
+    main.getByRole('button', {
+      name: /^SO-00000022 .+: 5-axis milling, week 53$/,
+    }),
+  ).toBeVisible();
+  await expect(take).toBeEnabled();
+
+  // The second way starts from the first: a quotation and a Saturday.
+  await main.getByRole('button', { name: 'Another way' }).click();
+  await main
+    .getByRole('button', {
+      name: /^AN-00000031 .+: 5-axis milling, week 53$/,
+    })
+    .click();
+  const box = page.getByRole('dialog');
+  await expect(box).toContainText('This quotation is not sold yet.');
+  await box.getByLabel('Start in').selectOption('2027-01-18');
+  await box.getByRole('button', { name: 'Move' }).click();
+  await main
+    .getByRole('button', { name: 'More hours: 5-axis milling, week 52' })
+    .click();
+  await box.getByLabel('Hours a day, per machine').fill('30');
+  await box.getByRole('button', { name: 'Add hours' }).click();
+  await expect(box).toContainText('More than 0 and up to 24 hours.');
+  await box.getByLabel('Hours a day, per machine').fill('6');
+  expect(
+    (await new AxeBuilder({ page }).include('[role=dialog]').analyze())
+      .violations,
+  ).toEqual([]);
+  await box.getByRole('button', { name: 'Add hours' }).click();
+  await expect(
+    main.getByRole('button', { name: /^Remove Sat 6/ }),
+  ).toBeVisible();
+  await expect(effect.getByRole('columnheader')).toHaveCount(5);
+  await expect(effect.getByRole('row', { name: /AN-00000031/ })).toBeVisible();
+  if (process.env['SHOT'])
+    await page.screenshot({
+      path: `${process.env['SHOT']}try.png`,
+      fullPage: true,
+    });
+  expect(
+    (await new AxeBuilder({ page }).include('main').analyze()).violations,
+  ).toEqual([]);
+
+  // Nothing was saved so far; taking over saves the order and the hours.
+  const order = () =>
+    plan.jobs().find(({ number }) => number === 'SO-00000022');
+  expect(order()?.revision).toBe(2);
+  await take.click();
+  await expect(box).toContainText('Orders with another start: 1.');
+  await expect(box).toContainText('Quotations stay quotations.');
+  await box.getByRole('button', { name: 'Take over' }).click();
+  await expect(page).toHaveURL(/\/manufacturing\/workload\?/);
+  expect(order()).toMatchObject({
+    revision: 3,
+    steps: [{ start: '2026-12-28' }, {}, {}],
+  });
+  expect(plan.plant().groups[0]?.['exceptions']).toContainEqual({
+    from: '2026-12-26',
+    through: '2026-12-26',
+    hours: '6',
+    reason: 'Overtime',
+  });
+});
