@@ -982,7 +982,7 @@ export function createSimulation(origin = 'http://127.0.0.1:4200') {
         });
       });
     if (
-      path === '/v1/manufacturing/machine-groups' ||
+      path.startsWith('/v1/manufacturing/machine-groups') ||
       path.startsWith('/v1/manufacturing/workload')
     )
       return scoped([], async () => {

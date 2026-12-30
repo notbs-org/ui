@@ -96,6 +96,7 @@ export const assemblyEn = {
   assemblyShort:
     'Missing: {list}. If everything is finished anyway, report it; the parts are fitted later.',
   assemblyFinishAnyway: 'Finish anyway',
+  assemblyFinishSteps: 'Not reported as done yet: {steps}. Finish anyway?',
   assemblyLower: 'Stop building the rest',
   assemblyLowerTitle: 'Build fewer pieces of {number}',
   assemblyLowerHelp:
@@ -272,6 +273,8 @@ export const assemblyDe: Record<keyof typeof assemblyEn, string> = {
   assemblyShort:
     'Es fehlen: {list}. Ist trotzdem alles fertig, melde es fertig; die Teile werden nachgereicht.',
   assemblyFinishAnyway: 'Trotzdem fertig melden',
+  assemblyFinishSteps:
+    'Noch nicht als erledigt gemeldet: {steps}. Trotzdem fertig melden?',
   assemblyLower: 'Rest nicht mehr bauen',
   assemblyLowerTitle: 'Weniger Stück von {number} bauen',
   assemblyLowerHelp:

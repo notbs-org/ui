@@ -12,6 +12,8 @@ const german: Readonly<Record<string, string>> = {
   Done: 'Fertig',
   Ready: 'Fertig am',
   'Too late': 'Zu spät',
+  'Waits at': 'Wartet vor',
+  'Standing still': 'Steht still',
   Amount: 'Betrag',
   Article: 'Artikel',
   'At delivery': 'Bei Lieferung',

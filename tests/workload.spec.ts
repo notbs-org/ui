@@ -357,3 +357,50 @@ test('fixture: a step begins, on an earlier day too, and has a time per piece', 
     begun: { day: '2026-12-14' },
   });
 });
+
+test('fixture: a machine stands still, its hours are missing until it runs again', async ({
+  page,
+  baseURL,
+}) => {
+  await open(page, baseURL, [read, write]);
+  const row = page.getByRole('row', { name: /^Assembly/ });
+  await row
+    .getByRole('button', { name: 'Machine stands still · Assembly' })
+    .click();
+  await page.getByLabel('How many of 3').fill('4');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await save.click();
+  await expect(
+    page.getByText('The group does not have so many machines.'),
+  ).toBeVisible();
+  await page.getByLabel('How many of 3').fill('1');
+  await page
+    .getByRole('textbox', { name: 'Probably runs again on' })
+    .fill('12/21/2026');
+  await page.getByLabel('Reason').fill('Lifting table');
+  if (process.env['SHOT'])
+    await page.screenshot({ path: `${process.env['SHOT']}stands.png` });
+  expect(
+    (await new AxeBuilder({ page }).include('[role=dialog]').analyze())
+      .violations,
+  ).toEqual([]);
+  await save.click();
+  const stands = row.getByRole('button', {
+    name: /^1 standing still since .+ · Assembly$/,
+  });
+  await expect(stands).toBeVisible();
+  await expect(row).toContainText('Lifting table');
+  if (process.env['SHOT'])
+    await page.screenshot({
+      path: `${process.env['SHOT']}standing.png`,
+      fullPage: true,
+    });
+  await stands.click();
+  await page.getByRole('button', { name: 'Runs again' }).click();
+  await expect(stands).toHaveCount(0);
+
+  // Whoever is too late behind others sees where.
+  await expect(page.getByRole('row', { name: /SO-00000021/ })).toContainText(
+    'waits at 5-axis milling',
+  );
+});

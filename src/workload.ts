@@ -19,6 +19,7 @@ import { ArticleApi, isArticleId } from './article-api';
 import { calculationGrants } from './calculation-api';
 import { calculationsRoute } from './calculation-list-api';
 import { MachineGroupDialog } from './machine-group-dialog';
+import { MachineStandstill } from './machine-standstill';
 import type { Message } from './messages';
 import { Preferences } from './preferences';
 import { RecordLink } from './record-link';
@@ -72,6 +73,7 @@ function savedView(): View {
     HlmToggleGroupImports,
     ListPanel,
     MachineGroupDialog,
+    MachineStandstill,
     PageHeading,
     RecordLink,
     RouterLink,
@@ -119,6 +121,7 @@ export class WorkloadPage {
   private readonly may = (grant: string) =>
     !!this.api.grant()?.permissions.includes(grant);
   protected readonly mayRead = computed(() => this.may(workloadGrants.read));
+  protected readonly mayReport = computed(() => this.may(workloadGrants.write));
   protected readonly maySetUp = computed(() => this.may(workloadGrants.groups));
   /** A calculation that is still written, to see where it would fit. */
   private readonly asked = computed(() => {
@@ -281,6 +284,21 @@ export class WorkloadPage {
         .replace('{hours}', plain(cell.orders))
         .replace('{capacity}', plain(cell.capacity)) + more
     );
+  }
+
+  /** Machines that run, so one more can be reported. */
+  protected readonly running = ({
+    machines,
+    standstills = [],
+  }: Workload['groups'][number]) =>
+    standstills.reduce((left, own) => left - own.machines, machines) > 0;
+
+  /** "waits at Sawing": others are due earlier there. */
+  protected waits({ waits_at }: Job) {
+    const group = this.work()?.groups.find(({ id }) => id === waits_at);
+    return group
+      ? this.t()('workloadWaits').replace('{group}', () => group.name)
+      : '';
   }
 
   protected name({ number, subject, customer }: Job) {

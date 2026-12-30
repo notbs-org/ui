@@ -46,6 +46,11 @@ async function serve(
       const request = route.request();
       const method = request.method();
       if (
+        url.pathname === '/v1/registry/functions' &&
+        more.includes('manufacturing.workload.read')
+      )
+        return route.fulfill({ json: { revision: 1, workload: true } });
+      if (
         method === 'GET' &&
         [
           '/v1/sales/order-directory',
@@ -1100,3 +1105,83 @@ for (const state of ['to build', 'being built'] as const)
         fullPage: true,
       });
   });
+
+test('fixture: finishing the last pieces asks about work steps nobody reported', async ({
+  page,
+  baseURL,
+}) => {
+  await serve(page, baseURL, {
+    more: ['manufacturing.workload.read'],
+  });
+  let steps: Record<string, unknown>[] = [
+    { id: crypto.randomUUID(), title: 'Milling', hours: '8', done: {} },
+    {
+      id: crypto.randomUUID(),
+      title: 'Grinding',
+      hours: '4',
+      begun: { day: '2026-12-14' },
+    },
+    { id: crypto.randomUUID(), title: 'Measuring', hours: '2' },
+  ];
+  await createAssembly(page);
+  const link = page
+    .getByRole('region', { name: 'Assembly' })
+    .getByRole('link', { name: 'AO-00000001' });
+  const id = /assembly-orders\/([0-9a-f-]{36})/.exec(
+    (await link.getAttribute('href')) ?? '',
+  )?.[1];
+  await page.route('**/v1/manufacturing/workload', (route) =>
+    route.fulfill({
+      json: {
+        today: '2026-12-16',
+        weeks: [],
+        groups: [],
+        truncated: false,
+        jobs: [
+          {
+            kind: 'order',
+            id: assemblyOrderId,
+            late: false,
+            full_week: false,
+            steps_from: 'person',
+            revision: 1,
+            steps,
+            assembly_orders: [
+              {
+                id,
+                number: 'AO-00000001',
+                article: 'Filling machine',
+                quantity: 2,
+                completed: 0,
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await link.click();
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Report finished' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Finished pieces').fill('2');
+  await expect(dialog).toContainText(
+    'Not reported as done yet: Grinding, Measuring. Finish anyway?',
+  );
+  await expect(
+    dialog.getByRole('button', { name: 'Finish anyway' }),
+  ).toBeEnabled();
+  if (process.env['SHOT'])
+    await page.screenshot({ path: `${process.env['SHOT']}steps-left.png` });
+  // While pieces are left, only what nobody has begun is a question.
+  await dialog.getByLabel('Finished pieces').fill('1');
+  await expect(dialog).toContainText('Not reported as done yet: Measuring.');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  // Whoever reports no steps at all is not asked.
+  steps = steps.map(({ id, title, hours }) => ({ id, title, hours }));
+  await main.getByRole('button', { name: 'Report finished' }).click();
+  await expect(
+    dialog.getByRole('button', { name: 'Report finished' }),
+  ).toBeEnabled();
+  await expect(dialog).not.toContainText('Not reported as done yet');
+});

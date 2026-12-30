@@ -191,30 +191,46 @@
                 @for (group of work.groups; track group.id) {
                   <tr hlmTr>
                     <th hlmTd scope="row" class="group min-w-36 text-start">
-                      @if (maySetUp()) {
-                        <button
-                          hlmBtn
-                          type="button"
-                          variant="link"
-                          class="h-auto p-0 text-start whitespace-normal"
-                          aria-haspopup="dialog"
-                          [attr.aria-label]="
-                            t()('machineGroupEditOf').replace(
-                              '{name}',
-                              group.name
-                            )
-                          "
-                          (click)="edit(group.id)"
-                        >
+                      <div class="flex items-center justify-between gap-1">
+                        @if (maySetUp()) {
+                          <button
+                            hlmBtn
+                            type="button"
+                            variant="link"
+                            class="h-auto p-0 text-start whitespace-normal"
+                            aria-haspopup="dialog"
+                            [attr.aria-label]="
+                              t()('machineGroupEditOf').replace(
+                                '{name}',
+                                group.name
+                              )
+                            "
+                            (click)="edit(group.id)"
+                          >
+                            {{ group.name }}
+                          </button>
+                        } @else {
                           {{ group.name }}
-                        </button>
-                      } @else {
-                        {{ group.name }}
-                      }
+                        }
+                        @if (mayReport() && running(group)) {
+                          <nabs-machine-standstill
+                            [group]="group"
+                            (changed)="again()"
+                          />
+                        }
+                      </div>
                       <span
                         class="block text-xs font-normal text-muted-foreground"
                         >{{ places(group) }}</span
                       >
+                      @for (own of group.standstills; track own.id) {
+                        <nabs-machine-standstill
+                          class="block"
+                          [group]="group"
+                          [own]="own"
+                          (changed)="again()"
+                        />
+                      }
                     </th>
                     @for (cell of group.weeks; track $index) {
                       <td hlmTd class="p-1">
@@ -605,6 +621,11 @@
                           icon="attention"
                           >{{ t()('workloadWeekFull') }}</nabs-status-label
                         >
+                      }
+                      @if (waits(job); as place) {
+                        <span class="block text-sm text-muted-foreground">{{
+                          place
+                        }}</span>
                       }
                     </td>
                     <td hlmTd class="whitespace-normal max-sm:hidden">

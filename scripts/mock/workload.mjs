@@ -53,6 +53,7 @@ export function workloadScenario(orders = [], now = Date.now()) {
       },
     ],
   };
+  const standing = [];
   const step = (number, title, group_id, from, to, weeks) => ({
     id: id(number),
     title,
@@ -72,6 +73,7 @@ export function workloadScenario(orders = [], now = Date.now()) {
       subject: 'Shafts and flanges',
       delivery_date: at(1, 2),
       ready: at(1, 4),
+      waits_at: ids.milling,
       late: true,
       full_week: true,
       steps_from: 'calculation',
@@ -212,7 +214,11 @@ export function workloadScenario(orders = [], now = Date.now()) {
       const own = other.find(
         ({ from, through }) => from <= date && date <= through,
       );
-      return sum + Number(own?.hours ?? hours) * group.machines;
+      const still = standing
+        .filter((own) => own.group === group.id && !own.ended)
+        .filter(({ since, until }) => since <= date && date < until)
+        .reduce((count, { machines }) => count + machines, 0);
+      return sum + Number(own?.hours ?? hours) * (group.machines - still);
     }, 0);
   };
   const load = () => ({
@@ -225,6 +231,9 @@ export function workloadScenario(orders = [], now = Date.now()) {
       id: group.id,
       name: group.name,
       machines: group.machines,
+      standstills: standing
+        .filter((own) => own.group === group.id && !own.ended)
+        .map(({ group: _, ...own }) => own),
       weeks: Array.from({ length: 12 }, (_, index) => {
         const sum = (kind) =>
           jobs
@@ -288,6 +297,26 @@ export function workloadScenario(orders = [], now = Date.now()) {
         return may('settings.write') || may('workload.read')
           ? { status: 200, json: plant }
           : { status: 403 };
+      }
+      const [, group, still] =
+        /^\/v1\/manufacturing\/machine-groups\/([^/]+)\/standstills\/([^/]+)$/.exec(
+          path,
+        ) ?? [];
+      if (group && method === 'PUT') {
+        if (!may('workload.write')) return { status: 403 };
+        const saved = {
+          id: still,
+          group,
+          ...body,
+          updated_at: new Date().toISOString(),
+          by: id(1),
+          by_name: name,
+        };
+        const known = standing.findIndex((own) => own.id === still);
+        if (known < 0) standing.push(saved);
+        else standing[known] = saved;
+        const { group: _, ...json } = saved;
+        return { status: 200, json };
       }
       if (path === '/v1/manufacturing/workload')
         return may('workload.read')

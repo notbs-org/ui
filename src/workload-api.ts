@@ -95,7 +95,10 @@ export interface Job {
   delivery_date?: string;
   ready?: string;
   late: boolean;
-  /** Some of its work falls in a week over 100 percent. */
+  /** The machine group where it waits longest for the orders in front. */
+  waits_at?: string;
+  /** Some of its work falls in a week over 100 percent, and nobody saved the
+   * steps of all the orders there. */
   full_week: boolean;
   steps_from: 'calculation' | 'person' | 'missing' | 'none';
   revision: number;
@@ -104,6 +107,16 @@ export interface Job {
   pieces?: number;
   assembly_orders?: JobAssembly[];
 }
+/** Machines of a group that stand still. */
+export interface Standstill {
+  id: string;
+  machines: number;
+  since: string;
+  /** The day they probably run again. */
+  until: string;
+  reason?: string;
+  by_name?: string;
+}
 export interface Workload {
   today: string;
   weeks: { start: string; number: number }[];
@@ -111,6 +124,7 @@ export interface Workload {
     id: string;
     name: string;
     machines: number;
+    standstills?: Standstill[];
     weeks: GroupWeek[];
   }[];
   jobs: Job[];
@@ -153,7 +167,9 @@ const step = (row: Fields) =>
 const job = (row: Fields) =>
   (row['kind'] === 'order' || row['kind'] === 'quotation') &&
   text(row['id']) &&
-  ['number', 'customer', 'subject'].every((key) => maybe(row[key])) &&
+  ['number', 'customer', 'subject', 'waits_at'].every((key) =>
+    maybe(row[key]),
+  ) &&
   ['delivery_date', 'ready'].every(
     (key) => row[key] === undefined || day(row[key]),
   ) &&
@@ -176,6 +192,13 @@ const job = (row: Fields) =>
   count(row['revision']) &&
   list(row['steps'], step);
 
+const standstill = (row: Fields) =>
+  text(row['id']) &&
+  count(row['machines']) &&
+  day(row['since']) &&
+  day(row['until']) &&
+  maybe(row['reason']);
+
 function decodeWorkload(value: unknown): Workload | null {
   if (!object(value) || !Array.isArray(value['weeks'])) return null;
   const weeks = value['weeks'].length;
@@ -188,6 +211,8 @@ function decodeWorkload(value: unknown): Workload | null {
       (row) =>
         text(row['id']) &&
         text(row['name']) &&
+        (row['standstills'] === undefined ||
+          list(row['standstills'], standstill)) &&
         list(row['weeks'], cell) &&
         (row['weeks'] as unknown[]).length === weeks,
     ) &&
@@ -258,6 +283,39 @@ export const saveMachineGroups = (
     { ...call, method: 'PUT' },
     decodeGroups,
   );
+
+/** Stands still, or runs again since `ended`. */
+export const reportStandstill = (
+  group: string,
+  id: string,
+  report: Pick<Standstill, 'machines' | 'since' | 'until' | 'reason'> & {
+    ended?: string;
+  },
+  call: OwnerCall,
+) =>
+  ownerWrite(
+    `${groupsPath}/${encodeURIComponent(group)}/standstills/${encodeURIComponent(id)}`,
+    report,
+    { ...call, method: 'PUT' },
+    (value) => (object(value) && standstill(value) ? value : null),
+  );
+
+/** The steps a report of finished pieces leaves open, for companies that report
+ * their steps: with the last pieces every step that is not done, before that
+ * the ones nobody has begun. */
+export function stepsLeft(job: Job, assembly: string, last: boolean) {
+  const reported = job.steps.some(({ begun, done }) => begun || done);
+  return reported
+    ? job.steps.filter(
+        (step) =>
+          !step.done &&
+          (last || !step.begun) &&
+          stepAssemblies(job, step).some(
+            ({ id }) => id.toLowerCase() === assembly,
+          ),
+      )
+    : [];
+}
 
 export const saveSteps = (
   { id, revision }: Pick<Job, 'id' | 'revision'>,

@@ -86,6 +86,8 @@ import {
   openHours,
   readWorkload,
   stepAssemblies,
+  stepsLeft,
+  type Job,
   workloadGrants,
   workloadRoute,
 } from './workload-api';
@@ -706,6 +708,12 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
                 {{ t()('assemblySerialsHelp') }}
               </p>
             </div>
+            @if (openSteps(); as steps) {
+              <p class="m-0 flex items-start gap-2 text-sm">
+                <nabs-action-icon class="mt-0.5" action="warning" />
+                {{ t()('assemblyFinishSteps').replace('{steps}', steps) }}
+              </p>
+            }
             <nabs-feedback
               [tone]="dialogNotice() && !short() ? 'error' : 'neutral'"
               [message]="dialogNotice() ?? (busy() ? t()('busy') : '')"
@@ -729,7 +737,13 @@ type Notice = { text: string; tone: 'neutral' | 'success' | 'error' };
               [disabled]="busy()"
             >
               <nabs-action-icon action="finish" />
-              {{ t()(short() ? 'assemblyFinishAnyway' : 'assemblyFinish') }}
+              {{
+                t()(
+                  short() || openSteps()
+                    ? 'assemblyFinishAnyway'
+                    : 'assemblyFinish'
+                )
+              }}
             </button>
           </hlm-dialog-footer>
         </hlm-dialog-content>
@@ -1760,6 +1774,7 @@ export class AssemblyOrderDetail {
     if (signal.aborted || read.kind !== 'ok') return;
     const { jobs, groups, weeks } = read.value;
     const job = jobs.find(({ id }) => id.toLowerCase() === order.salesOrderId);
+    this.job.set(job ?? null);
     const lines = (job?.steps ?? []).flatMap((step) => {
       const hours = openHours(step);
       if (
@@ -1873,9 +1888,29 @@ export class AssemblyOrderDetail {
     this.reloads.update((value) => value + 1);
   }
 
+  /** The work steps of the sales order, for a person who may see them. */
+  private readonly job = linkedSignal<unknown, Job | null>({
+    source: this.access,
+    computation: () => null,
+  });
+  private readonly finishing = toSignal(this.quantity.valueChanges, {
+    initialValue: '',
+  });
+  /** "Grinding, Measuring": what nobody reported yet. A question, no ban. */
+  protected readonly openSteps = computed(() => {
+    const [order, job] = [this.order(), this.job()];
+    if (!order || !job) return '';
+    const last = Number(this.finishing()) >= order.open;
+    return stepsLeft(job, order.id, last)
+      .map(({ title }) => title)
+      .join(', ');
+  });
+
   protected openFinish() {
     const order = this.order();
     if (!order) return;
+    // Somebody may have reported a step since the page was opened.
+    void this.loadPlanned(order, this.abort.signal);
     const stock = this.stockOf();
     const allowed = stock ? buildable(stock, order.open) : order.open;
     this.quantity.setValue(String(allowed || order.open));
