@@ -749,7 +749,22 @@ test('fixture: pieces a machine reports one by one are one entry that names a pr
       },
     }),
   );
+  // A finished order stands in the last stage, and nothing goes on there.
+  await page.route(`**/v1/sales/stage/sales-order/${orderId}`, (route) =>
+    route.fulfill({
+      json: {
+        stages,
+        item: { ...fine, record: order, stage: 'done', reasons: [] },
+        incomplete: [],
+      },
+    }),
+  );
   await visit(page, `/sales/orders/${orderId}/file`);
+  const last = page
+    .getByRole('main')
+    .getByRole('listitem')
+    .filter({ has: page.locator('[aria-current="step"]') });
+  await expect(last).toHaveText(/Done\s+· recorded as done/);
   const timeline = page.getByRole('main').getByRole('tabpanel');
   await expect(timeline.getByText('Assembled for AO-00000001')).toHaveCount(3);
   await expect(timeline).toContainText('4 x MCH-1');

@@ -507,7 +507,9 @@ export class SalesOrderFile {
       id: step.id,
       label: recordTitle(locale, { ...step, params: {} }),
       icon: salesStageIcon(step.id),
-      ...(index < at
+      // Nothing goes on in the last stage: who is there is done.
+      ...(index < at ||
+      (index === at && step.id === 'done' && stage.item.severity === 'ok')
         ? { state: 'done' as const }
         : index === at
           ? {

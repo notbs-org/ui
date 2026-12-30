@@ -294,7 +294,9 @@ function requestedArticleTerm(text: string) {
           (click)="panel.show()"
         >
           <svg lucideSparkles aria-hidden="true"></svg
-          ><span class="ask-text">{{ t()('searchTriggerAsk') }}</span>
+          ><span class="ask-text" aria-hidden="true">{{
+            t()('searchTriggerAsk')
+          }}</span>
         </button>
       }
     </div>
