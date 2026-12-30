@@ -448,6 +448,13 @@ test('fixture: what is missing, proposal, drafts with retry, issue and a stale c
   await expect(missing.getByRole('row')).toHaveCount(3);
   const first = missing.getByRole('row', { name: /NM-1000/ });
   await expect(main).toContainText('Missing parts: 2');
+  // Parts are what the order waits for: they stand above the delivery.
+  await expect(
+    main
+      .locator('nabs-order-purchasing, nabs-order-shipping')
+      .first()
+      .getByRole('table', { name: 'What is missing' }),
+  ).toBeVisible();
   await expect(first).toContainText('not tracked');
   await expect(first.getByRole('cell').nth(1)).toHaveText('2');
   await expect(main).toContainText(

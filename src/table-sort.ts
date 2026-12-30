@@ -1,3 +1,4 @@
+import { HlmButton } from '@spartan-ng/helm/button';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import {
   LucideArrowDown,
@@ -64,8 +65,14 @@ export class TableSort {
 
 @Component({
   selector: 'nabs-sort-heading',
-  imports: [LucideArrowUp, LucideArrowDown, LucideArrowUpDown],
-  template: `<button type="button" (click)="order().toggle(column())">
+  imports: [HlmButton, LucideArrowUp, LucideArrowDown, LucideArrowUpDown],
+  template: `<button
+    hlmBtn
+    variant="ghost"
+    size="xs"
+    type="button"
+    (click)="order().toggle(column())"
+  >
     <ng-content />
     @switch (order().direction(column())) {
       @case ('ascending') {

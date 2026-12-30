@@ -97,6 +97,7 @@ export const receiptOrder = (
 
 const progressLabels: Record<string, Message> = {
   procurement: 'salesOrderProgressParts',
+  production: 'salesOrderProgressParts',
   shipment: 'salesOrderProgressShipped',
 };
 

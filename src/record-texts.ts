@@ -120,6 +120,11 @@ const en: Record<string, string> = {
   'sales-order.reason.date-unchecked':
     'Whether the delivery date holds could not be checked.',
   'sales-order.reason.date-unchecked#short': 'Date not checked',
+  'sales-order.reason.work-after-due':
+    'The work steps end on {ready_date}, too late for the delivery date {due_date}.',
+  'sales-order.reason.work-after-due#short': 'Work too late',
+  'sales-order.reason.work-after-due#next':
+    'Bring the work forward or agree a new date with the customer.',
   'sales-order.reason.late': 'The delivery date {due_date} has passed.',
   'sales-order.reason.late#short': 'Overdue',
   'sales-order.reason.late#next':
@@ -158,6 +163,10 @@ const en: Record<string, string> = {
     'Propose {ready_date} as the new delivery date to the customer, or ask {supplier?#|the supplier} to deliver {part} earlier.',
   'sales-order.next.propose-new-date':
     'Propose {ready_date} as the new delivery date to the customer.',
+  'sales-order.next.advance-work':
+    'Bring the work forward, or agree a later delivery date with the customer.',
+  'sales-order.next.finish-work':
+    'Build the order and report the finished pieces.',
   'sales-order.next.ship': 'Ship the order: all parts are there.',
   'sales-order.next.do-service': 'Do “{service}” and mark it done.',
   'sales-order.next.invoice': 'Invoice what was delivered or done.',
@@ -384,6 +393,11 @@ const de: Record<string, string> = {
   'sales-order.reason.date-unchecked':
     'Ob der Liefertermin hält, ließ sich nicht prüfen.',
   'sales-order.reason.date-unchecked#short': 'Termin nicht prüfbar',
+  'sales-order.reason.work-after-due':
+    'Die Arbeitsschritte enden am {ready_date}, zu spät für den Liefertermin {due_date}.',
+  'sales-order.reason.work-after-due#short': 'Arbeit zu spät',
+  'sales-order.reason.work-after-due#next':
+    'Arbeit vorziehen oder mit dem Kunden einen neuen Termin vereinbaren.',
   'sales-order.reason.late': 'Der Liefertermin {due_date} ist überschritten.',
   'sales-order.reason.late#short': 'Termin überschritten',
   'sales-order.reason.late#next':
@@ -421,6 +435,10 @@ const de: Record<string, string> = {
     'Dem Kunden den {ready_date} als neuen Liefertermin vorschlagen oder {supplier?#|den Lieferanten} bitten, {part} früher zu liefern.',
   'sales-order.next.propose-new-date':
     'Dem Kunden den {ready_date} als neuen Liefertermin vorschlagen.',
+  'sales-order.next.advance-work':
+    'Arbeit vorziehen oder mit dem Kunden einen späteren Liefertermin vereinbaren.',
+  'sales-order.next.finish-work':
+    'Auftrag fertigen und die fertigen Stücke melden.',
   'sales-order.next.ship': 'Auftrag versenden: alle Teile sind da.',
   'sales-order.next.do-service':
     '„{service}“ erledigen und als erledigt markieren.',

@@ -263,14 +263,28 @@
     @if (inClass()) {
       <div class="stack">
         <ng-container [ngTemplateOutlet]="basics" />
-        <details>
-          <summary class="cursor-pointer text-sm">
+        <div hlmCollapsible>
+          <button
+            hlmBtn
+            hlmCollapsibleTrigger
+            variant="ghost"
+            size="sm"
+            type="button"
+            class="group/more"
+          >
+            <svg
+              lucideChevronRight
+              aria-hidden="true"
+              class="transition-transform group-aria-expanded/more:rotate-90 motion-reduce:transition-none"
+            ></svg>
             {{ t()('classTranslations') }}
-          </summary>
-          <div class="stack mt-3">
-            <ng-container [ngTemplateOutlet]="translations" />
-          </div>
-        </details>
+          </button>
+          <hlm-collapsible-content>
+            <div class="stack mt-3">
+              <ng-container [ngTemplateOutlet]="translations" />
+            </div>
+          </hlm-collapsible-content>
+        </div>
       </div>
     } @else {
       <div class="main-column">

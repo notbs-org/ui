@@ -1,3 +1,4 @@
+import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { NgTemplateOutlet } from '@angular/common';
 import {
@@ -100,6 +101,7 @@ export class RecordHeading {
   imports: [
     ArticleVersionBadge,
     PartIcon,
+    HlmButton,
     HlmNativeSelectImports,
     ColumnChooser,
     LucideArrowDown,
@@ -226,6 +228,9 @@ export class RecordHeading {
                       <span class="card-heading">{{ column.label }}</span>
                     }
                     <button
+                      hlmBtn
+                      variant="ghost"
+                      size="xs"
                       type="button"
                       class="sort"
                       [attr.aria-label]="heading ? column.label : null"

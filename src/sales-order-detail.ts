@@ -921,57 +921,77 @@ type ReadResult = Awaited<ReturnType<typeof readSalesOrderDetail>>;
             }}</span>
           }
         </ng-template>
-        @if (saved.status === 'confirmed' && assemblyInfo(); as assemblyState) {
-          <nabs-order-assembly
-            id="sales-order-assembly"
-            [info]="assemblyState"
-            [orderId]="saved.id"
-            [orderNumber]="saved.orderNumber ?? null"
-            [primary]="nextTask() === 'assembly' && !assemble()"
-            [notice]="assemblyNotice()"
-            (changed)="assemblyNotice.set($event); retryRead()"
-          />
-        }
-        @if (
-          saved.status === 'confirmed' &&
-          hasGoods() &&
-          (saved.fulfillment || canReadShipping())
-        ) {
-          <nabs-order-shipping
-            id="sales-order-shipping"
-            [order]="saved"
-            [history]="shipmentHistory()"
-            [historyMessage]="historyMessage()"
-            (retryHistory)="retryHistory()"
-            [recorded]="lastShipment()"
-            (shipped)="afterShipment($event)"
-          />
-        }
-        @if (invoiceable() || (prebillable() && prebilling())) {
-          <nabs-order-invoicing
-            id="sales-order-invoicing"
-            [order]="saved"
-            (closed)="prebilling.set(false)"
-          />
-        }
-        @if (services().length) {
-          <nabs-order-services
-            id="sales-order-services"
-            [order]="saved"
-            (changed)="serviceDone($event)"
-          />
-        }
-        @if (saved.status !== 'draft' && hasGoods() && canReadPurchasing()) {
-          <nabs-order-purchasing
-            [orderId]="saved.id"
-            [revision]="saved.revision ?? null"
-            [cancelled]="saved.status === 'cancelled'"
-            [late]="lateSupply()"
-            [assemblable]="assemblableSkus()"
-            [assembled]="assembledSkus()"
-            (assemble)="assembleSku($event)"
-            (changed)="risk()?.reload()"
-          />
+        <!-- What the order waits for comes first; the rest keeps its order. -->
+        @for (area of areas(); track area) {
+          @switch (area) {
+            @case ('assembly') {
+              @if (
+                saved.status === 'confirmed' && assemblyInfo();
+                as assemblyState
+              ) {
+                <nabs-order-assembly
+                  id="sales-order-assembly"
+                  [info]="assemblyState"
+                  [orderId]="saved.id"
+                  [orderNumber]="saved.orderNumber ?? null"
+                  [primary]="nextTask() === 'assembly' && !assemble()"
+                  [notice]="assemblyNotice()"
+                  (changed)="assemblyNotice.set($event); retryRead()"
+                />
+              }
+            }
+            @case ('shipment') {
+              @if (
+                saved.status === 'confirmed' &&
+                hasGoods() &&
+                (saved.fulfillment || canReadShipping())
+              ) {
+                <nabs-order-shipping
+                  id="sales-order-shipping"
+                  [order]="saved"
+                  [history]="shipmentHistory()"
+                  [historyMessage]="historyMessage()"
+                  (retryHistory)="retryHistory()"
+                  [recorded]="lastShipment()"
+                  (shipped)="afterShipment($event)"
+                />
+              }
+            }
+            @case ('invoice') {
+              @if (invoiceable() || (prebillable() && prebilling())) {
+                <nabs-order-invoicing
+                  id="sales-order-invoicing"
+                  [order]="saved"
+                  (closed)="prebilling.set(false)"
+                />
+              }
+            }
+            @case ('services') {
+              @if (services().length) {
+                <nabs-order-services
+                  id="sales-order-services"
+                  [order]="saved"
+                  (changed)="serviceDone($event)"
+                />
+              }
+            }
+            @case ('reservation') {
+              @if (
+                saved.status !== 'draft' && hasGoods() && canReadPurchasing()
+              ) {
+                <nabs-order-purchasing
+                  [orderId]="saved.id"
+                  [revision]="saved.revision ?? null"
+                  [cancelled]="saved.status === 'cancelled'"
+                  [late]="lateSupply()"
+                  [assemblable]="assemblableSkus()"
+                  [assembled]="assembledSkus()"
+                  (assemble)="assembleSku($event)"
+                  (changed)="risk()?.reload()"
+                />
+              }
+            }
+          }
         }
         @if (
           saved.status === 'confirmed' && canReadSupply() && saved.line?.id;
@@ -1971,6 +1991,20 @@ export class SalesOrderDetail {
           ? 'shipment'
           : 'reservation';
     return this.tasks().find((task) => task.state === 'open')?.id;
+  });
+  protected readonly areas = computed(() => {
+    const order = [
+      'assembly',
+      'shipment',
+      'invoice',
+      'services',
+      'reservation',
+    ];
+    const current = this.nextTask();
+    return [
+      ...order.filter((area) => area === current),
+      ...order.filter((area) => area !== current),
+    ];
   });
   // Where "Check reservation" leads: the single line's reservation, or the
   // order lines with their per-line links.

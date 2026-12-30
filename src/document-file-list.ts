@@ -33,8 +33,10 @@ import { Preferences } from './preferences';
       >
         @if (previewable(document) || canDownload()) {
           <button
+            hlmBtn
+            variant="link"
             type="button"
-            class="file-name"
+            class="file-name h-auto p-0 text-start whitespace-normal"
             [attr.aria-haspopup]="previewable(document) ? 'dialog' : null"
             [attr.title]="
               t()(previewable(document) ? 'filePreview' : 'fileDownload')
@@ -132,18 +134,9 @@ import { Preferences } from './preferences';
       min-inline-size: 0;
     }
     .file-name {
-      all: unset;
-      cursor: pointer;
       font-weight: 600;
       color: var(--accent);
       overflow-wrap: anywhere;
-    }
-    button.file-name:hover {
-      text-decoration: underline;
-    }
-    button.file-name:focus-visible {
-      outline: 2px solid var(--focus);
-      outline-offset: 2px;
     }
     small {
       display: block;

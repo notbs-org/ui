@@ -337,6 +337,9 @@ function requestedArticleTerm(text: string) {
               >
                 <span class="scope-label">{{ pageLabel() }}</span>
                 <button
+                  hlmBtn
+                  variant="ghost"
+                  size="icon-xs"
                   type="button"
                   [attr.aria-label]="t()('searchLeaveScope')"
                   [title]="t()('searchLeaveScope')"
@@ -446,6 +449,9 @@ function requestedArticleTerm(text: string) {
               }
             </ng-template>
             <button
+              hlmBtn
+              variant="ghost"
+              size="xs"
               type="button"
               class="close-key"
               [title]="t()('shellClose')"
@@ -878,9 +884,6 @@ function requestedArticleTerm(text: string) {
     .close-key {
       flex: none;
       padding: var(--space-1);
-      border: 0;
-      background: none;
-      cursor: pointer;
     }
     .scope-chip {
       flex: 0 1 auto;
@@ -896,16 +899,6 @@ function requestedArticleTerm(text: string) {
     .scope-label {
       overflow: hidden;
       text-overflow: ellipsis;
-    }
-    .scope-chip button {
-      display: inline-grid;
-      place-items: center;
-      min-block-size: 1.5rem;
-      padding: 0 var(--space-1);
-      border: 0;
-      color: inherit;
-      background: transparent;
-      cursor: pointer;
     }
     .scope-chip svg {
       inline-size: 0.9rem;

@@ -1,3 +1,4 @@
+import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -39,6 +40,7 @@ const COMPONENTS: Record<string, string> = {
   imports: [
     ActionIcon,
     HlmBadge,
+    HlmButton,
     HlmDialogImports,
     HlmTableImports,
     RouterLink,
@@ -47,6 +49,8 @@ const COMPONENTS: Record<string, string> = {
   template: `
     <button
       type="button"
+      hlmBtn
+      variant="link"
       class="version-trigger"
       aria-haspopup="dialog"
       [title]="t()('buildDetails')"
@@ -62,6 +66,8 @@ const COMPONENTS: Record<string, string> = {
     @if (outdated()) {
       <button
         type="button"
+        hlmBtn
+        variant="link"
         class="version-trigger"
         [title]="t()('versionReloadHint')"
         (click)="reload()"
@@ -204,16 +210,13 @@ const COMPONENTS: Record<string, string> = {
   `,
   styles: `
     .version-trigger {
-      min-block-size: 0;
+      block-size: auto;
       padding: 0;
-      border: 0;
       color: inherit;
-      background: transparent;
       font: inherit;
       font-weight: 400;
       text-decoration: underline dotted;
       text-underline-offset: 0.2em;
-      cursor: pointer;
     }
 
     .dialog-brand {

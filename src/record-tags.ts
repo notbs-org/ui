@@ -45,14 +45,17 @@ const tones: Record<TagColor, string> = {
 /** The record's tags as chips; a click searches everything with that tag. */
 @Component({
   selector: 'nabs-tag-chips',
-  imports: [HlmBadge],
+  imports: [HlmBadge, HlmButton],
   template: `
     @for (tag of tags(); track tag) {
       <!-- On a phone the button is larger than the chip it holds. -->
       <button
         type="button"
+        hlmBtn
+        variant="ghost"
+        size="xs"
         data-slot="badge-action"
-        class="inline-flex cursor-pointer items-center rounded-full border-0 p-0"
+        class="h-auto rounded-full p-0"
         [title]="t()('tagSearch')"
         (click)="$event.stopPropagation(); search.open('#' + tag)"
       >
@@ -83,8 +86,11 @@ export class TagChips {
         <span hlmBadge variant="secondary" [class]="tone(tag)">
           <button
             type="button"
+            hlmBtn
+            variant="ghost"
+            size="xs"
             data-slot="badge-action"
-            class="cursor-pointer border-0 p-0"
+            class="h-auto p-0"
             [title]="t()('tagSearch')"
             (click)="search.open('#' + tag)"
           >
@@ -93,8 +99,11 @@ export class TagChips {
           @if (canAssign()) {
             <button
               type="button"
+              hlmBtn
+              variant="ghost"
+              size="xs"
               data-slot="badge-action"
-              class="-my-1 -me-2 inline-grid size-6 cursor-pointer place-items-center rounded-full border-0 p-0 opacity-60 hover:opacity-100"
+              class="-my-1 -me-2 size-6 rounded-full p-0 opacity-60 hover:opacity-100"
               [attr.aria-label]="t()('tagRemove') + ' ' + tag"
               [title]="t()('tagRemove')"
               [disabled]="busy()"

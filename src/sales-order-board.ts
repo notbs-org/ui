@@ -49,6 +49,9 @@ export function heldUpBy(item: RecordStage): ReadonlySet<Area> {
       case 'sales-order.reason.assembly-after-due':
         areas.add(reason.params['own_build'] ? 'assembly' : 'purchasing');
         break;
+      case 'sales-order.reason.work-after-due':
+        areas.add('assembly');
+        break;
       case 'sales-order.reason.late':
         areas.add(item.stage === 'shipment' ? 'warehouse' : 'sales');
         break;

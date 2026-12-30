@@ -189,6 +189,12 @@ function seed() {
         updated_at: '2026-11-01T09:00:00Z',
         offer: offer('FIX-D', '1', '10.00'),
         ...issuance('SQ-00000003', 2, '2026-11-15T00:00:00Z'),
+        draft: {
+          version: 2,
+          offer: offer('FIX-D', '2', '20.00'),
+          created_at: '2026-12-02T09:00:00Z',
+          created_by: actor,
+        },
       },
     ].map((row) => [row.id, row]),
   );
@@ -490,6 +496,10 @@ test('Quotation directory lists owner states, searches loaded rows and opens rec
   await expect(rows.first()).toContainText('SQ-00000003');
   await total.press('Enter');
   await expect(rows.first()).toContainText('SQ-00000002');
+  // The next version is written while the old one still stands.
+  const replaced = rows.filter({ hasText: 'SQ-00000003' });
+  await expect(replaced).toContainText('EUR 10.00');
+  await expect(replaced).toContainText('New draft V2');
   const validity = table.getByRole('button', { name: 'Valid until' });
   await validity.click();
   await expect(rows.last()).toContainText('Draft quotation');

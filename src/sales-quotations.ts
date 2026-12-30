@@ -204,6 +204,15 @@ type Loaded =
                 <nabs-status-label [tone]="state.tone" [icon]="state.icon">{{
                   t()(state.label)
                 }}</nabs-status-label>
+                <!-- Amount and validity are those of the issued version. -->
+                @if (item.draft; as next) {
+                  <nabs-status-label [icon]="quotations.draft.icon">{{
+                    t()('quotationNextDraft').replace(
+                      '{version}',
+                      '' + next.version
+                    )
+                  }}</nabs-status-label>
+                }
               </ng-template>
             </nabs-record-list>
           } @else {

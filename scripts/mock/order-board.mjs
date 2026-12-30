@@ -2,7 +2,7 @@ import { syntheticPdf } from './quotations.mjs';
 
 // The order flow board and order files (core#821, ui#520) for a
 // company with its own production: twelve customer orders across the
-// stages Sales reports, two at risk and one blocked, with merged timelines
+// stages Sales reports, three at risk and one blocked, with merged timelines
 // from Sales, Procurement, Inventory (goods receipts) and Documents (mail and
 // linked documents), and the next step Sales suggests (core#835). Dates
 // follow today. Names, addresses and numbers are synthetic.
@@ -295,6 +295,21 @@ export function createOrderBoardScenario(
     text: `Ask Vellmar Pneumatik to deliver ${valveOrder.number} by ${date(8)} instead of ${date(10)}, or agree a later delivery date with the customer`,
     record: valveOrder,
   };
+  const work = byNumber('SO-00000145');
+  work.item.severity = 'at_risk';
+  work.item.reasons = [
+    {
+      severity: 'at_risk',
+      key: 'sales-order.reason.work-after-due',
+      params: { ready_date: date(14), due_date: date(12) },
+      text: `The work ends on ${date(14)}, too late for the delivery date ${date(12)}`,
+    },
+  ];
+  work.item.next_step = {
+    key: 'sales-order.next.advance-work',
+    params: { ready_date: date(14), due_date: date(12) },
+    text: `Bring the work forward, or agree a later delivery date with the customer: it ends on ${date(14)}, delivery is on ${date(12)}`,
+  };
   const late = byNumber('SO-00000147');
   late.item.severity = 'at_risk';
   late.item.reasons = [
@@ -313,6 +328,10 @@ export function createOrderBoardScenario(
   // The stage's own step where nothing is pressing, as Sales derives it.
   const stageSteps = {
     received: ['confirm', 'Confirm the order'],
+    production: [
+      'finish-work',
+      'Build the order and report the finished pieces',
+    ],
     shipment: ['ship', 'Ship the order: every part is there'],
   };
   for (const { item } of orders) {

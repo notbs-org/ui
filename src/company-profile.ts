@@ -570,8 +570,9 @@ const groupClass = 'grid min-w-0 gap-3 @md:grid-cols-2';
                 }}</label>
                 <input
                   id="company-accent"
+                  hlmInput
                   type="color"
-                  class="h-9 w-16 cursor-pointer rounded-md border bg-transparent p-1"
+                  class="h-9 w-16 cursor-pointer p-1"
                   formControlName="accent_color"
                 />
               </p>

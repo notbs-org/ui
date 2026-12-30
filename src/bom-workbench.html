@@ -302,7 +302,14 @@
                 <tr hlmTr>
                   <th hlmTh scope="col" class="pos">{{ t()('bwPosition') }}</th>
                   <th hlmTh scope="col" [attr.aria-sort]="ariaSort('sku')">
-                    <button type="button" class="sort" (click)="sortBy('sku')">
+                    <button
+                      hlmBtn
+                      variant="ghost"
+                      size="xs"
+                      type="button"
+                      class="sort"
+                      (click)="sortBy('sku')"
+                    >
                       {{ t()('bwArticle') }}
                       <svg lucideArrowUpDown aria-hidden="true"></svg>
                     </button>
@@ -322,6 +329,9 @@
                       [attr.aria-sort]="ariaSort('cost')"
                     >
                       <button
+                        hlmBtn
+                        variant="ghost"
+                        size="xs"
                         type="button"
                         class="sort"
                         (click)="sortBy('cost')"

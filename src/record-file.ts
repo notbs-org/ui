@@ -394,8 +394,10 @@ const initials = (name: string) =>
                   <li class="flex flex-wrap items-center gap-x-3 gap-y-1">
                     @if (file.href || file.documentId) {
                       <button
+                        hlmBtn
+                        variant="link"
                         type="button"
-                        class="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 font-medium text-primary underline-offset-4 hover:underline"
+                        class="h-auto p-0 whitespace-normal"
                         (click)="attachment.emit(file)"
                       >
                         <svg
