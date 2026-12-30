@@ -138,7 +138,8 @@ export const workloadEn = {
   machineGroupServiceRemove: 'Remove {sku}',
   machineGroupServiceTaken: '{sku} already belongs to {name}.',
   machineGroupOther: 'Other hours for a while',
-  machineGroupOtherHint: 'Maintenance, holidays or overtime.',
+  machineGroupOtherHint:
+    'Maintenance, holidays or overtime. A closed weekend in between stays closed.',
   machineGroupOtherAdd: 'Add period',
   machineGroupOtherFrom: 'From',
   machineGroupOtherThrough: 'Through',
@@ -301,7 +302,8 @@ export const workloadDe = {
   machineGroupServiceRemove: '{sku} entfernen',
   machineGroupServiceTaken: '{sku} gehört schon zu {name}.',
   machineGroupOther: 'Vorübergehend andere Stunden',
-  machineGroupOtherHint: 'Wartung, Betriebsferien oder Überstunden.',
+  machineGroupOtherHint:
+    'Wartung, Betriebsferien oder Überstunden. Ein freies Wochenende dazwischen bleibt frei.',
   machineGroupOtherAdd: 'Zeitraum hinzufügen',
   machineGroupOtherFrom: 'Von',
   machineGroupOtherThrough: 'Bis',
