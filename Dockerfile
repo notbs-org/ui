@@ -15,15 +15,16 @@ RUN NABS_UI_GIT_SHA="$NABS_UI_GIT_SHA" NABS_UI_BUILT_AT="$NABS_UI_BUILT_AT" \
     && chmod -R a+rX /workspace/dist/workspace/browser
 
 FROM nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
-# Remove this upgrade layer when the reviewed base contains the Alpine fixes.
+# Remove this upgrade layer when the reviewed base contains the Alpine fixes. Alpine keeps only the
+# newest build of a package, so these are the oldest builds that are good enough.
 USER root
 RUN apk add --no-cache \
-    brotli-libs=1.2.1-r0 \
+    "brotli-libs>=1.2.1-r0" \
     "busybox>=1.37.0-r35" "busybox-binsh>=1.37.0-r35" "ssl_client>=1.37.0-r35" \
-    curl=8.23.0-r0 libcurl=8.23.0-r0 \
-    libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 \
-    libexpat=2.11.0-r0 libxml2=2.13.9-r5 libxslt=1.1.43-r4 \
-    musl=1.2.6-r3 musl-utils=1.2.6-r3 zlib=1.4-r0 \
+    "curl>=8.23.0-r0" "libcurl>=8.23.0-r0" \
+    "libcrypto3>=3.5.10-r0" "libssl3>=3.5.10-r0" \
+    "libexpat>=2.11.0-r0" "libxml2>=2.13.9-r5" "libxslt>=1.1.43-r4" \
+    "musl>=1.2.6-r3" "musl-utils>=1.2.6-r3" "zlib>=1.4-r0" \
     && mkdir -p -m 0755 /etc/nabs/public
 LABEL org.opencontainers.image.title="Not Another Business System Workspace UI" \
       org.opencontainers.image.source="https://github.com/notbs-org/ui" \
