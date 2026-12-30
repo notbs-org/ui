@@ -458,6 +458,12 @@ test('fixture: a shipment sends the confirmed quantities, repeats the same comma
 
   await first.fill('3');
   await panel.getByRole('button', { name: /^Deliver now \(\d+ EA\)$/ }).click();
+  await expect(panel).toContainText(
+    'Linear module (NM-1000 / A): 0 to 2 whole pieces are ready.',
+  );
+  await expect(first).toBeFocused();
+  await first.fill('0');
+  await panel.getByRole('button', { name: /^Deliver now/ }).click();
   await expect(panel).toContainText('at least one piece in total');
   expect(state.posts).toEqual([]);
 

@@ -32,6 +32,7 @@ import {
   customerTerms,
   InvoiceTerms,
   InvoiceTermsFields,
+  termsProblems,
   previewedLines,
 } from './invoice-terms';
 import type { Message } from './messages';
@@ -472,6 +473,13 @@ export class RecurringInvoiceDetail {
   private lifetime = new AbortController();
 
   constructor() {
+    // Corrected terms need no hint any more.
+    effect(() => {
+      if (this.terms.input())
+        this.message.update((notice) =>
+          notice && termsProblems.includes(notice.key) ? null : notice,
+        );
+    });
     effect((onCleanup) => {
       const id = this.params().get('recurringId') ?? '';
       this.api.scopedContext();

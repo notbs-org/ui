@@ -305,12 +305,36 @@ test('fixture: the order board shows the owner columns and opens the order file'
 
 const documentId = '4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c';
 const receiptId = '3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b';
+const laterReceiptId = '3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6c';
+const receiptEntry = {
+  id: `goods-receipt:${laterReceiptId}:received`,
+  at: '2026-12-16T15:20:00Z',
+  record: { kind: 'goods-receipt', id: laterReceiptId },
+  source: 'user',
+  title: {
+    key: 'goods-receipt.received',
+    params: {
+      purchase_order: 'PO-00000007',
+      lines: '2 x BRG-6204',
+      complete: 'true',
+    },
+    text: 'Goods received for PO-00000007: 2 x BRG-6204',
+  },
+  refs: [purchase, { kind: 'sales-order', id: orderId }],
+  attachments: [],
+  severity: 'info',
+};
 const grantId = '5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d';
 const signedPdf = Buffer.from('%PDF-1.4\n% synthetic signed order\n%%EOF\n');
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 const linkedFile = {
   ...file,
+  links: [receiptId, laterReceiptId].map((id) => ({
+    record: { kind: 'goods-receipt', id },
+    timeline: `/v1/inventory/timeline/goods-receipt/${id}`,
+  })),
   entries: [
+    receiptEntry,
     {
       id: `goods-receipt:${receiptId}:received`,
       at: '2026-12-16T14:05:00Z',
@@ -581,6 +605,13 @@ test('fixture: the order file shows the next step, goods receipts and linked doc
     'Wareneingang zu PO-00000007 (Teillieferung)',
   );
   await expect(timeline).toContainText('4 x BRG-6204, davon 4 reserviert');
+  // Two deliveries of one purchase order are told apart by their time.
+  for (const minutes of ['05', '20'])
+    await expect(
+      main.getByRole('listitem').filter({
+        hasText: new RegExp(`^\\s*Wareneingang\\s*PO-00000007.*\\d:${minutes}`),
+      }),
+    ).toHaveCount(1);
   await expect(timeline).toContainText('Dokument hinzugefügt: Signed order');
 
   // Colours are read once transitions (a tab switch) have finished.

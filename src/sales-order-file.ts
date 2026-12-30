@@ -72,6 +72,7 @@ import { joinCompletions, timelineItems } from './record-timeline';
 import { readSalesOrderDetail, salesOrdersRoute } from './sales-api';
 import {
   receiptOrder,
+  receivedAt,
   salesOrderBoardRoute,
   salesOrderFilePath,
   salesOrderStagePath,
@@ -544,6 +545,9 @@ export class SalesOrderFile {
     // The calculation belongs to the quotation the order comes from.
     const calculation =
       typeof costs === 'object' && costs.planned && costs.quotation;
+    const receipts = file.links.filter(
+      ({ record }) => record.kind === 'goods-receipt',
+    ).length;
     const links: FileLink[] = file.links.map((link) => ({
       key: `${link.record.kind}:${link.record.id}`,
       kind: link.record.kind,
@@ -556,6 +560,10 @@ export class SalesOrderFile {
           : null,
         link.record.kind === 'goods-receipt'
           ? receiptOrder(file, link.record.id)
+          : null,
+        // A second delivery of one purchase order has the same number.
+        link.record.kind === 'goods-receipt' && receipts > 1
+          ? receivedAt(file, link.record.id, this.format().instant)
           : null,
         link.state ? recordState(locale, link.state) : null,
       ]

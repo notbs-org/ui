@@ -36,7 +36,11 @@ import {
   previewedTotal,
   totalChanged,
 } from './invoice-preview';
-import { InvoiceTerms, InvoiceTermsFields } from './invoice-terms';
+import {
+  InvoiceTerms,
+  InvoiceTermsFields,
+  termsProblems,
+} from './invoice-terms';
 import type { Message } from './messages';
 import { refusalText, type Refusal } from './refusal';
 import type { OwnerFailure, OwnerWrite } from './owner-client';
@@ -490,6 +494,13 @@ export class OrderInvoicing {
             ? other.disable({ emitEvent: false })
             : other.enable({ emitEvent: false }),
         );
+    // Corrected terms need no hint any more.
+    effect(() => {
+      if (this.terms.input())
+        this.message.update((message) =>
+          message && termsProblems.includes(message) ? null : message,
+        );
+    });
     // A new order revision or scope starts a fresh choice.
     effect(() => {
       this.order();

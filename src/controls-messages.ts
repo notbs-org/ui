@@ -5,6 +5,7 @@ export const controlsEn = {
   datePlaceholder: 'YYYY-MM-DD',
   datePreviousMonth: 'Previous month',
   dateNextMonth: 'Next month',
+  dateMissing: 'The calendar has no such day.',
   dateInvalid:
     'Write the date as 2027-01-31 or 270131 (year, month, day), or pick it in the calendar.',
   exportTable: 'Export',
@@ -33,6 +34,7 @@ export const controlsDe: Record<keyof typeof controlsEn, string> = {
   datePlaceholder: 'TT.MM.JJJJ',
   datePreviousMonth: 'Vorheriger Monat',
   dateNextMonth: 'Nächster Monat',
+  dateMissing: 'Diesen Tag gibt es im Kalender nicht.',
   dateInvalid:
     'Schreib das Datum wie 31.01.2027 oder 310127, oder wähle es im Kalender.',
   exportTable: 'Exportieren',

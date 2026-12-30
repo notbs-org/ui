@@ -68,16 +68,32 @@ export const salesRecordRoute =
     return mailRecordLink({ ...record, number: record.number ?? null }, scope);
   };
 
+const receiptEntry = (
+  file: Pick<Timeline, 'entries'> | undefined,
+  receipt: string,
+) =>
+  file?.entries.find(
+    ({ record }) => record.kind === 'goods-receipt' && record.id === receipt,
+  );
+
+/** When the goods receipt was booked. */
+export const receivedAt = (
+  file: Pick<Timeline, 'entries'>,
+  receipt: string,
+  format: (instant: string) => string,
+) => {
+  const at = receiptEntry(file, receipt)?.at;
+  return at ? format(at) : null;
+};
+
 /** The number of the purchase order a goods receipt in the file belongs to. */
 export const receiptOrder = (
   file: Pick<Timeline, 'entries'> | undefined,
   receipt: string,
 ) =>
-  file?.entries
-    .find(
-      ({ record }) => record.kind === 'goods-receipt' && record.id === receipt,
-    )
-    ?.refs.find(({ kind }) => kind === 'order-purchase-order')?.number;
+  receiptEntry(file, receipt)?.refs.find(
+    ({ kind }) => kind === 'order-purchase-order',
+  )?.number;
 
 const progressLabels: Record<string, Message> = {
   procurement: 'salesOrderProgressParts',

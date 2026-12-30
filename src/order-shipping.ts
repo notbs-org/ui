@@ -23,6 +23,7 @@ import { ArticleApi } from './article-api';
 import { deliveredUnitRead, deliveredUnitsRoute } from './delivered-unit-api';
 import { RecordLink } from './record-link';
 import { recordScopeQuery } from './record-links';
+import { focusField } from './entry-problem';
 import type { Message } from './messages';
 import { refusalText, type Refusal } from './refusal';
 import {
@@ -360,6 +361,9 @@ const maxSerials = 200;
                     hlmInput
                     inputmode="numeric"
                     autocomplete="off"
+                    [id]="
+                      'order-shipping-quantity-' + current.lines.indexOf(line)
+                    "
                     [attr.aria-label]="
                       t()('orderShippingQuantity').replace(
                         '{line}',
@@ -496,7 +500,10 @@ const maxSerials = 200;
               [message]="
                 panelMessage()
                   ? (panelRefusal() ??
-                    t()(panelMessage()!).replace('{serial}', takenSerial()))
+                    t()(panelMessage()!)
+                      .replace('{serial}', takenSerial())
+                      .replace('{line}', tooMany().line)
+                      .replace('{max}', tooMany().max))
                   : ''
               "
             />
@@ -686,6 +693,8 @@ export class OrderShipping {
   protected readonly panelOpen = signal(false);
   protected readonly shippable = signal<OrderShipments | null>(null);
   protected readonly panelMessage = signal<Message | null>(null);
+  /** The line with a quantity that cannot be shipped, and what can. */
+  protected readonly tooMany = signal({ line: '', max: '' });
   // Why Inventory refused the shipment; a new message clears it.
   private readonly refusal = linkedSignal<Message | null, Refusal | null>({
     source: this.panelMessage,
@@ -877,8 +886,14 @@ export class OrderShipping {
     const seen = new Set<string>();
     for (const [index, line] of current.lines.entries()) {
       const value = this.quantities.at(index).value.trim();
-      if (!/^(?:0|[1-9]\d{0,6})$/.test(value) || +value > +line.ready)
-        return 'orderShippingInvalidQuantity';
+      if (!/^(?:0|[1-9]\d{0,6})$/.test(value) || +value > +line.ready) {
+        this.tooMany.set({
+          line: this.lineName(line.lineId),
+          max: this.format().amount(+line.ready, 'EA'),
+        });
+        focusField(`order-shipping-quantity-${index}`);
+        return 'orderShippingUpTo';
+      }
       if (value === '0') continue;
       const shelf = this.shelves.at(index)?.value || undefined;
       if (!line.serialNumbered) {

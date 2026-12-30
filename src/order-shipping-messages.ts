@@ -38,6 +38,7 @@ export const orderShippingEn = {
     'Enter what leaves the warehouse now, shipped or handed over at the counter. Lines left at 0 stay in stock.',
   orderShippingQuantity: 'Quantity for {line}',
   orderShippingNothingReady: 'No reserved stock is ready for delivery.',
+  orderShippingUpTo: '{line}: 0 to {max} whole pieces are ready.',
   orderShippingInvalidQuantity:
     'Enter whole pieces from 0 up to the ready quantity, and at least one piece in total.',
   orderShippingConfirm: 'Deliver now ({count} EA)',
@@ -113,6 +114,7 @@ export const orderShippingDe: Record<keyof typeof orderShippingEn, string> = {
     'Gib ein, was jetzt das Lager verlässt, per Versand oder an der Theke. Positionen mit 0 bleiben im Lager.',
   orderShippingQuantity: 'Menge für {line}',
   orderShippingNothingReady: 'Kein reservierter Bestand ist lieferbereit.',
+  orderShippingUpTo: '{line}: 0 bis {max} ganze Stück sind lieferbereit.',
   orderShippingInvalidQuantity:
     'Gib ganze Stück von 0 bis zur lieferbereiten Menge ein, insgesamt mindestens ein Stück.',
   orderShippingConfirm: 'Jetzt ausliefern ({count} Stück)',

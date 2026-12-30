@@ -28,6 +28,7 @@ import {
   shownCashDiscount,
 } from './cash-discount-fields';
 import { focusField } from './entry-problem';
+import { typedDecimal } from './typed-number';
 import type { PreviewState } from './invoice-preview';
 import type { Message } from './messages';
 import { readPartner } from './partner-api';
@@ -59,6 +60,11 @@ const isCase = (value: string): value is TaxFreeCase =>
   taxFreeCases.includes(value as TaxFreeCase);
 
 /** The payment days, cash discount and VAT a person chooses for an invoice. */
+export const termsProblems: readonly Message[] = [
+  'invoiceIssueInvalid',
+  'cashDiscountInvalid',
+];
+
 export class InvoiceTerms {
   private readonly german = inject(Preferences).german;
   private readonly destroyed = inject(DestroyRef);
@@ -98,9 +104,10 @@ export class InvoiceTerms {
       focusField(`${prefix}-days`);
       return 'invoiceIssueInvalid';
     }
-    const { percent, days } = this.discount.getRawValue();
+    const typed = this.discount.getRawValue().percent;
+    const percent = Number(typedDecimal(typed, this.german(), 2));
     focusField(
-      `${prefix}-discount-${percent.trim() && !days.trim() ? 'days' : 'percent'}`,
+      `${prefix}-discount-${percent > 0 && percent < 100 ? 'days' : 'percent'}`,
     );
     return 'cashDiscountInvalid';
   }

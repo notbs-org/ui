@@ -287,6 +287,9 @@ test('fixture: work is dragged onto a day and kept as a favourite', async ({
   await day.fill('1331');
   await day.press('Tab');
   await expect(box).toContainText('Write the date as');
+  await day.fill('2026-02-31');
+  await day.press('Tab');
+  await expect(box).toContainText('The calendar has no such day.');
   await page.keyboard.press('Escape');
 
   // On a phone: choose the day, tap the work.

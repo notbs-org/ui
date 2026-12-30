@@ -144,7 +144,7 @@ const germanDay = (date: Date) =>
         role="alert"
         [id]="inputId() + '-unreadable'"
       >
-        {{ t()('dateInvalid') }}
+        {{ t()(missingDay() ? 'dateMissing' : 'dateInvalid') }}
       </p>
     }
   `,
@@ -166,6 +166,8 @@ export class DateField implements ControlValueAccessor, Validator {
 
   /** Something is typed that is no day. */
   protected readonly unreadable = signal(false);
+  /** It reads like a day, but the calendar has none: 31.02.2027. */
+  protected readonly missingDay = signal(false);
   protected readonly describedby = computed(
     () =>
       [
@@ -240,6 +242,11 @@ export class DateField implements ControlValueAccessor, Validator {
     const field = this.host.nativeElement.querySelector('input');
     const text = field?.value.trim() ?? '';
     this.unreadable.set(!!text && !parseDay(text));
+    this.missingDay.set(
+      /^(\d{1,2}\.\d{1,2}\.(\d{4}|\d{2})|\d{4}-\d{1,2}-\d{1,2}|\d{6}|\d{8})$/.test(
+        text,
+      ),
+    );
     this.onValidity();
   }
 

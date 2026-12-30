@@ -440,8 +440,18 @@ test('fixture: a part of an order is billed before the delivery', async ({
   await expect(form.getByLabel('or amount net (EUR)')).toBeDisabled();
   await expect(form).toContainText('more than the order still has to bill');
   await form.getByLabel('% of the order').fill('30');
+  // The rate is right, only the period is longer than the payment term.
+  await form.getByLabel('Cash discount in %').fill('2');
+  await form.getByLabel('Discount period in days').fill('366');
+  await issue.click();
+  await expect(form.getByLabel('Discount period in days')).toBeFocused();
+  const hint = form
+    .locator('nabs-feedback')
+    .filter({ hasText: 'no more than the payment term' });
+  await expect(hint).toBeVisible();
   await form.getByLabel('Cash discount in %').fill('');
   await form.getByLabel('Discount period in days').fill('');
+  await expect(hint).toHaveCount(0);
   await expect(form).toContainText(
     /The customer pays, incl\. VAT\s*EUR\s71\.40/,
   );
