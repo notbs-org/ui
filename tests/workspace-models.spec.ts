@@ -61,7 +61,6 @@ const effective = {
     state: 'known',
     month: '2026-12',
     limit: '20.000000',
-    demo_ceiling: '20.000000',
     spent: '16.000000',
     reserved: '0.000001',
     available: '3.999999',
@@ -240,7 +239,6 @@ test('fixture: scope changes discard a pending read and distinguish denial and u
             budget: {
               currency: 'EUR',
               limit: '20.000000',
-              demo_ceiling: null,
               state: 'unknown',
               reason: 'ledger_unsettled',
             },

@@ -104,7 +104,6 @@ export function effectiveModelStatus(policy) {
         currency: 'EUR',
         state: 'not_configured',
         limit: null,
-        demo_ceiling: null,
       },
     },
   };

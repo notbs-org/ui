@@ -264,10 +264,6 @@
                   }}
                 </dd>
               }
-              @if (budget.demoCeiling !== null) {
-                <dt>{{ t()('aiModelsDemoCeiling') }}</dt>
-                <dd>{{ euro(budget.demoCeiling) }}</dd>
-              }
               @if (budget.state === 'known') {
                 <dt>{{ t()('aiModelsMonth') }}</dt>
                 <dd>{{ budget.month }}</dd>

@@ -83,7 +83,6 @@ export type ModelPolicyWriteResult =
 type ExactAmount = `${number}`;
 type Budget = {
   limit: ExactAmount | null;
-  demoCeiling: ExactAmount | null;
 } & (
   | {
       state: 'known';
@@ -171,7 +170,6 @@ function decodeBudget(value: unknown): Budget | undefined {
   const {
     currency,
     limit,
-    demo_ceiling: demoCeiling,
     state,
     month,
     spent,
@@ -180,12 +178,7 @@ function decodeBudget(value: unknown): Budget | undefined {
     warning,
     reason,
   } = value;
-  if (
-    currency !== 'EUR' ||
-    (limit !== null && !amount(limit)) ||
-    (demoCeiling !== null && !amount(demoCeiling))
-  )
-    return;
+  if (currency !== 'EUR' || (limit !== null && !amount(limit))) return;
   if (state === 'known') {
     if (
       'reason' in value ||
@@ -199,7 +192,6 @@ function decodeBudget(value: unknown): Budget | undefined {
       return;
     return {
       limit,
-      demoCeiling,
       state,
       month,
       spent,
@@ -215,9 +207,9 @@ function decodeBudget(value: unknown): Budget | undefined {
   )
     return;
   if (state === 'unknown' && oneOf(reason, budgetReasons))
-    return { limit, demoCeiling, state, reason };
+    return { limit, state, reason };
   if (state === 'not_configured' && !('reason' in value))
-    return { limit, demoCeiling, state };
+    return { limit, state };
   return;
 }
 
