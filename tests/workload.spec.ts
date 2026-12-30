@@ -574,15 +574,21 @@ test('fixture: ways are tried out, compared and one is taken over', async ({
   await box.getByLabel('Hours a day, per machine').fill('30');
   await box.getByRole('button', { name: 'Add hours' }).click();
   await expect(box).toContainText('More than 0 and up to 24 hours.');
+  // The same hours for two weeks in one go; one of them is taken out again.
+  await box.getByLabel('Until').selectOption({ label: 'Week 53' });
   await box.getByLabel('Hours a day, per machine').fill('6');
   expect(
     (await new AxeBuilder({ page }).include('[role=dialog]').analyze())
       .violations,
   ).toEqual([]);
   await box.getByRole('button', { name: 'Add hours' }).click();
+  const saturdays = main.getByRole('button', { name: /^Remove Sat 6/ });
+  await expect(saturdays).toHaveCount(2);
+  await saturdays.last().click();
+  await expect(saturdays).toHaveCount(1);
   await expect(
-    main.getByRole('button', { name: /^Remove Sat 6/ }),
-  ).toBeVisible();
+    effect.getByRole('columnheader', { name: /Way B/ }),
+  ).toContainText(/\d+ (earlier|later), \d+.+ in all/);
   await expect(effect.getByRole('columnheader')).toHaveCount(5);
   await expect(effect.getByRole('row', { name: /AN-00000031/ })).toBeVisible();
   if (process.env['SHOT'])

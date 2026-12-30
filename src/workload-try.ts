@@ -232,6 +232,39 @@ export class WorkloadTry {
     job.kind === 'quotation' && job.steps_from !== 'person';
   protected readonly late = (work: Workload | null) =>
     (work?.jobs ?? []).filter((job) => job.late && !this.offered(job)).length;
+  /** How many orders are done on another day than now, and by how many days:
+   * a way can help although no order gets in time by it. */
+  protected gain({ result }: Way) {
+    const t = this.t();
+    const told = new Intl.NumberFormat(this.preferences.locale(), {
+      style: 'unit',
+      unit: 'day',
+      unitDisplay: 'long',
+    });
+    const before = new Map(
+      this.now()?.jobs.map(({ id, ready }) => [id, ready]),
+    );
+    const days = (result?.jobs ?? []).flatMap((job) => {
+      const [was, is] = [before.get(job.id), job.ready];
+      const by = was && is ? (Date.parse(was) - Date.parse(is)) / 86400000 : 0;
+      return job.kind === 'order' && by ? [by] : [];
+    });
+    return (['workloadTryEarlier', 'workloadTryLater'] as const).flatMap(
+      (key) => {
+        const own = days.filter(
+          (by) => by > 0 === (key === 'workloadTryEarlier'),
+        );
+        const sum = own.reduce((all, by) => all + Math.abs(by), 0);
+        return own.length
+          ? [
+              t(key)
+                .replace('{count}', String(own.length))
+                .replace('{days}', told.format(sum)),
+            ]
+          : [];
+      },
+    );
+  }
   protected readonly changed = (way: Way) =>
     way.moved.length + way.hours.length > 0;
   protected readonly full = computed(() => this.ways().length === names.length);
@@ -240,7 +273,7 @@ export class WorkloadTry {
   protected readonly effect = computed(() => {
     const now = this.now();
     const ways = this.ways();
-    return (now?.jobs ?? []).flatMap((job) => {
+    const rows = (now?.jobs ?? []).flatMap((job) => {
       const told = ways.map(
         ({ result }) => result?.jobs.find(({ id }) => id === job.id) ?? job,
       );
@@ -260,6 +293,10 @@ export class WorkloadTry {
           ]
         : [];
     });
+    // First what a way changes, then what stays too late.
+    const other = (row: (typeof rows)[number]) =>
+      row.columns.some((own) => own.other || own.late !== row.job.late);
+    return [...rows.filter(other), ...rows.filter((row) => !other(row))];
   });
 
   protected pick(name: unknown) {
@@ -386,6 +423,7 @@ export class WorkloadTry {
   } | null>(null);
   protected readonly extra = new FormGroup({
     when: text('saturday'),
+    until: text(),
     hours: text(),
   });
   protected readonly extraProblem = signal<Message | null>(null);
@@ -397,38 +435,44 @@ export class WorkloadTry {
   ) {
     this.place.set({ group, week });
     this.extraProblem.set(null);
-    this.extra.reset({ when: 'saturday', hours: '8' });
+    this.extra.reset({ when: 'saturday', until: week.start, hours: '8' });
     this.hoursDialog().open();
   }
 
   protected addHours() {
     const place = this.place();
-    const { when, hours } = this.extra.getRawValue();
+    const { when, until, hours } = this.extra.getRawValue();
     const typed = typedDecimal(hours, this.preferences.german(), 2);
     const amount = Number(typed);
     if (!place || !typed || !(amount > 0 && amount <= 24))
       return this.extraProblem.set('workloadTryHoursInvalid');
-    const { start } = place.week;
-    const [from, through] =
-      when === 'saturday'
-        ? [later(start, 5), later(start, 5)]
-        : [start, later(start, 4)];
+    const added = this.weeksFrom(place.week.start)
+      .filter(({ start }) => start <= until)
+      .map(({ start }): TriedHours => {
+        const [first, last] = when === 'saturday' ? [5, 5] : [0, 4];
+        return {
+          group_id: place.group.id,
+          from: later(start, first),
+          through: later(start, last),
+          hours: typed,
+          reason: this.t()('workloadTryOvertime'),
+        };
+      });
     this.hoursDialog().close();
     this.change({
       hours: [
         ...(this.way()?.hours ?? []).filter(
-          (own) => own.group_id !== place.group.id || own.from !== from,
+          (own) =>
+            own.group_id !== place.group.id ||
+            !added.some(({ from }) => from === own.from),
         ),
-        {
-          group_id: place.group.id,
-          from,
-          through,
-          hours: typed,
-          reason: this.t()('workloadTryOvertime'),
-        },
+        ...added,
       ],
     });
   }
+
+  protected readonly weeksFrom = (first: string) =>
+    (this.shown()?.weeks ?? []).filter(({ start }) => start >= first);
 
   /** "Sat 8 h", "Mon–Fri 10 h". */
   protected hoursText({ from, through, hours }: TriedHours) {

@@ -42,6 +42,10 @@ export const workloadEn = {
   workloadTryReset: 'Start over',
   workloadTryTake: 'Take over',
   workloadTryLate: '{count} too late',
+  workloadTryEarlier: '{count} earlier, {days} in all',
+  workloadTryLater: '{count} later, {days} in all',
+  workloadTryUntil: 'Until',
+  workloadTryOnlyWeek: 'Only week {number}',
   workloadTryChip: ': {step}, week {number}',
   workloadTryMore: '+ {count} more',
   workloadTryHours: 'More hours: {group}, week {number}',
@@ -64,7 +68,7 @@ export const workloadEn = {
   workloadTryOvertime: 'Overtime',
   workloadTryEffect: 'What it means',
   workloadTryEffectHint:
-    'Orders that are too late or are done on another day. What is moved comes first on its day.',
+    'First the orders that are done on another day, then those that stay too late. What is moved comes first on its day.',
   workloadTryNow: 'Now',
   workloadTryNothing:
     'No order is too late, and nothing changes. Drag an order into another week.',
@@ -258,6 +262,10 @@ export const workloadDe = {
   workloadTryReset: 'Von vorn',
   workloadTryTake: 'Übernehmen',
   workloadTryLate: '{count} zu spät',
+  workloadTryEarlier: '{count} früher, zusammen {days}',
+  workloadTryLater: '{count} später, zusammen {days}',
+  workloadTryUntil: 'Bis',
+  workloadTryOnlyWeek: 'Nur KW {number}',
   workloadTryChip: ': {step}, KW {number}',
   workloadTryMore: '+ {count} weitere',
   workloadTryHours: 'Mehr Stunden: {group}, KW {number}',
@@ -280,7 +288,7 @@ export const workloadDe = {
   workloadTryOvertime: 'Überstunden',
   workloadTryEffect: 'Was es bedeutet',
   workloadTryEffectHint:
-    'Aufträge, die zu spät oder an einem anderen Tag fertig werden. Verschobenes kommt an seinem Tag zuerst dran.',
+    'Zuerst die Aufträge, die an einem anderen Tag fertig werden, dann die weiter verspäteten. Verschobenes kommt an seinem Tag zuerst dran.',
   workloadTryNow: 'Jetzt',
   workloadTryNothing:
     'Kein Auftrag wird zu spät, und nichts ändert sich. Zieh einen Auftrag in eine andere Woche.',

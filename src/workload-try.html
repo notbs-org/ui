@@ -326,6 +326,12 @@
                           )
                         }}</span
                       >
+                      @for (part of gain(own); track part) {
+                        <span
+                          class="block text-xs font-normal text-muted-foreground tabular-nums"
+                          >{{ part }}</span
+                        >
+                      }
                     </th>
                   }
                 </tr>
@@ -503,6 +509,30 @@
             <option hlmNativeSelectOption value="weekdays">
               {{ t()('workloadTryWeekdays') }}
             </option>
+          </hlm-native-select>
+        </div>
+        <div class="grid gap-1.5">
+          <label hlmLabel for="workload-try-until">{{
+            t()('workloadTryUntil')
+          }}</label>
+          <hlm-native-select
+            selectId="workload-try-until"
+            formControlName="until"
+          >
+            @for (
+              week of weeksFrom(own.week.start);
+              track week.start;
+              let only = $first
+            ) {
+              <option hlmNativeSelectOption [value]="week.start">
+                {{
+                  t()(only ? 'workloadTryOnlyWeek' : 'workloadWeek').replace(
+                    '{number}',
+                    '' + week.number
+                  )
+                }}
+              </option>
+            }
           </hlm-native-select>
         </div>
         <div class="grid gap-1.5">
