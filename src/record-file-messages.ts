@@ -37,7 +37,7 @@ export const recordFileEn = {
   recordBoardEmpty: 'Nothing in this view.',
   recordBoardEmptyColumn: 'None',
   recordBoardTruncated:
-    'The board considers the newest records only; older ones are not shown.',
+    'Not every record fits on the board. Open ones come first, by delivery date.',
   recordNumber: 'Number',
   recordName: 'Name',
   recordStage: 'Stage',
@@ -143,7 +143,7 @@ export const recordFileDe: Record<keyof typeof recordFileEn, string> = {
   recordBoardEmpty: 'Nichts in dieser Ansicht.',
   recordBoardEmptyColumn: 'Keine',
   recordBoardTruncated:
-    'Das Board berücksichtigt nur die neuesten Vorgänge; ältere fehlen.',
+    'Nicht alle Vorgänge passen auf das Board. Offene stehen zuerst, nach Liefertermin.',
   recordNumber: 'Nummer',
   recordName: 'Name',
   recordStage: 'Stufe',
