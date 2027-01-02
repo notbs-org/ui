@@ -165,7 +165,11 @@ import {
 } from './workspace-guides';
 import { OrderReservation } from './order-reservation';
 import { DeliveredUnitGuide } from './delivered-unit-guide';
-import { deliveredUnitRead, deliveredUnitsRoute } from './delivered-unit-api';
+import {
+  deliveredUnitRead,
+  deliveredUnitsRoute,
+  toolsRoute,
+} from './delivered-unit-api';
 import { serviceCasesRoute } from './service-case-api';
 import { workingTimeGrants, workingTimeRoute } from './working-time-api';
 import {
@@ -544,6 +548,12 @@ const registration: ShellRegistration = {
               id: 'delivered-units',
               label: 'deliveredUnits',
               route: deliveredUnitsRoute,
+              permissions: [deliveredUnitRead],
+            },
+            {
+              id: 'tools',
+              label: 'tools',
+              route: toolsRoute,
               permissions: [deliveredUnitRead],
             },
           ],
@@ -944,6 +954,11 @@ const routes: Routes = [
     loadComponent: () =>
       import('./delivered-units').then((page) => page.DeliveredUnits),
     data: { module: 'service', panel: 'delivered-unit-guide' },
+  },
+  {
+    path: toolsRoute.slice(1),
+    loadComponent: () => import('./tools').then((page) => page.Tools),
+    data: { module: 'service' },
   },
   {
     path: serviceCasesRoute.slice(1),

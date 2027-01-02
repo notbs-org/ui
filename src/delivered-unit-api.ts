@@ -14,6 +14,7 @@ import { receiptId } from './purchase-receipt-api';
 // the parts recorded at delivery. Service and retrofits are appended as
 // changes; the current state is the delivery plus those changes.
 export const deliveredUnitsRoute = '/delivered-units';
+export const toolsRoute = '/tools';
 export const deliveredUnitRead = 'inventory.instance.read';
 export const deliveredUnitChange = 'inventory.instance.change';
 
@@ -50,7 +51,7 @@ export const unitStages = [
   'in_warranty',
   'warranty_over',
 ] as const;
-const states = ['building', 'installed', ...unitStages] as const;
+const states = ['building', 'installed', 'tool', ...unitStages] as const;
 export type UnitStage = (typeof states)[number];
 
 export interface DeliveredUnit {
@@ -61,7 +62,8 @@ export interface DeliveredUnit {
   articleId: string | null;
   version: { id: string; label: string } | null;
   customerId: string | null;
-  orderId: string;
+  /** Null for a bought tool. */
+  orderId: string | null;
   /** Both null while the product is in house. */
   shipmentId: string | null;
   shippedAt: string | null;
@@ -77,6 +79,8 @@ export interface DeliveredUnit {
   foundBy: string | null;
   /** The outermost product it sits in, for example the machine. */
   installedIn: { id: string; serial: string; sku: string } | null;
+  /** Who has this tool of the company; null while it is in its place. */
+  holder: { name: string; since: string } | null;
   /** Set when the unit is built here; `builtAt` once it is finished. */
   assembly: { orderId: string; builtAt: string | null } | null;
   /** Known only when the unit is read by its ID and has an interval. */
@@ -117,6 +121,8 @@ function decodeUnit(raw: unknown, serial?: string): DeliveredUnit | null {
     installed_in,
     installed_in_id,
     installed_in_sku,
+    holder,
+    held_since,
   } = raw;
   const shipped = shipment_id !== undefined;
   const versioned = version_id !== undefined;
@@ -125,10 +131,11 @@ function decodeUnit(raw: unknown, serial?: string): DeliveredUnit | null {
     !isSerialNumber(serial_number) ||
     (serial !== undefined && serial_number !== serial) ||
     !sku(raw['sku']) ||
-    !receiptId(sales_order_id) ||
+    ((shipped || sales_order_id !== undefined) && !receiptId(sales_order_id)) ||
     (shipped
       ? !receiptId(shipment_id) || !instant(shipped_at)
-      : shipped_at !== undefined || !receiptId(assembly_order_id)) ||
+      : shipped_at !== undefined ||
+        (assembly_order_id !== undefined && !receiptId(assembly_order_id))) ||
     (article_id !== undefined && !receiptId(article_id)) ||
     (versioned &&
       (article_id === undefined ||
@@ -148,7 +155,7 @@ function decodeUnit(raw: unknown, serial?: string): DeliveredUnit | null {
       ? { id: version_id as string, label: version as string }
       : null,
     customerId: (customer_id as string | undefined) ?? null,
-    orderId: sales_order_id,
+    orderId: (sales_order_id as string | undefined) ?? null,
     shipmentId: (shipment_id as string | undefined) ?? null,
     shippedAt: (shipped_at as string | undefined) ?? null,
     openCases: open_cases as number,
@@ -163,6 +170,10 @@ function decodeUnit(raw: unknown, serial?: string): DeliveredUnit | null {
       isSerialNumber(installed_in) &&
       sku(installed_in_sku)
         ? { id: installed_in_id, serial: installed_in, sku: installed_in_sku }
+        : null,
+    holder:
+      typeof holder === 'string' && instant(held_since)
+        ? { name: holder, since: held_since }
         : null,
     assembly: receiptId(assembly_order_id)
       ? {
@@ -196,6 +207,33 @@ export function readDeliveredUnit(id: string, call: OwnerCall) {
     (raw) => decodeUnit(raw),
   );
 }
+
+/** Lists a unit the company uses itself; a bought one gets its file. */
+export const addTool = (sku: string, serial: string, call: OwnerCall) =>
+  ownerWrite(
+    '/v1/inventory/tools',
+    { sku, serial_number: serial },
+    call,
+    (raw) => decodeUnit(raw),
+  );
+
+const toolPath = (id: string) =>
+  `/v1/inventory/tools/${encodeURIComponent(id)}`;
+
+/** Hands a tool to somebody, or takes it back with null. */
+export const handTool = (id: string, holder: string | null, call: OwnerCall) =>
+  ownerWrite(
+    `${toolPath(id)}/holder`,
+    { holder },
+    { ...call, method: 'PUT' },
+    (raw) => decodeUnit(raw),
+  );
+
+/** Takes the unit off the list of tools; its file stays. */
+export const removeTool = (id: string, call: OwnerCall) =>
+  ownerWrite(toolPath(id), undefined, { ...call, method: 'DELETE' }, (raw) =>
+    decodeUnit(raw),
+  );
 
 export const deliveredUnitsPage = 50;
 

@@ -335,6 +335,7 @@ export const statuses = {
     },
     in_house: { label: 'unitStageInHouse', tone: 'neutral', icon: 'done' },
     installed: { label: 'unitStageInstalled', tone: 'success', icon: 'done' },
+    tool: { label: 'toolStage', tone: 'neutral', icon: 'done' },
     commissioning: {
       label: 'unitStageCommissioning',
       tone: 'warning',

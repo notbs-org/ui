@@ -83,6 +83,7 @@ import {
   priceDevelopmentEn,
 } from './price-development-messages';
 import { deliveredUnitDe, deliveredUnitEn } from './delivered-unit-messages';
+import { toolDe, toolEn } from './tool-messages';
 import {
   orderPurchasingDe,
   orderPurchasingEn,
@@ -170,6 +171,7 @@ const en = {
   ...articleVersionEn,
   ...priceDevelopmentEn,
   ...deliveredUnitEn,
+  ...toolEn,
   printLabel: 'Label',
   printLabelDenied: 'You may not print this label.',
   printLabelFailed: 'The label could not be loaded. Try again.',
@@ -1140,6 +1142,7 @@ const de: typeof en = {
   ...articleVersionDe,
   ...priceDevelopmentDe,
   ...deliveredUnitDe,
+  ...toolDe,
   printLabel: 'Etikett',
   printLabelDenied: 'Du darfst dieses Etikett nicht drucken.',
   printLabelFailed:

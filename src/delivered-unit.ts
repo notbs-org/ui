@@ -15,6 +15,7 @@ import {
   LucideHammer,
   LucideTriangleAlert,
   LucideTruck,
+  LucideUserCheck,
   LucideWrench,
 } from '@lucide/angular';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -91,6 +92,7 @@ import {
   type RecurringInvoice,
 } from './service-invoice-api';
 import { Feedback, ListPanel, PageHeading, StatusLabel } from './ui';
+import { ToolForm } from './tool-form';
 import { UnitMaintenance } from './unit-maintenance';
 import { UnitPartsToRecord } from './unit-parts-to-record';
 import { WarrantyForm } from './warranty-form';
@@ -195,6 +197,7 @@ const localDay = (at: string) => {
     RouterLink,
     ServiceCaseForm,
     StatusLabel,
+    ToolForm,
     UnitMaintenance,
     UnitPartsToRecord,
     WarrantyForm,
@@ -227,8 +230,45 @@ const localDay = (at: string) => {
             {{ t()('serviceCase') }}
           </button>
         }
+        @if (state.unit.stage === 'tool' && tool.canChange()) {
+          @if (state.unit.holder) {
+            <button
+              hlmBtn
+              type="button"
+              size="sm"
+              [disabled]="tool.busy()"
+              (click)="tool.takeBack(state.unit)"
+            >
+              <nabs-action-icon action="undo" />
+              {{ t()('toolTakeBack') }}
+            </button>
+          } @else {
+            <button
+              hlmBtn
+              type="button"
+              size="sm"
+              [disabled]="tool.busy()"
+              (click)="tool.open(state.unit)"
+            >
+              <nabs-action-icon action="takeOver" />
+              {{ t()('toolHandOut') }}
+            </button>
+            <button
+              hlmBtn
+              type="button"
+              variant="ghost"
+              size="sm"
+              [disabled]="tool.busy()"
+              (click)="tool.remove(state.unit)"
+            >
+              <nabs-action-icon action="remove" />
+              {{ t()('toolRemove') }}
+            </button>
+          }
+        }
       }
     </nabs-page-heading>
+    <nabs-tool-form #tool (saved)="toolChanged($event)" />
     @if (access().error; as error) {
       <nabs-feedback [message]="t()(error)" />
     } @else if (state.kind === 'choose') {
@@ -274,7 +314,11 @@ const localDay = (at: string) => {
               <h2 id="unit-life" class="m-0 text-base font-semibold">
                 {{ t()('unitLife') }}
               </h2>
-              @if (canRecord() && unit.shippedAt && record?.kind === 'ok') {
+              @if (
+                canRecord() &&
+                (unit.shippedAt || unit.stage === 'tool') &&
+                record?.kind === 'ok'
+              ) {
                 <button
                   hlmBtn
                   type="button"
@@ -422,7 +466,7 @@ const localDay = (at: string) => {
           </section>
         </div>
         <div class="grid min-w-0 content-start gap-(--section-gap)">
-          @if (!unit.shippedAt) {
+          @if (!unit.shippedAt && unit.stage !== 'tool') {
             <section
               class="min-w-0 rounded-lg border bg-card p-4 text-card-foreground"
               aria-labelledby="unit-origin"
@@ -1106,6 +1150,27 @@ export class DeliveredUnitPage {
     const open = this.casesFailed()
       ? state.unit.openCases
       : this.cases().filter((item) => item.state !== 'done').length;
+    if (state.unit.stage === 'tool')
+      return [
+        {
+          id: 'with',
+          icon: LucideUserCheck,
+          label: t('toolWith'),
+          value: state.unit.holder?.name ?? t('toolInPlace'),
+          notes: state.unit.holder
+            ? [
+                `${t('toolSince')} ${this.format().instantDay(state.unit.holder.since)}`,
+              ]
+            : [],
+        },
+        {
+          id: 'last-work',
+          icon: LucideWrench,
+          label: t('unitLastWork'),
+          value: last ? this.format().date(last) : '–',
+          notes: [],
+        },
+      ];
     if (!state.unit.shippedAt)
       return [
         {
@@ -1303,19 +1368,20 @@ export class DeliveredUnitPage {
         icon: 'dispatch',
         title: t('unitDeliveredOn'),
         parts: [],
-        links: this.api.canReadSales()
-          ? [
-              ...(note
-                ? [{ text: note, route: [salesOrdersRoute, unit.orderId] }]
-                : []),
-              {
-                text: order
-                  ? t('unitOrderNumber').replace('{number}', order)
-                  : t('unitOpenOrder'),
-                route: [salesOrdersRoute, unit.orderId],
-              },
-            ]
-          : [],
+        links:
+          this.api.canReadSales() && unit.orderId
+            ? [
+                ...(note
+                  ? [{ text: note, route: [salesOrdersRoute, unit.orderId] }]
+                  : []),
+                {
+                  text: order
+                    ? t('unitOrderNumber').replace('{number}', order)
+                    : t('unitOpenOrder'),
+                  route: [salesOrdersRoute, unit.orderId],
+                },
+              ]
+            : [],
       });
     const assembly = this.assembly();
     if (assembly?.builtAt)
@@ -1661,7 +1727,8 @@ export class DeliveredUnitPage {
           );
           this.contractRead.set(true);
         }),
-      this.api.canReadSales() &&
+      unit.orderId &&
+        this.api.canReadSales() &&
         readSalesOrderDetail(unit.orderId, headers, signal).then((read) => {
           if (read.kind === 'found' && current())
             this.orderNumber.set(read.order.orderNumber ?? null);
@@ -1678,7 +1745,8 @@ export class DeliveredUnitPage {
           if (read.kind === 'ready' && current())
             this.orders.set(read.page.items.map(({ order }) => order));
         }),
-      !!unit.shippedAt &&
+      unit.shippedAt &&
+        unit.orderId &&
         this.has(orderShippingGrants.read) &&
         readOrderShipments(unit.orderId, headers, signal).then((read) => {
           if (read.kind === 'ok' && current())
@@ -1790,6 +1858,10 @@ export class DeliveredUnitPage {
     return t(
       unit.acceptedOn ? 'unitWarrantyAccepted' : 'unitWarrantyDelivered',
     ).replace('{date}', this.format().date(day));
+  }
+
+  protected toolChanged(unit: DeliveredUnit) {
+    this.load.set({ kind: 'unit', unit });
   }
 
   protected warrantySaved(unit: DeliveredUnit | null) {

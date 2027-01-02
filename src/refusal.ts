@@ -109,6 +109,8 @@ const known: Readonly<Record<string, Message>> = {
   'inventory-version-does-not-fit': 'refusalInventoryVersion',
   'inventory-unit-installed-elsewhere': 'refusalInventoryElsewhere',
   'inventory-unit-inside-itself': 'refusalInventoryInside',
+  'inventory-tool-without-serial-number': 'toolNoSerialNumbers',
+  'inventory-tool-not-in-house': 'toolNotInHouse',
   'working-time-already-recorded': 'refusalTimeRecorded',
   'working-time-invalid-working-time': 'refusalTimeInvalid',
   'working-time-is-switched-off': 'refusalTimeOff',
