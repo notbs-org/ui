@@ -1023,7 +1023,13 @@ export type BankEntry = PaymentInput & {
   /** The invoices the state is about: recorded on, else named by the text. */
   invoices: InvoiceItem[];
   /** What each of several invoices gets when the payment settles them all. */
-  parts: { invoiceId: string; commandId: string; amount: string }[];
+  parts: {
+    invoiceId: string;
+    commandId: string;
+    amount: string;
+    /** The part is what is open on its invoice less the cash discount. */
+    cashDiscount: boolean;
+  }[];
   /** The sales orders the text names when it names no invoice. */
   orders: { id: string; number: string; customer: string }[];
   /** Order numbers the text names that no sales order has. */
@@ -1062,7 +1068,12 @@ function decodeParts(value: unknown): BankEntry['parts'] {
     return isDirectoryId(part['invoice_id']) &&
       isDirectoryId(commandId) &&
       amount !== null
-      ? { invoiceId: part['invoice_id'], commandId, amount }
+      ? {
+          invoiceId: part['invoice_id'],
+          commandId,
+          amount,
+          cashDiscount: part['payment']['cash_discount'] === true,
+        }
       : null;
   });
   // All of them together are the payment.

@@ -325,15 +325,16 @@ test('fixture: a payment for several invoices is recorded on each of them in one
 }) => {
   const open = [invoice(10, '50.00'), invoice(11, '40.00')];
   const both = entry(1, '90.00', 'several', { invoices: open });
-  const part = (n: number, amount: string) => ({
+  const part = (n: number, amount: string, discount = {}) => ({
     invoice_id: uuid(n),
     payment: {
       ...both.payment,
       command_id: uuid(n + 700),
       amount: eur(amount),
+      ...discount,
     },
   });
-  const parts = [part(10, '50.00'), part(11, '40.00')];
+  let parts = [part(10, '50.00'), part(11, '40.00')];
   const sales: Parameters<typeof serve>[2] = {
     read: { json: { items: [{ ...both, parts }] } },
     pay: () => {
@@ -353,12 +354,26 @@ test('fixture: a payment for several invoices is recorded on each of them in one
   await book();
   await expect(row(1)).toContainText('Recorded');
   await expect(row(1).getByRole('link')).toHaveCount(2);
-  expect(payments).toEqual(
+  const sent = () =>
     parts.map(({ invoice_id, payment }) => ({
       path: `/v1/sales/invoices/${invoice_id}/payments`,
       body: payment,
-    })),
+    }));
+  expect(payments).toEqual(sent());
+  // Paid early: the discount belongs to the invoice that has one.
+  payments.length = 0;
+  parts = [part(10, '49.00', { cash_discount: true }), part(11, '40.00')];
+  const less = { ...both, parts };
+  less.payment = { ...both.payment, amount: eur('89.00') };
+  sales.read = { json: { items: [less] } };
+  await main.locator('input[type=file]').setInputFiles(file);
+  await expect(row(1)).toContainText(
+    'on these invoices less the cash discount',
   );
+  await pick(1).click();
+  await book();
+  await expect(row(1)).toContainText('Recorded');
+  expect(payments).toEqual(sent());
 });
 
 test('fixture: a payment typed in by hand before is not recorded with the clear ones', async ({

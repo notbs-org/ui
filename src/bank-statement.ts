@@ -693,9 +693,10 @@ export class BankStatement {
           ? 'bankStatementSettledHelp'
           : 'bankStatementExceedsHelp';
       case 'several':
-        return entry.parts.length
-          ? 'bankStatementPartsHelp'
-          : 'bankStatementSeveralHelp';
+        if (!entry.parts.length) return 'bankStatementSeveralHelp';
+        return entry.parts.some(({ cashDiscount }) => cashDiscount)
+          ? 'bankStatementPartsDiscountHelp'
+          : 'bankStatementPartsHelp';
       case 'unnamed': {
         if (this.otherPayer(entry))
           return this.picked(entry) ? null : 'bankStatementPayerDiffersHelp';
@@ -932,22 +933,22 @@ export class BankStatement {
         cashDiscount: grant || this.settles(entry),
         lateCashDiscount: grant,
       };
-      const save = (
-        invoiceId: string,
-        { commandId, amount }: { commandId: string; amount: string },
-      ) =>
+      const save = (invoiceId: string, own: typeof payment) =>
         recordPayment(
           invoiceId,
-          commandId,
-          { ...payment, amount },
+          own.commandId,
+          own,
           this.api.requestHeaders(),
           new AbortController().signal,
         );
       const [first, ...others] = entry.parts;
-      let saved = await save(first?.invoiceId ?? target.id, first ?? entry);
+      let saved = await save(first?.invoiceId ?? target.id, {
+        ...payment,
+        ...first,
+      });
       for (const part of others) {
         if (saved.kind !== 'ok' || this.api.scopedContext() !== context) break;
-        saved = await save(part.invoiceId, part);
+        saved = await save(part.invoiceId, { ...payment, ...part });
       }
       if (this.api.scopedContext() !== context) return;
       if (saved.kind === 'ok') {
