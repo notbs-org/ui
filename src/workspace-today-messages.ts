@@ -13,7 +13,7 @@ export const workspaceTodayEn = {
   todayNothing_sales: 'No customer is waiting on you today.',
   todayNothing_purchasing: 'No purchase order needs you today.',
   todayNothing_warehouse: 'Nothing comes in or goes out today.',
-  todayNothing_production: 'No assembly is open.',
+  todayNothing_production: 'There is nothing to assemble right now.',
   todayFailed: 'Today could not be read. Try again in a moment.',
   todayStep_mail: 'Open mail',
   todayStep_mailbox: 'Check mailbox',
@@ -86,7 +86,7 @@ export const workspaceTodayDe: typeof workspaceTodayEn = {
   todayNothing_sales: 'Heute wartet kein Kunde auf dich.',
   todayNothing_purchasing: 'Heute braucht dich keine Bestellung.',
   todayNothing_warehouse: 'Heute kommt nichts an und geht nichts raus.',
-  todayNothing_production: 'Kein Montageauftrag ist offen.',
+  todayNothing_production: 'Gerade gibt es nichts zu montieren.',
   todayFailed:
     'Heute konnte nicht gelesen werden. Versuche es gleich noch einmal.',
   todayStep_mail: 'Mail öffnen',
